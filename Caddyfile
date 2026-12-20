@@ -1,0 +1,16 @@
+{$SITE_ADDRESS::80} {
+	handle /graphql* {
+		reverse_proxy api:4000
+	}
+	handle /auth/* {
+		reverse_proxy api:4000
+	}
+	handle /api/stream/* {
+		reverse_proxy api:4000 {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
