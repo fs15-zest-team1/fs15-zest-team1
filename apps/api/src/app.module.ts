@@ -9,6 +9,7 @@ import { LoaderFactory } from './common/loaders/loader.factory.js';
 import { LoadersModule } from './common/loaders/loaders.module.js';
 import { DbModule } from './db/db.module.js';
 import { UserModule } from './user/user.module.js';
+import { env } from './env.js';
 
 @Module({
   imports: [
@@ -21,7 +22,7 @@ import { UserModule } from './user/user.module.js';
       imports: [LoadersModule],
       inject: [LoaderFactory],
       useFactory: (factory: LoaderFactory) => ({
-        autoSchemaFile: 'schema.gql',
+        autoSchemaFile: env.NODE_ENV === 'production' ? true : 'schema.gql',
         sortSchema: true,
         context: ({
           req,
