@@ -38,7 +38,11 @@ export function ComplexExamples() {
     <>
       <section className="space-y-4 rounded-card border border-line bg-surface-default p-6">
         <h2 className="text-heading-2">Select</h2>
-        <form className="grid gap-4 md:grid-cols-2" onSubmit={handleSubmit}>
+        <form
+          className="grid gap-4 md:grid-cols-2"
+          onSubmit={handleSubmit}
+          onReset={() => setSubmission('제출 전')}
+        >
           <FormField label="일정 유형" description="단일 선택" required>
             <Select
               name="stage"
@@ -62,6 +66,9 @@ export function ComplexExamples() {
           </FormField>
           <Button type="submit" className="w-fit">
             선택 제출
+          </Button>
+          <Button type="reset" variant="secondary" className="w-fit">
+            선택 초기화
           </Button>
           <output className="self-center text-body-small" aria-live="polite">
             {submission}

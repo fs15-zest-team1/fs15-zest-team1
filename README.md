@@ -54,6 +54,10 @@ query {
 
 ## 개발 가이드
 
+### 공통 FE
+
+- [웹 공통 FE 사용 가이드](./apps/web/README.md#공통-fe-사용-가이드)에서 디자인 토큰, 공통 UI·레이아웃, 개발용 Preview와 UI 회귀 테스트 실행 방법을 확인하세요.
+
 ### DataLoader (목록 N+1 방지)
 
 - 목록의 연관 필드는 DataLoader로 조회해요.

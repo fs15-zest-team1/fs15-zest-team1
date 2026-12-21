@@ -3,7 +3,9 @@
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import {
+  useEffect,
   useId,
+  useRef,
   useState,
   type ComponentPropsWithRef,
   type FormEvent,
@@ -54,6 +56,7 @@ export function Select({
   ...rootProps
 }: SelectProps) {
   const validationId = useId();
+  const containerRef = useRef<HTMLDivElement>(null);
   const [nativeInvalid, setNativeInvalid] = useState(false);
   const showRequiredError =
     nativeInvalid &&
@@ -65,6 +68,20 @@ export function Select({
     !invalid &&
     ariaInvalid !== true &&
     ariaInvalid !== 'true';
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const form = rootProps.form
+      ? container.ownerDocument.getElementById(rootProps.form)
+      : container.closest('form');
+    if (!(form instanceof HTMLFormElement)) return;
+
+    // Reset also clears validation when the selection was already empty.
+    const handleReset = () => setNativeInvalid(false);
+    form.addEventListener('reset', handleReset);
+    return () => form.removeEventListener('reset', handleReset);
+  }, [rootProps.form]);
 
   function handleInvalid(event: FormEvent<HTMLDivElement>) {
     if (!(event.target instanceof HTMLSelectElement)) return;
@@ -87,7 +104,11 @@ export function Select({
   }
 
   return (
-    <div className="min-w-0 w-full" onInvalid={handleInvalid}>
+    <div
+      ref={containerRef}
+      className="min-w-0 w-full"
+      onInvalid={handleInvalid}
+    >
       <SelectPrimitive.Root
         {...rootProps}
         onValueChange={(value) => {

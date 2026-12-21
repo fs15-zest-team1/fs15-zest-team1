@@ -170,6 +170,9 @@ export default function Page() {
             <Badge variant="growth" size="small">
               성장 중
             </Badge>
+            <div className="w-40">
+              <Badge>길이가긴태그이름의줄바꿈과오버플로검증</Badge>
+            </div>
           </div>
           <div className="flex items-center gap-4 text-action-primary">
             <Spinner size="small" label="작은 로딩 표시" />

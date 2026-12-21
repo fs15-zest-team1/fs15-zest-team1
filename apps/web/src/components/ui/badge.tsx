@@ -31,7 +31,7 @@ export function Badge({
     <span
       {...props}
       className={cn(
-        'inline-flex w-fit max-w-full items-center gap-1 rounded-control py-1 whitespace-nowrap',
+        'inline-flex w-fit max-w-full items-center gap-1 rounded-control py-1',
         small ? 'min-h-6 px-1.5 text-caption' : 'min-h-7 px-2 text-label',
         variants[variant],
         className,
@@ -48,7 +48,7 @@ export function Badge({
           {icon}
         </span>
       )}
-      {children}
+      <span className="min-w-0 wrap-anywhere">{children}</span>
     </span>
   );
 }

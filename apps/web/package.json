@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "check-types": "next typegen && tsc --noEmit",
+    "test:ui": "playwright test",
     "codegen": "graphql-codegen"
   },
   "dependencies": {
@@ -29,6 +30,7 @@
     "@graphql-codegen/cli": "^8.0.0",
     "@graphql-codegen/client-preset": "^7.0.1",
     "@graphql-typed-document-node/core": "^3.2.0",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
