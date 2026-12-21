@@ -1,10 +1,9 @@
 # Zest API 및 스키마 계약서 (Agent SSOT — GraphQL SDL · SSE · Zod)
 
-- **문서 버전**: `v1.0`
-- **상위 기준**: [`docs/02_ERD.md`](./02_ERD.md) · [`docs/01_SPEC.md`](./01_SPEC.md) · 미결 항목 [`docs/04_DECISIONS.md`](./04_DECISIONS.md)
+- **상위 기준**: [`docs/02_ERD.md`](./02_ERD.md) · [`docs/01_SPEC.md`](./01_SPEC.md) · 화면 라우트/UX [`docs/06_UI_FLOW.md`](./06_UI_FLOW.md) · 미결 항목 [`docs/04_DECISIONS.md`](./04_DECISIONS.md)
 - **구현 기반**: `NestJS (Express 어댑터)` `GraphQL Code-First` + `apps/web` `GraphQL Code Generator` + `REST/SSE`
 - **SSOT 전환 원칙**: 2주차 백엔드 초기화 이후부터는 실제 NestJS Code-First GraphQL 스키마·Codegen 산출물과 `packages/shared/src/ai-schemas.ts`가 최우선 단일 소스(SSOT)입니다.
-- **미결 항목(`OPEN`) 주의**: `OPEN-01` ~ `OPEN-05`의 세부 임계값(질문 상한·타임아웃·수집 상한 등)은 서버 환경변수/설정 상수로 분리하며 스키마에 하드코딩하지 않습니다.
+- **미결 항목(`OPEN`) 주의**: `OPEN-01` ~ `OPEN-17`, `OPEN-20`의 세부 임계값·정책(질문 상한·타임아웃·수집 상한 등)은 서버 환경변수/설정 상수로 분리하며 스키마에 하드코딩하지 않습니다.
 - **컨텍스트 조회 팁**: 작업 시 담당 도메인 SDL과 `2장(가드·에러)`, `4장(HTTP/SSE)`, `6장(리졸버 불변 규칙)` 위주로 부분 참조하세요.
 
 ---
@@ -70,22 +69,22 @@
 }
 ```
 
-| 에러 코드 (`extensions.code`) | 발생 조건 | 필수 `extensions` 부가 필드 / 클라이언트 대응 |
-| :--- | :--- | :--- |
-| `UNAUTHENTICATED` | 미인증 또는 `accessToken` 만료/유효하지 않음 | `POST /auth/refresh` 1회 시도 → 실패 시 현재 경로 저장 후 로그인 유도 |
-| `FORBIDDEN` | 역할 불일치(`ADMIN`의 개인 워크스페이스 접근, `USER`의 관리자 접근, 타인 리소스 접근) | 권한 없음 안내 및 역할별 홈(`/dashboard` 또는 `/admin`) 리다이렉트 |
-| `NOT_FOUND` | 미존재 ID 또는 `deleted_at IS NOT NULL` 리소스, 삭제된 상위 지원 건에 연결된 리소스의 직접 조회·변경·AI 요청 | 목록 복귀 또는 빈 상태 안내 |
-| `VALIDATION_ERROR` | Zod/DB `CHECK` 제약 위반(기간 역전, `scheduledAt` 없이 `endsAt` 단독 입력, 경험 0건 상태에서 갭 분석 요청 등) | `fieldErrors: Record<string, string>` 제공 → 필드별 인라인 오류 표시 |
-| `CONFLICT` | 중복 제약 위반(동일 면접 턴 이중 제출 `409`, 중복 태그명, 이미 담아온 공개 공고, 이미 처리된 신고 재처리) | `existingId?: string` 포함 → 최신 상태 재조회. 동일 공개 공고 중복 담기의 `existingId`는 요청 사용자 소유의 삭제되지 않은 기존 `applications.id`를 의미하며, 유효한 기존 건 확인 시 반환하여 해당 지원 건으로 이동할 수 있도록 합니다(6장) |
-| `INVALID_STATE_TRANSITION` | 진행 단계 역행·동일 상태 전이 또는 허용되지 않는 전이 요청. 종료 직전 활성 상태 정정은 6장에서 허용하는 예외 | 변경 불가 사유 토스트 표시 + 보드 상태 롤백 |
-| `APPLICATION_CLOSED` | `ACCEPTED` / `REJECTED` / `WITHDRAWN` 종료 상태에서 제한된 일반 변경·신규 분석·생성·면접 진행 요청(명시된 상태 정정 및 기존 면접 종료·중단·피드백 생성/실패 재시도 예외는 6장) | 종료 잠금 안내 배지 표시 |
-| `AI_CONSENT_REQUIRED` | `ai_consent_at IS NULL` 또는 약관 버전 불일치 상태에서 AI 기능 호출 | `requiredVersion: string` 제공 → 동의 모달 완료 후 원 요청 재실행 |
-| `AI_QUOTA_EXCEEDED` | 일일 AI 쿼터(기본 30회, KST 자정 초기화) 초과 | `quotaLimit`, `quotaUsed`, `quotaResetAt` 제공 → 초기화 시각 안내 + 수동 작성 폴백 |
-| `AI_UPSTREAM_ERROR` | 외부 LLM 타임아웃·429·Zod 구조화 파싱 실패 (쿼터 자동 복구 완료 상태) | 사용자 입력 보존 + 재시도 버튼 및 수동 입력 폴백 전환 |
-| `SSRF_BLOCKED` | 공고 URL 추출 시 비허용 프로토콜(`http`/`https` 외) 또는 사설/루프백/메타데이터 IP 차단 | 공고 본문 직접 붙여넣기 탭 전환 |
-| `URL_EXTRACTION_FAILED` | 외부 채용 사이트 403/404·타임아웃(`[OPEN-03]`)·CSR 빈 본문으로 텍스트 추출 실패 | 공고 본문 직접 붙여넣기 탭 전환 |
-| `GITHUB_ACCESS_DENIED` | 비공개·미존재 레포, 해당 GitHub ID의 PR·이슈 활동 부족, GitHub API Rate Limit | 사유 안내 + AI STAR 인터뷰 또는 직접 작성 전환 |
-| `DUPLICATE_REPORT` | 동일 게시글/댓글 중복 신고 또는 본인 작성 콘텐츠 신고 (`P2`) | 중복/본인 신고 불가 토스트 안내 |
+| 에러 코드 (`extensions.code`) | 발생 조건 | 필수 `extensions` 부가 필드 / 클라이언트 대응 | UI 패턴 |
+| :--- | :--- | :--- | :--- |
+| `UNAUTHENTICATED` | 미인증 또는 `accessToken` 만료/유효하지 않음 | `POST /auth/refresh` 1회 시도 → 실패 시 현재 경로 저장 후 로그인 유도 | 세션 갱신 → `/login?returnTo=` 리다이렉트 |
+| `FORBIDDEN` | 역할 불일치(`ADMIN`의 개인 워크스페이스 접근, `USER`의 관리자 접근, 타인 리소스 접근) | 권한 없음 안내 및 역할별 홈(`/applications` 또는 `/admin/ai-logs`, `06_UI_FLOW.md` 1장) 리다이렉트 | 권한 안내 토스트 + 역할별 홈 리다이렉트 |
+| `NOT_FOUND` | 미존재 ID 또는 `deleted_at IS NOT NULL` 리소스, 삭제된 상위 지원 건에 연결된 리소스의 직접 조회·변경·AI 요청 | 목록 복귀 또는 빈 상태 안내 | 빈 상태(Empty State) / 목록 복귀 CTA |
+| `VALIDATION_ERROR` | Zod/DB `CHECK` 제약 위반(기간 역전, `scheduledAt` 없이 `endsAt` 단독 입력, 경험 0건 상태에서 갭 분석 요청 등) | `fieldErrors: Record<string, string>` 제공 → 필드별 인라인 오류 표시 | 필드별 인라인 오류 메시지 |
+| `CONFLICT` | 중복 제약 위반(동일 면접 턴 이중 제출 `409`, 중복 태그명, 이미 담아온 공개 공고, 이미 처리된 신고 재처리) | `existingId?: string` 포함 → 최신 상태 재조회. 동일 공개 공고 중복 담기의 `existingId`는 요청 사용자 소유의 삭제되지 않은 기존 `applications.id`를 의미하며, 유효한 기존 건 확인 시 반환하여 해당 지원 건으로 이동할 수 있도록 합니다(6장) | 안내 토스트 + 최신 상태 재조회 / 기존 건 이동 CTA |
+| `INVALID_STATE_TRANSITION` | 진행 단계 역행·동일 상태 전이 또는 허용되지 않는 전이 요청. 종료 직전 활성 상태 정정은 6장에서 허용하는 예외 | 변경 불가 사유 토스트 표시 + 보드 상태 롤백 | 불가 사유 토스트 + 보드/UI 상태 롤백 |
+| `APPLICATION_CLOSED` | `ACCEPTED` / `REJECTED` / `WITHDRAWN` 종료 상태에서 제한된 일반 변경·신규 분석·생성·면접 진행 요청(명시된 상태 정정 및 기존 면접 종료·중단·피드백 생성/실패 재시도 예외는 6장) | 종료 잠금 안내 배지 표시 | 종료 잠금 안내 배지 (읽기 전용 유지) |
+| `AI_CONSENT_REQUIRED` | `ai_consent_at IS NULL` 또는 약관 버전 불일치 상태에서 AI 기능 호출 | `requiredVersion: string` 제공 → 동의 모달 완료 후 원 요청 재실행 | 현재 URL 인라인 동의 모달 → 원 요청 재개 |
+| `AI_QUOTA_EXCEEDED` | 일일 AI 쿼터(기본 30회, KST 자정 초기화) 초과 | `quotaLimit`, `quotaUsed`, `quotaResetAt` 제공 → 초기화 시각 안내 + 수동 작성 폴백 | 한도·초기화 시각 배너/모달 + 수동 작성 폴백 |
+| `AI_UPSTREAM_ERROR` | 외부 LLM 타임아웃·429·Zod 구조화 파싱 실패 (쿼터 자동 복구 완료 상태) | 사용자 입력 보존 + 재시도 버튼 및 수동 입력 폴백 전환 | 입력·청크 보존 오류 배너 + 재시도/수동 폴백 |
+| `SSRF_BLOCKED` | 공고 URL 추출 시 비허용 프로토콜(`http`/`https` 외) 또는 사설/루프백/메타데이터 IP 차단 | 공고 본문 직접 붙여넣기 탭 전환 | 오류 안내 + 공고 본문 직접 붙여넣기 탭 전환 |
+| `URL_EXTRACTION_FAILED` | 외부 채용 사이트 403/404·타임아웃(`[OPEN-03]`)·CSR 빈 본문으로 텍스트 추출 실패 | 공고 본문 직접 붙여넣기 탭 전환 | 오류 안내 + 공고 본문 직접 붙여넣기 탭 전환 |
+| `GITHUB_ACCESS_DENIED` | 비공개·미존재 레포, 해당 GitHub ID의 PR·이슈 활동 부족, GitHub API Rate Limit | 사유 안내 + AI STAR 인터뷰 또는 직접 작성 전환 | 사유 안내 배너 + STAR 인터뷰/직접 작성 전환 |
+| `DUPLICATE_REPORT` | 동일 게시글/댓글 중복 신고 또는 본인 작성 콘텐츠 신고 (`P2`) | 중복/본인 신고 불가 토스트 안내 | 중복/본인 신고 불가 토스트 |
 
 ---
 
@@ -899,7 +898,7 @@ type InterviewImprovementAction {
   targetId: ID!                    # contextSnapshot에 실제 포함된 experienceId / coverLetterId만 허용
   targetTitle: String!
   suggestion: String!
-  deepLinkPath: String!            # 예: "/experiences/<id>/edit" 또는 "/applications/<appId>/cover-letters/<clId>"
+  deepLinkPath: String!            # docs/06_UI_FLOW.md 기준 (예: "/experiences/<id>/edit", "/applications/<appId>/cover-letters/<clId>")
 }
 
 type MockInterviewFeedbackReport {
@@ -1264,7 +1263,7 @@ type Mutation {
 ### 4.1 OAuth 및 세션 토큰 Rotation (`/auth/*`)
 - **필요 환경변수** *(OAuth 착수 시 `apps/api/.env.example`에 추가)*: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` *(GitHub 공개 레포 수집 Rate Limit 완화용 `GITHUB_API_TOKEN` 선택)*
 - **OAuth 시작**: `GET /auth/{google|github}?returnTo=/jobs/123`
-  - `returnTo`는 `/`로 시작하고 `//`로 시작하지 않는 내부 상대 경로만 허용(Open Redirect 차단).
+  - `returnTo`는 [`docs/06_UI_FLOW.md`](./06_UI_FLOW.md) 기준의 `/`로 시작하고 `//`로 시작하지 않는 내부 상대 경로만 허용(Open Redirect 차단).
 - **OAuth 콜백**: `GET /auth/{google|github}/callback`
   - `oauth_accounts(provider, provider_account_id)` 조회 → 신규 시 `users` + `oauth_accounts` 생성 (`ADMIN_EMAILS` 일치 시 `role = 'ADMIN'`, 그 외 `'USER'`).
   - `refresh_tokens`에 SHA-256 해시 저장 후 `Set-Cookie: zest_rt=<rawToken>; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=1209600` 발급 → 프론트 콜백/복귀 URL로 리다이렉트.

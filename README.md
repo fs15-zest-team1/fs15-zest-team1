@@ -72,6 +72,8 @@ query {
 3. [docs/02_ERD.md](./docs/02_ERD.md) — DB 테이블·컬럼·제약 명세, 삭제·탈퇴 트랜잭션
 4. [docs/03_API_CONTRACT.md](./docs/03_API_CONTRACT.md) — REST/SSE 규약, 에러 코드, 목표 GraphQL SDL 청사진, 리졸버 불변 규칙
 5. [docs/04_DECISIONS.md](./docs/04_DECISIONS.md) — 팀 회의에서 확정할 미결 항목(`OPEN`) 백로그
+6. [docs/05_OWNERS.md](./docs/05_OWNERS.md) — 도메인별 담당자, 실제 저장소 경로, 소유 테이블 및 공통 보호 경로
+7. [docs/06_UI_FLOW.md](./docs/06_UI_FLOW.md) — URL 라우트 맵, 역할별 리다이렉트, 인라인 화면 및 SSE·이탈 방지 UX 계약
 
 ### 현재 구현 현황 및 권장 구현 순서
 

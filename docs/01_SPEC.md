@@ -4,7 +4,7 @@
 - **일정 / 인원**: `2026.12.09 ~ 2027.01.26` (7주) / 풀스택 5명
 - **AI 모델**: `Claude Haiku 5.5` (`claude-haiku-5-5`)
 - **핵심 이용 흐름**: `경험 자산화 → 공고 등록·분석 → 역량 갭 진단 → 근거 기반 자소서 → 지원·일정 관리 → 직무별 AI 모의 면접 → 경험·자소서 보완`
-- **연관 SSOT**: 데이터 모델 [`docs/02_ERD.md`](./02_ERD.md) · API/스키마 계약 [`docs/03_API_CONTRACT.md`](./03_API_CONTRACT.md) · 미결 항목 [`docs/04_DECISIONS.md`](./04_DECISIONS.md)
+- **연관 SSOT**: 데이터 모델 [`docs/02_ERD.md`](./02_ERD.md) · API/스키마 계약 [`docs/03_API_CONTRACT.md`](./03_API_CONTRACT.md) · 미결 항목 [`docs/04_DECISIONS.md`](./04_DECISIONS.md) · 도메인 소유권 [`docs/05_OWNERS.md`](./05_OWNERS.md) · 화면 라우트/UX [`docs/06_UI_FLOW.md`](./06_UI_FLOW.md)
 
 ---
 

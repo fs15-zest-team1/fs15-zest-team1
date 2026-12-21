@@ -2,7 +2,6 @@
 
 - **프로젝트**: `Zest`
 - **DBMS / ORM**: `PostgreSQL 18.3` / `Drizzle ORM (drizzle-orm/pg-core)` + `drizzle-kit`
-- **문서 버전**: `v1.0`
 - **단일 소스 운영 원칙 (SSOT)**:
   - 1주차 설계 확정 시점에는 **3장 상세 테이블 명세표**를 전체 제약(`ON DELETE`, `CHECK`, Partial Index)의 기준 문서로 삼고, 1장 Mermaid를 보조 자료로 활용합니다 *(PostgreSQL 전용 Partial Index·`CHECK` 식은 표와 Drizzle 스키마에서 관리)*.
   - **2주차 Drizzle 스키마 구현 이후부터는 `apps/api/src/db/schema/` Drizzle 코드를 단일 소스(SSOT)**로 관리합니다.
