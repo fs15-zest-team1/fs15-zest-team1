@@ -309,6 +309,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource-variable/noto-sans-kr':
+        specifier: 5.3.2
+        version: 5.3.2
       '@zest/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -1158,6 +1161,9 @@ packages:
 
   '@fastify/busboy@3.2.7':
     resolution: {integrity: sha512-IVR+ecpSAJX1VOn0VsDccT8dIqgekrpzxgDrZxdZoz+DCYh3OyYyaBS52zsz+qu6ruPeMrFo2fjZoMvp8SLYnQ==}
+
+  '@fontsource-variable/noto-sans-kr@5.3.2':
+    resolution: {integrity: sha512-WdxYhoZ76gVkTyqsRN+9nC+IkfVbeTRmg0lLkm+e7WW4h4bs2wKlRYb8nbbQqKCe+MMwQcYvNgI2vT7lVEsDcw==}
 
   '@graphql-codegen/add@8.0.0':
     resolution: {integrity: sha512-V6P890QPPvafeKM+uU+3u4NAqpGmtcWE5tHYl7KPjvlUKul4g5Ou4uKvTrlVchM3aR2E4LgX4dR7K9lPxDJntQ==}
@@ -6422,6 +6428,8 @@ snapshots:
       levn: 0.4.1
 
   '@fastify/busboy@3.2.7': {}
+
+  '@fontsource-variable/noto-sans-kr@5.3.2': {}
 
   '@graphql-codegen/add@8.0.0(graphql@16.15.0)':
     dependencies:

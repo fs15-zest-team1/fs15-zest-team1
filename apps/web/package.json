@@ -11,6 +11,7 @@
     "codegen": "graphql-codegen"
   },
   "dependencies": {
+    "@fontsource-variable/noto-sans-kr": "5.3.2",
     "@zest/shared": "workspace:*",
     "graphql": "^16.15.0",
     "next": "16.5.1",
