@@ -553,7 +553,7 @@ type ExtractJobPostingUrlPayload {
   url: String!
   extractedText: String!
   characterCount: Int!
-  isDuplicateUrl: Boolean!         # 활성 내 공고 중 동일 source_url 존재 여부
+  isDuplicateUrl: Boolean!         # 직접 등록 URL 일치 판정은 6장 9번 참조
   existingApplicationId: ID
 }
 
@@ -1391,8 +1391,9 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
      - 진행 단계 간 전이는 `order(toStatus) > order(fromStatus)`인 정방향 전이만 허용(역행 및 동일 상태 전이는 `INVALID_STATE_TRANSITION`).
      - 종료 전이: `WITHDRAWN`은 모든 진행 단계(`1..4`)에서 허용, `REJECTED`는 `APPLIED` 이상(`2..4`)에서 허용, `ACCEPTED`는 `DOC_PASSED` 이상(`3..4`)에서 허용.
      - 현재 상태가 `ACCEPTED` / `REJECTED` / `WITHDRAWN`이면 종료 직전 활성 상태로의 정정만 전이 예외로 허용합니다. 기존 상태 변경 이력(현재 종료 상태로 진입한 이력의 `from_status`)을 기준으로 `toStatus`의 허용 여부를 서버에서 검증하며 시간 제한은 두지 않습니다. 직전 활성 상태가 아닌 정정 요청은 차단하며 최종 오류 코드 선택은 `OPEN-16`을 따릅니다. 종료 상태의 일반 변경은 `APPLICATION_CLOSED`로 차단하고 기능별 예외는 2.1을 따릅니다.
-   - 2.1의 조회용 검증을 선행하고 상태 변경과 이력 추가 모두 동일 트랜잭션에서 수행합니다. 삭제된 지원 건은 `NOT_FOUND`로 반환합니다.
-    - 현재 지원 상태로 실제 진입한 종료 이력을 정확하고 결정적으로 식별해야 합니다. 반복 종료·정정 및 동시 요청에서도 현재 지원 상태 검증, 정정 대상 이력 식별, 상태 갱신과 이력 추가는 9번의 동시성 제어를 적용한 동일 트랜잭션에서 수행합니다. `changed_at`의 기본값인 `now()`는 트랜잭션 시작 시각이므로 실제 전이 순서와 다르거나 동률일 수 있습니다. 따라서 `changed_at` 단독 정렬이나 동일 시각의 임의 UUID 정렬로 실제 전이 순서를 추정하여 정정 대상을 선택하지 않습니다. 구체적인 이력 순서 관리·식별 방식은 `OPEN-17`에서 결정합니다.
+   - 2.1의 조회 검증을 먼저 수행합니다. 삭제된 지원 건은 `NOT_FOUND`로 반환합니다. 9번에 따라 지원 건을 잠근 후 현재 상태를 다시 확인하고 상태 갱신과 이력 추가를 같은 트랜잭션에서 수행합니다.
+   - 최초 이력은 새 지원 건을 생성한 트랜잭션에서 `sequence_no = 1`로 기록합니다. 이후 전이·정정 시에는 지원 건을 잠근 뒤 마지막 이력(`WHERE application_id = :id ORDER BY sequence_no DESC LIMIT 1`)을 읽고, 전이가 허용되면 마지막 순번에 1을 더해 새 이력을 추가합니다. 제약은 `02_ERD.md` 3.3을 따릅니다.
+   - 정정 시 마지막 이력의 `to_status`가 현재 종료 상태와 일치하고 `from_status`가 요청한 활성 상태일 때만 허용합니다. 일치하는 과거 이력을 찾아 대체하지 않습니다. 트랜잭션 시작 시각을 반영하는 `changed_at`이나 임의 UUID로 전이 순서를 판정하지 않습니다.
    - 정상 전이는 `APPLIED` 이상 최초 진입 시 `applied_at = COALESCE(applied_at, now())`, 종료 3상태 진입 시 `closed_at = now()` 설정 + `application_status_histories` INSERT 규칙을 따릅니다.
    - 종료 상태 정정 시 `current_status`를 검증된 직전 활성 상태로 갱신하고 `closed_at = NULL`로 초기화합니다. 현재 종료 상태를 `from_status`, 복구된 활성 상태를 `to_status`로 하는 새 이력을 추가합니다. 기존 이력은 수정·삭제하지 않으며 상태·시각·이력의 변경 중 하나라도 실패하면 전체 롤백합니다. 정정 이후 기존 활성 상태의 기능별 제한 해제 및 갭 분석 최신성 재검증·면접 진행 조건은 이 장의 5·11번을 따릅니다.
    - `updateApplicationNotes`는 2.1 일반 변경 검증을 적용합니다.
@@ -1401,8 +1402,10 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
    - `isFullRegeneration = true`일 때만 `cover_letter_experiences`를 `1..N`으로 재구성하고 `next_citation_number = N + 1`로 재설정. 재번호는 기존 출처 매핑을 `DELETE`한 뒤 `1..N`으로 `INSERT`하며, `UPDATE`로 재번호하지 않습니다.
    - **문항 순서 변경 (`updateCoverLetter.questionOrder`)**: `UNIQUE(application_id, question_order)` 충돌을 피하기 위해 한 트랜잭션에서 대상 문항들을 임시값으로 1차 `UPDATE`한 뒤 최종값으로 2차 `UPDATE`합니다. 임시값은 `CHECK (question_order >= 1)`을 지키도록 양수 오프셋(예: 현재 최대값 + 1000)을 사용합니다.
 5. **갭 분석 Stale 해시 (`analysis_input_hash`)**:
-   - `SHA-256(JSON.stringify({ experiences: sortedActiveExpIdUpdatedAt, expTags: sortedUserExpTagIdAxis, certifications: sortedCertIdUpdatedAt, jobPostingUpdatedAt }))`.
-   - `updateExperience`에서 태그만 바뀌어도 `experiences.updated_at = now()`를 함께 갱신해 `isStale: true`가 즉시 반영되도록 보장.
+   - 분석 요청과 최신성 조회에 같은 해시 함수를 사용합니다. 입력은 `JSON.stringify({ experiences, expTags, certifications, jobPostingUpdatedAt })`의 UTF-8 바이트이며 SHA-256 결과를 소문자 16진수로 표현합니다.
+   - `experiences`는 본인의 미삭제 경험, `certifications`는 본인의 스펙을 각각 `[id, updated_at]` 배열로 만들고 ID 오름차순으로 정렬합니다. `expTags`는 위 경험에 연결된 `experience_tags JOIN tags`의 매핑당 `[tag_id, axis]` 한 쌍을 담고 태그 ID, 축 순으로 정렬합니다. 연결되지 않은 태그는 제외하고 빈 목록은 `[]`로 둡니다.
+   - `jobPostingUpdatedAt`은 해당 지원 건에 연결된 개인 공고의 `updated_at`입니다. 모든 시각은 같은 UTC 형식과 정밀도로 직렬화합니다. AI에 전달할 데이터와 해시를 같은 입력에서 만들고, 결과 저장 시점의 값으로 해시를 다시 만들지 않습니다. 조회 시 현재 입력과 저장된 해시가 다르면 `isStale = true`입니다. 분석 도중 지원 종료·삭제 시 처리는 `OPEN-13`을 따릅니다.
+   - 태그만 변경할 때의 경험 수정 시각 갱신은 `02_ERD.md` 3.2를 따릅니다. 조회 시 `recommendedExperiences`는 본인의 미삭제 경험과 연결되는 항목만 반환합니다. 연결이 끊긴 항목은 목록에서 제외해 `experience: Experience!`에 null이 전달되지 않도록 합니다.
    - `jobGapAnalysis`는 2.1 조회용 검증을 적용하며 종료 상태의 기존 분석 결과도 조회할 수 있습니다. 유효한 지원 건의 미실행 결과는 `null`을 반환합니다. `runJobGapAnalysis`의 신규 분석·재분석에는 2.1 일반 변경·AI 실행용 검증을 적용하고 활성 경험 0건은 `VALIDATION_ERROR`로 처리합니다. 금지된 요청과 선행 조건 불충족은 AI 호출·쿼터 차감 전에 차단하며 성공 결과는 지원 건당 1건을 Upsert합니다.
    - 직전 활성 상태로 정정한 뒤 기존 결과가 있으면 기존 해시와 현재 입력 해시를 비교해 `isStale`을 재검증합니다. 이 조회·판정에는 AI 호출이나 쿼터 차감이 발생하지 않습니다.
 6. **Soft Delete 유령 데이터 차단 & 커뮤니티 서버 마스킹**:
@@ -1416,10 +1419,17 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
    - `experiences.tags`, `applications.schedules`, `coverLetters.citedExperiences` 등 목록 조회 내 연관 필드 Resolver에는 요청 단위 `DataLoader`를 적용합니다.
    - 공개 공고 중복 저장 및 자동 마감 일정 중복 생성은 `02_ERD.md` 3.3의 고유 제약·트랜잭션으로 방지합니다(9번).
 9. **JOB–APP 공고·지원 건 연동 트랜잭션**:
-   - `createJobPosting` 및 `importPublicJobPosting`은 JOB Service가 관리하는 한 트랜잭션에서 개인 공고 생성 → APP Service의 지원 건(`INTERESTED`) 및 최초 이력(`from_status = NULL`, `to_status = 'INTERESTED'`) 생성 → 유효한 `deadline_at`이 있으면 `is_auto_generated = TRUE`인 `DOC_DEADLINE` 일정 생성을 수행합니다. APP은 전달받은 동일 트랜잭션 컨텍스트를 사용하고 어느 작업이라도 실패하면 전체 롤백합니다.
-   - `publicJobPostings` / `publicJobPosting`의 `importedApplicationId`는 로그인 `USER`의 삭제되지 않은 개인 공고와 삭제되지 않은 연결 지원 건을 기준으로 계산합니다. `importPublicJobPosting`은 동일 사용자·동일 공개 원본의 삭제되지 않은 개인 공고를 서버에서 검증하고 DB 부분 UNIQUE로 최종 차단합니다. 사전 검증으로 중복을 발견한 경우와 중복 제약 위반으로 트랜잭션을 롤백한 경우 모두 해당 사용자의 삭제되지 않은 기존 지원 건을 조회하여 `CONFLICT`의 `existingId`로 반환합니다. 동시 삭제 등으로 조회 가능한 건이 없으면 유효하지 않은 ID를 반환하지 않고 공통 오류·재시도 규약을 적용합니다. `extractJobPostingUrl` / `parseJobPosting`의 직접 등록 URL 중복 안내는 기존 계약을 따릅니다(`OPEN-10`).
+   - **트랜잭션 전달**: 요청을 시작한 Service가 Drizzle 트랜잭션을 열고 협력 Service와 Repository에 같은 `tx`를 인자로 전달합니다. 호출받은 쪽은 독립 트랜잭션을 열지 않습니다. 어느 단계에서든 실패하면 전체를 롤백합니다. 연동 삭제는 `02_ERD.md` 핵심 원칙 3을 따릅니다.
+   - **공개 공고 담기**: `importPublicJobPosting(externalJobId)`은 공급자 식별자 `external_id`가 아닌 `external_job_postings.id`로 원본을 조회합니다. 개인 공고의 `user_id`는 로그인 사용자, `external_job_id`는 원본 PK입니다. `company_name`·`role_category`·`deadline_at`은 그대로 복사하고 `title → position_title`, `summary_text → raw_content`, `original_url → source_url`로 매핑합니다.
+     - P0 시드를 준비할 때와 서버에서 담기를 처리할 때 같은 기준으로 검증합니다. 기업명과 제목은 각각 1~150자이며 직군은 유효한 `job_role_category` 값이어야 합니다. 본문은 `01_SPEC.md` 4.3을 따릅니다. 기업명·제목·본문이 없거나 공백뿐이면 거부합니다. 누락된 직군에 기본값 `DEV`를 넣거나 길이 제한을 넘는 값을 잘라 저장하지 않습니다.
+     - 원문 URL은 선택값입니다. 없으면 `source_url = NULL`로 저장하고, 있을 때만 500자 이하인지 확인합니다. 검증 실패 시 2.2의 `VALIDATION_ERROR`와 `fieldErrors`로 해당 항목을 알리고 개인 공고와 연관 데이터를 생성하지 않습니다.
+   - **신규 생성**: `createJobPosting`과 `importPublicJobPosting`은 JOB Service가 트랜잭션을 관리합니다. JOB이 개인 공고를 생성한 뒤 APP이 지원 건(`INTERESTED`)과 최초 이력(`NULL → INTERESTED`)을 생성하고, 유효한 `deadline_at`이 있으면 자동 `DOC_DEADLINE` 일정(`is_auto_generated = TRUE`)을 생성합니다.
+   - `publicJobPostings` / `publicJobPosting`의 `importedApplicationId`는 로그인 `USER`의 삭제되지 않은 개인 공고와 삭제되지 않은 연결 지원 건을 기준으로 계산합니다. `importPublicJobPosting`은 동일 사용자·동일 공개 원본의 삭제되지 않은 개인 공고를 서버에서 검증하고 DB 부분 UNIQUE로 최종 차단합니다. 사전 검증으로 중복을 발견한 경우와 중복 제약 위반으로 트랜잭션을 롤백한 경우 모두 해당 사용자의 삭제되지 않은 기존 지원 건을 조회하여 `CONFLICT`의 `existingId`로 반환합니다. 동시 삭제 등으로 조회 가능한 건이 없으면 유효하지 않은 ID를 반환하지 않고 공통 오류·재시도 규약을 적용합니다.
+   - **직접 등록 URL 안내**: `extractJobPostingUrl`의 필수 `url` 또는 `parseJobPosting`의 선택 입력 `sourceUrl`을 개인 공고의 `source_url`과 비교합니다. 개인 공고와 연결 지원 건이 모두 본인 소유이고 둘 다 삭제되지 않은 경우에만 비교 대상에 포함합니다.
+     - 파싱 요청에 `sourceUrl`이 없거나 일치하는 건이 없으면 `isDuplicateUrl = false`, `existingApplicationId = null`을 반환합니다. 일치하면 `isDuplicateUrl = true`와 해당 지원 건의 ID를 `existingApplicationId`로 반환합니다.
+     - 이 안내는 공개 공고 중복 담기의 `CONFLICT`와 구분합니다. URL 정규화 범위, 복수 일치 시 지원 건 선택 및 안내 이후 등록 절차는 `OPEN-10`에서 결정합니다.
    - `updateJobPosting`은 2.1 일반 변경 검증을 적용하고 JOB Service의 동일 트랜잭션에서 개인 공고 수정과 APP Service의 자동 마감 일정 동기화를 수행합니다. 원본 `job_postings.deadline_at`이 `NULL`에서 유효 일시로 변경되면 자동 일정을 생성하고, 유효 일시가 변경되면 기존 자동 일정 ID를 유지하여 갱신하며, `NULL`로 제거되면 자동 일정만 물리 삭제합니다. 값이 동일하거나 `deadlineAt` 필드가 미전달된 경우 일정은 유지합니다. 제거 후 마감일을 다시 지정하면 새로운 ID로 자동 일정을 생성합니다. 수동 일정은 유지하며 `.ics`의 UID는 4.4의 고정 `UID` 규약을 따릅니다. 자동 일정 완료 여부 직접 변경 허용 및 마감일 변경 시 완료 상태 유지 여부는 `OPEN-08` 확정 후 적용합니다.
-   - 공고 수정·삭제, 지원 상태 변경 및 일정 변경은 실제 변경 트랜잭션 내부에서 소유권·삭제·현재 상태 및 유스케이스별 허용 조건을 검증합니다. 같은 지원 건을 변경하는 동시 요청은 행 잠금 또는 동등한 동시성 제어를 적용하고 JOB·APP 간 일관된 잠금 순서를 사용합니다. 구체적인 잠금·트랜잭션 전달 및 공통 검증 인터페이스는 `OPEN-17`에서 확인합니다.
+   - **기존 지원 건 변경**: 공고 수정·삭제, 지원 건 변경·삭제, 일정 생성·수정·삭제 시 JOB·APP의 행 잠금 순서는 `applications` → `job_postings` → `application_schedules`입니다. 지원 건을 항상 먼저 잠그고 공고와 일정은 필요한 행만 잠급니다. 같은 트랜잭션에서 잠금 획득 후 소유권·삭제 여부·현재 상태와 작업별 허용 조건을 다시 검증한 뒤 변경합니다. 공통 검증 인터페이스와 CL·INT 연동의 세부 사항은 `OPEN-17`을 따릅니다.
 10. **APP 일정 응답·입력 및 변경 권한**:
     - `schedules`와 `Application.schedules`는 2.1 조회 검증 및 6번 필터를 적용합니다. `ApplicationSchedule.isAutoGenerated`로 자동/수동 일정을 식별하며 `CreateScheduleInput` / `UpdateScheduleInput`에는 자동 생성 여부 입력을 제공하지 않습니다.
     - 일시 미정 일정은 지원 건의 전형 일정 목록 또는 `schedules`의 `includeUndecided: true` 조회로 제공합니다. 기간 기반(`from` 또는 `to`) 조회에는 `scheduled_at IS NOT NULL` 조건을 적용하고 `dashboardSummary`는 확정 임박 일정과 미정 일정을 별도로 반환합니다. `scheduledAt`·`endsAt` 모두 `null`인 수동 일정을 허용하고, `scheduledAt` 없이 `endsAt`만 있거나 종료가 시작보다 이르면 `VALIDATION_ERROR`로 차단합니다. 시작·종료가 같은 값은 허용합니다. 수정 시에는 기존 값과 요청 입력을 반영한 최종 일시로 검증합니다(`02_ERD.md` 3.3의 날짜 CHECK와 일치).
