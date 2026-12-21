@@ -205,6 +205,64 @@ test('Drawer 너비, 긴 내용 스크롤, 행동 영역 및 닫기', async ({ p
   await expect(wide).toBeFocused();
 });
 
+for (const [name, role] of [
+  ['Dialog', 'dialog'],
+  ['AlertDialog', 'alertdialog'],
+  ['Drawer', 'dialog'],
+] as const) {
+  test(`${name} 긴 공고명 및 URL 줄바꿈`, async ({ page }) => {
+    const jobName = '글로벌서비스플랫폼프론트엔드개발자채용공고'.repeat(2);
+    const url = `https://example.com/jobs/${'x'.repeat(160)}`;
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const trigger = page.getByRole('button', {
+        name: `긴 텍스트 ${name}`,
+        exact: true,
+      });
+      await trigger.click();
+      const modal = page.getByRole(role);
+      const title = modal.getByRole('heading');
+      const description = modal.locator('header p');
+      const bodyName = modal.getByText(jobName, { exact: true });
+      const bodyUrl = modal.getByText(url, { exact: true });
+
+      for (const text of [title, description, bodyName, bodyUrl]) {
+        await expect(text).toBeVisible();
+        expect(
+          await text.evaluate(
+            (element) => element.scrollWidth <= element.clientWidth,
+          ),
+        ).toBe(true);
+      }
+      await expect(title).toHaveText(`${jobName} ${url}`);
+      await expect(description).toHaveText(`${jobName} ${url}`);
+      expect(
+        await bodyUrl.evaluate(
+          (element) => element.parentElement!.clientHeight,
+        ),
+      ).toBeGreaterThan(0);
+      await bodyUrl.scrollIntoViewIfNeeded();
+      await expect(bodyUrl).toBeInViewport();
+      expect(
+        await modal.evaluate((element) => {
+          const rect = element.getBoundingClientRect();
+          return (
+            rect.left >= 0 &&
+            rect.right <= window.innerWidth &&
+            element.scrollWidth <= element.clientWidth
+          );
+        }),
+      ).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(modal).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
+  });
+}
+
 test('Badge, Spinner, InlineFeedback, EmptyState, ErrorState 표시', async ({
   page,
 }) => {

@@ -12,7 +12,7 @@ export const centeredModalClasses =
   'top-1/2 left-1/2 max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-panel border border-line-primary p-6 shadow-lg';
 export const modalOverlayClasses = 'fixed inset-0 z-50 bg-content-primary/29';
 export const modalBodyClasses =
-  'min-h-0 flex-1 overflow-y-auto overscroll-contain';
+  'min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain wrap-anywhere';
 export const modalActionsClasses =
   'flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-line pt-4';
 
@@ -71,7 +71,7 @@ export function Modal({
           className={cn(modalPanelClasses, panelClassName, 'gap-4', className)}
         >
           <header className="flex shrink-0 items-start justify-between gap-2">
-            <div className="min-w-0 flex-1 space-y-2 py-2">
+            <div className="min-w-0 flex-1 space-y-2 py-2 wrap-anywhere">
               <DialogPrimitive.Title className="text-heading-2">
                 {title}
               </DialogPrimitive.Title>

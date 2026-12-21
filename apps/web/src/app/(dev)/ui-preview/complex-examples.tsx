@@ -21,6 +21,16 @@ const options = [
   { value: 'closed', label: '종료된 전형', disabled: true },
 ];
 
+const longJobName = '글로벌서비스플랫폼프론트엔드개발자채용공고'.repeat(2);
+const longJobUrl = `https://example.com/jobs/${'x'.repeat(160)}`;
+const longModalText = `${longJobName} ${longJobUrl}`;
+const longModalBody = (
+  <>
+    <p>{longJobName}</p>
+    <p>{longJobUrl}</p>
+  </>
+);
+
 export function ComplexExamples() {
   const [selected, setSelected] = useState('interview');
   const [submission, setSubmission] = useState('제출 전');
@@ -152,6 +162,32 @@ export function ComplexExamples() {
                 </div>
               ))}
             </div>
+          </Drawer>
+          <Dialog
+            trigger={<Button variant="secondary">긴 텍스트 Dialog</Button>}
+            title={longModalText}
+            description={longModalText}
+          >
+            {longModalBody}
+          </Dialog>
+          <AlertDialog
+            trigger={<Button variant="secondary">긴 텍스트 AlertDialog</Button>}
+            title={longModalText}
+            description={longModalText}
+            actions={
+              <AlertDialogAction asChild>
+                <Button>확인</Button>
+              </AlertDialogAction>
+            }
+          >
+            {longModalBody}
+          </AlertDialog>
+          <Drawer
+            trigger={<Button variant="secondary">긴 텍스트 Drawer</Button>}
+            title={longModalText}
+            description={longModalText}
+          >
+            {longModalBody}
           </Drawer>
         </div>
         <output
