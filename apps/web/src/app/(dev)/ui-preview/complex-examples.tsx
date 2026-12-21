@@ -167,6 +167,11 @@ export function ComplexExamples() {
             trigger={<Button variant="secondary">긴 텍스트 Dialog</Button>}
             title={longModalText}
             description={longModalText}
+            actions={
+              <DialogClose asChild>
+                <Button>확인</Button>
+              </DialogClose>
+            }
           >
             {longModalBody}
           </Dialog>
@@ -186,6 +191,11 @@ export function ComplexExamples() {
             trigger={<Button variant="secondary">긴 텍스트 Drawer</Button>}
             title={longModalText}
             description={longModalText}
+            actions={
+              <DrawerClose asChild>
+                <Button>확인</Button>
+              </DrawerClose>
+            }
           >
             {longModalBody}
           </Drawer>

@@ -68,7 +68,7 @@ export function AlertDialog({
             className,
           )}
         >
-          <header className="min-w-0 shrink-0 space-y-2 wrap-anywhere">
+          <header className="max-h-[40dvh] min-w-0 shrink-0 space-y-2 overflow-y-auto wrap-anywhere">
             <AlertPrimitive.Title className="text-heading-2">
               {title}
             </AlertPrimitive.Title>

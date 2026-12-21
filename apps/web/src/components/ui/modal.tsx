@@ -71,7 +71,7 @@ export function Modal({
           className={cn(modalPanelClasses, panelClassName, 'gap-4', className)}
         >
           <header className="flex shrink-0 items-start justify-between gap-2">
-            <div className="min-w-0 flex-1 space-y-2 py-2 wrap-anywhere">
+            <div className="max-h-[40dvh] min-w-0 flex-1 space-y-2 overflow-y-auto py-2 wrap-anywhere">
               <DialogPrimitive.Title className="text-heading-2">
                 {title}
               </DialogPrimitive.Title>

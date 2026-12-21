@@ -222,6 +222,7 @@ for (const [name, role] of [
     for (const viewport of [
       { width: 1440, height: 900 },
       { width: 390, height: 844 },
+      { width: 320, height: 568 },
     ]) {
       await page.setViewportSize(viewport);
       const trigger = page.getByRole('button', {
@@ -245,6 +246,26 @@ for (const [name, role] of [
       }
       await expect(title).toHaveText(`${jobName} ${url}`);
       await expect(description).toHaveText(`${jobName} ${url}`);
+
+      const actions = modal.locator('footer').getByRole('button');
+      await expect(actions).toHaveCount(role === 'alertdialog' ? 2 : 1);
+      for (const action of await actions.all()) {
+        await expect(action).toBeInViewport({ ratio: 1 });
+        expect(
+          await action.evaluate((element) => {
+            const button = element.getBoundingClientRect();
+            const panel = element
+              .closest('[role="dialog"], [role="alertdialog"]')!
+              .getBoundingClientRect();
+            return (
+              button.top >= panel.top &&
+              button.bottom <= panel.bottom &&
+              button.left >= panel.left &&
+              button.right <= panel.right
+            );
+          }),
+        ).toBe(true);
+      }
       expect(
         await bodyUrl.evaluate(
           (element) => element.parentElement!.clientHeight,
