@@ -20,6 +20,7 @@ const merge = extendTailwindMerge({
         'sidebar',
         'breadcrumb',
         'content-gutter',
+        'public-gutter',
         'control',
         'control-hit',
         'control-compact',

@@ -1,5 +1,6 @@
 import { ArrowRight, Check, Plus, Search, X } from 'lucide-react';
 import { notFound } from 'next/navigation';
+import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -20,6 +21,51 @@ export default function Page() {
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 px-content-gutter py-8">
       <h1 className="text-page-title">기본 공통 UI 검증</h1>
+      <section className="space-y-3 rounded-card border border-line bg-surface-default p-6">
+        <h2 className="text-heading-2">공통 레이아웃</h2>
+        <ul className="flex flex-wrap gap-6 text-label">
+          <li>
+            <Link
+              className="underline"
+              href="/ui-preview/layouts?variant=public"
+            >
+              공개 공고
+            </Link>
+          </li>
+          <li>
+            <Link
+              className="underline"
+              href="/ui-preview/layouts?variant=member&active=jobs"
+            >
+              회원 공고
+            </Link>
+          </li>
+          <li>
+            <Link
+              className="underline"
+              href="/ui-preview/layouts?variant=member"
+            >
+              회원 작업 공간
+            </Link>
+          </li>
+          <li>
+            <Link
+              className="underline"
+              href="/ui-preview/layouts?variant=member&detail=1"
+            >
+              회원 상세
+            </Link>
+          </li>
+          <li>
+            <Link
+              className="underline"
+              href="/ui-preview/layouts?variant=admin"
+            >
+              관리자 운영
+            </Link>
+          </li>
+        </ul>
+      </section>
 
       <section className="flex flex-col gap-4 rounded-card border border-line bg-surface-default p-6">
         <h2 className="text-heading-2">Button · IconButton</h2>
