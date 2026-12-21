@@ -1,6 +1,7 @@
 FROM node:24-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH HUSKY=0 COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
+ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /certs/rds-global-bundle.pem
 WORKDIR /app
 
 FROM base AS prune
