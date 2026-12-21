@@ -14,6 +14,7 @@ import {
   modalBodyClasses,
   modalActionsClasses,
 } from './modal';
+import { useOverflowTabIndex } from './use-overflow-tab-index';
 
 export type DialogProps = ModalProps & { size?: 'default' | 'wide' };
 
@@ -55,6 +56,9 @@ export function AlertDialog({
   className,
   ...rootProps
 }: AlertDialogProps) {
+  const headerScroll = useOverflowTabIndex();
+  const bodyScroll = useOverflowTabIndex();
+
   return (
     <AlertPrimitive.Root {...rootProps}>
       <AlertPrimitive.Trigger asChild>{trigger}</AlertPrimitive.Trigger>
@@ -68,7 +72,10 @@ export function AlertDialog({
             className,
           )}
         >
-          <header className="max-h-[40dvh] min-w-0 shrink-0 space-y-2 overflow-y-auto wrap-anywhere">
+          <header
+            {...headerScroll}
+            className="max-h-[40dvh] min-w-0 shrink-0 space-y-2 overflow-y-auto wrap-anywhere"
+          >
             <AlertPrimitive.Title className="text-heading-2">
               {title}
             </AlertPrimitive.Title>
@@ -77,7 +84,9 @@ export function AlertDialog({
             </AlertPrimitive.Description>
           </header>
           {children != null && (
-            <div className={modalBodyClasses}>{children}</div>
+            <div {...bodyScroll} className={modalBodyClasses}>
+              {children}
+            </div>
           )}
           <footer className={cn(modalActionsClasses, 'border-t-0 pt-0')}>
             <AlertPrimitive.Cancel asChild>

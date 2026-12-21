@@ -1,4 +1,18 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+async function expectKeyboardScrollToEnd(page: Page, area: Locator) {
+  await expect(area).toBeFocused();
+  await expect(area).toHaveJSProperty('scrollTop', 0);
+  await page.keyboard.press('End');
+  await expect
+    .poll(() =>
+      area.evaluate(
+        (element) =>
+          element.scrollHeight - element.clientHeight - element.scrollTop,
+      ),
+    )
+    .toBeLessThanOrEqual(1);
+}
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/ui-preview');
@@ -287,6 +301,93 @@ for (const [name, role] of [
       await expect(modal).toBeHidden();
       await expect(trigger).toBeFocused();
     }
+  });
+}
+
+for (const [name, role] of [
+  ['Dialog', 'dialog'],
+  ['AlertDialog', 'alertdialog'],
+  ['Drawer', 'dialog'],
+] as const) {
+  test(`${name} 넘친 영역의 키보드 스크롤 및 포커스 순서`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page
+      .getByRole('button', { name: `긴 텍스트 ${name}`, exact: true })
+      .click();
+    const modal = page.getByRole(role);
+    const isAlert = role === 'alertdialog';
+    const header = modal.locator(isAlert ? 'header' : 'header > div');
+    const body = modal.locator('header + div');
+    const initial = modal.getByRole('button', {
+      name: isAlert ? '취소' : '닫기',
+    });
+    await expect(header).toHaveAttribute('tabindex', '0');
+    await expect(initial).toBeFocused();
+
+    if (isAlert) {
+      await expect(body).toHaveAttribute('tabindex', '0');
+      await page.keyboard.press('Tab');
+      await expect(modal.getByRole('button', { name: '확인' })).toBeFocused();
+      await page.keyboard.press('Tab');
+    } else {
+      await page.keyboard.press('Shift+Tab');
+    }
+    await expectKeyboardScrollToEnd(page, header);
+    await page.keyboard.press('Tab');
+    if (isAlert) {
+      await expectKeyboardScrollToEnd(page, body);
+      await page.keyboard.press('Tab');
+    }
+    await expect(initial).toBeFocused();
+  });
+
+  test(`${name} 크기와 내용 변화에 따른 스크롤 영역 재판단`, async ({
+    page,
+  }) => {
+    const roomy = { width: 1440, height: 1200 };
+    await page.setViewportSize(roomy);
+    await page
+      .getByRole('button', { name: `긴 텍스트 ${name}`, exact: true })
+      .click();
+    const modal = page.getByRole(role);
+    const isAlert = role === 'alertdialog';
+    const header = modal.locator(isAlert ? 'header' : 'header > div');
+    const body = modal.locator('header + div');
+    const areas = isAlert ? [header, body] : [header];
+    const expectFocusable = async (focusable: boolean) => {
+      for (const area of areas) {
+        if (focusable) await expect(area).toHaveAttribute('tabindex', '0');
+        else await expect(area).not.toHaveAttribute('tabindex');
+      }
+    };
+    await expectFocusable(false);
+    await expect(
+      modal.getByRole('button', { name: isAlert ? '취소' : '닫기' }),
+    ).toBeFocused();
+
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expectFocusable(true);
+    await page.setViewportSize(roomy);
+    await expectFocusable(false);
+
+    // Change text in place, as React does when an open modal receives new props.
+    const texts = [
+      modal.getByRole('heading'),
+      modal.locator('header p'),
+      body.locator('p').first(),
+      body.locator('p').last(),
+    ];
+    const setTexts = async (value: string) => {
+      for (const text of texts) {
+        await text.evaluate((element, next) => {
+          element.firstChild!.nodeValue = next;
+        }, value);
+      }
+    };
+    await setTexts('긴 내용 '.repeat(600));
+    await expectFocusable(true);
+    await setTexts('짧은 내용');
+    await expectFocusable(false);
   });
 }
 

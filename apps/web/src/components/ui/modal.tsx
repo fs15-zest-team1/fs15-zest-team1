@@ -2,9 +2,10 @@
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import { useRef, type ReactElement, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { IconButton } from './icon-button';
+import { useOverflowTabIndex } from './use-overflow-tab-index';
 
 export const modalPanelClasses =
   'fixed z-50 flex min-h-0 flex-col overflow-hidden bg-surface-default text-content-primary';
@@ -50,6 +51,9 @@ export function Modal({
   closeLabel = '닫기',
   ...rootProps
 }: ModalSurfaceProps) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const headerScroll = useOverflowTabIndex();
+
   return (
     <DialogPrimitive.Root {...rootProps}>
       <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>
@@ -62,6 +66,11 @@ export function Modal({
         />
         <DialogPrimitive.Content
           {...(!description ? { 'aria-describedby': undefined } : {})}
+          onOpenAutoFocus={(event) => {
+            // Keep initial focus on close even when the header is focusable.
+            event.preventDefault();
+            closeRef.current?.focus({ preventScroll: true });
+          }}
           onPointerDownOutside={(event) => {
             if (!dismissOnOutside) event.preventDefault();
           }}
@@ -71,7 +80,10 @@ export function Modal({
           className={cn(modalPanelClasses, panelClassName, 'gap-4', className)}
         >
           <header className="flex shrink-0 items-start justify-between gap-2">
-            <div className="max-h-[40dvh] min-w-0 flex-1 space-y-2 overflow-y-auto py-2 wrap-anywhere">
+            <div
+              {...headerScroll}
+              className="max-h-[40dvh] min-w-0 flex-1 space-y-2 overflow-y-auto py-2 wrap-anywhere"
+            >
               <DialogPrimitive.Title className="text-heading-2">
                 {title}
               </DialogPrimitive.Title>
@@ -81,7 +93,7 @@ export function Modal({
                 </DialogPrimitive.Description>
               )}
             </div>
-            <DialogPrimitive.Close asChild>
+            <DialogPrimitive.Close ref={closeRef} asChild>
               <IconButton aria-label={closeLabel} icon={<X />} />
             </DialogPrimitive.Close>
           </header>
