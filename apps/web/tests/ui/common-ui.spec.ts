@@ -112,13 +112,19 @@ test('Select 필수값, 키보드 선택, 제어형 값 및 네이티브 제출'
   await expect(
     page.getByRole('option', { name: '종료된 전형' }),
   ).toHaveAttribute('aria-disabled', 'true');
+  // Radix moves option focus asynchronously, so confirm it before each key press.
+  const documentOption = page.getByRole('option', { name: '서류 전형' });
+  await expect(documentOption).toBeFocused();
   await page.keyboard.press('Home');
+  await expect(documentOption).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(field).toHaveText('서류 전형');
   await expect(field).not.toHaveAttribute('aria-invalid', 'true');
   await expect(field).toHaveAccessibleDescription('단일 선택');
   await controlled.press('Space');
+  await expect(page.getByRole('option', { name: '직무 면접' })).toBeFocused();
   await page.keyboard.press('End');
+  await expect(page.getByRole('option', { name: '최종 면접' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(controlled).toHaveText('최종 면접');
   await submit.click();
