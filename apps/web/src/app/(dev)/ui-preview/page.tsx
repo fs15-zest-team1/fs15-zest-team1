@@ -9,6 +9,10 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { InteractiveExamples } from './interactive-examples';
+import { ComplexExamples } from './complex-examples';
+import { InlineFeedback } from '@/components/ui/inline-feedback';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
 
 export default function Page() {
   if (process.env.NODE_ENV !== 'development') notFound();
@@ -130,6 +134,51 @@ export default function Page() {
       </section>
 
       <InteractiveExamples />
+      <ComplexExamples />
+      <section className="space-y-4 rounded-card border border-line bg-surface-default p-6">
+        <h2 className="text-heading-2">
+          InlineFeedback · EmptyState · ErrorState
+        </h2>
+        <InlineFeedback
+          title="안내"
+          description="입력한 경험은 저장 전에 검토할 수 있어요."
+        />
+        <InlineFeedback
+          variant="success"
+          title="저장 완료"
+          description="변경한 내용을 확인할 수 있어요."
+        />
+        <InlineFeedback
+          variant="warning"
+          title="다음 질문을 만들지 못했어요"
+          description="이전 질문과 답변은 그대로 유지돼요."
+          actions={
+            <Button variant="tertiary" size="compact">
+              재시도
+            </Button>
+          }
+        />
+        <InlineFeedback
+          variant="error"
+          title="필수 입력 항목을 확인해 주세요"
+          description="입력 항목을 확인한 후 다시 시도하세요."
+        />
+        <EmptyState
+          title="첫 지원을 준비해 볼까요?"
+          description="관심 공고를 추가하면 지원 일정과 준비 자료를 관리할 수 있어요."
+          actions={<Button>공고 탐색</Button>}
+        />
+        <ErrorState
+          layout="compact"
+          title="운영 정보를 불러오지 못했습니다"
+          description="잠시 후 다시 조회해 주세요."
+          actions={
+            <Button variant="secondary" size="compact">
+              다시 조회
+            </Button>
+          }
+        />
+      </section>
     </main>
   );
 }
