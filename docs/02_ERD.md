@@ -346,7 +346,7 @@ erDiagram
 | 컬럼명 | 타입 | Null | 기본값 / 제약 | 설명 |
 | :--- | :--- | :---: | :--- | :--- |
 | `id` | `uuid` | N | `PK` | 내 공고 ID |
-| `user_id` | `uuid` | N | `FK -> users.id ON DELETE RESTRICT`, Partial `INDEX(user_id, source_url) WHERE source_url IS NOT NULL AND deleted_at IS NULL` | 등록 사용자 (활성 공고 대상 중복 체크) |
+| `user_id` | `uuid` | N | `FK -> users.id ON DELETE RESTRICT`, Partial `INDEX(user_id, source_url) WHERE source_url IS NOT NULL AND deleted_at IS NULL` | 등록 사용자. URL 인덱스는 중복 안내용 비고유 인덱스이며 공개 원본의 유일성은 아래 제약으로 관리 |
 | `external_job_id` | `uuid` | Y | `FK -> external_job_postings.id ON DELETE SET NULL`, **Partial Unique**: `UNIQUE(user_id, external_job_id) WHERE external_job_id IS NOT NULL AND deleted_at IS NULL` | 공공 피드 담기 원본 참조 (지원 종료 상태도 삭제 전까지 유일성 적용) |
 | `company_name` / `position_title` | `varchar(150)` | N | - | 기업명 / 포지션명 |
 | `role_category` | `job_role_category` | N | `'DEV'` | 직무 분류 (`DEV`/`PM`/`DESIGN`/`DATA`/`QA`/`ETC`) |
@@ -374,6 +374,7 @@ erDiagram
 | :--- | :--- | :---: | :--- | :--- |
 | `id` | `uuid` | N | `PK` | 이력 ID |
 | `application_id` | `uuid` | N | `FK -> applications.id ON DELETE CASCADE`, `INDEX` | 지원 건 ID |
+| `sequence_no` | `integer` | N | `CHECK (sequence_no >= 1)`, `UNIQUE(application_id, sequence_no)` | 지원 건별 상태 전이 순번 (최초 1, 발급·정정 규칙은 `03_API_CONTRACT.md` 6장 3번 참조) |
 | `from_status` | `application_status` | Y | - | 이전 상태 (최초 생성 시 `NULL`) |
 | `to_status` | `application_status` | N | - | 변경 상태 (최초 `INTERESTED`, 종료 상태 정정도 기존 이력을 유지하고 새 행으로 추가) |
 | `memo` | `text` | Y | - | 회고/메모 |
@@ -406,7 +407,7 @@ erDiagram
 | `radar_scores` | `jsonb` | N | `JobGapAnalysisResultSchema` 일치 | `[{ "axis": "PROBLEM_ANALYSIS", "requiredScore": 85, "myScore": 80 }]` |
 | `requirement_checks` | `jsonb` | N | `JobGapAnalysisResultSchema` 일치 | `[{ "requirementType": "REQUIRED"\|"PREFERRED", "requirementText": "...", "isMet": true, "evidenceSummary": "...", "relatedExperienceId": "uuid\|null", "defenseGuide": "...\|null" }]` |
 | `recommended_experiences` | `jsonb` | N | `JobGapAnalysisResultSchema` 일치 | `[{ "experienceId": "uuid", "matchScore": 92, "reason": "..." }]` *(조회 시 `deleted_at IS NULL` 필터링)* |
-| `analysis_input_hash` | `varchar(64)` | N | - | **구체 산출 공식**: `SHA-256(정렬된 활성 경험 (id, updated_at)[] + 해당 사용자 경험에 연결된 experience_tags JOIN tags (tag_id, axis)[] + 정렬된 스펙 (id, updated_at)[] + job_postings.updated_at)` *(무관한 신규 태그 추가 시 대량 stale 방지)* |
+| `analysis_input_hash` | `varchar(64)` | N | - | 해당 결과를 생성한 입력의 SHA-256 해시(16진수 64자). 입력 구성과 최신성 판정은 `03_API_CONTRACT.md` 6장 5번 참조 |
 | `analyzed_at` / `updated_at` | `timestamptz` | N | `now()` | 분석 시각 |
 
 #### `cover_letters`
