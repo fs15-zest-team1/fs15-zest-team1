@@ -1,6 +1,6 @@
 # web
 
-Zest 프론트엔드 애플리케이션(Next.js App Router + Tailwind CSS v4 + urql + GraphQL Code Generator)입니다.
+Zest 프론트엔드 애플리케이션(Next.js App Router + Tailwind CSS v4 + TanStack Query + graphql-request + GraphQL Code Generator)입니다.
 
 - 전체 설치·환경변수·로컬 실행 방법은 루트 [README.md](../../README.md)를 참고하세요.
 - 프론트엔드 작업 규칙은 [AGENTS.md](./AGENTS.md) 및 루트 [AGENTS.md](../../AGENTS.md)를 참고하세요.

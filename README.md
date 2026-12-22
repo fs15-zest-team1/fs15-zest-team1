@@ -81,7 +81,7 @@ query {
 
 ### 현재 구현 현황 및 권장 구현 순서
 
-- **현재 완료**: `users` 스키마·시드, `@zest/shared` 에러 코드 14종(`src/errors.ts`) 및 AI 공유 Zod 스키마(`src/ai-schemas.ts`), JWT 전역 `AuthGuard`, 요청 단위 `DataLoader` 팩토리, `health`/`devToken`/`me`, `urql` + Codegen 파이프라인.
+- **현재 완료**: `users` 스키마·시드, `@zest/shared` 에러 코드 14종(`src/errors.ts`) 및 AI 공유 Zod 스키마(`src/ai-schemas.ts`), JWT 전역 `AuthGuard`, 요청 단위 `DataLoader` 팩토리, `health`/`devToken`/`me`, `TanStack Query` + `graphql-request` + Codegen 파이프라인.
 - **목표 일정**: 중간 발표 `2027.01.06` / 최종 `2027.01.26` (`P0` → `P1` → `P2` 전체 구현).
 - **Wave 0 (기반 정비)**: 문서·지침 정합화, 공통 설정·CI 정비.
 - **Wave 1 (공통 코어)**: OAuth(`/auth/*`), AI 동의 및 단일 AI 쿼터·로깅 서비스 래퍼, 표준 역량 태그(`tags`).
