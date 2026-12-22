@@ -169,6 +169,32 @@ describe('application schedule D-day', () => {
     ).toBeNull();
   });
 
+  it('throws RangeError for an invalid scheduledAt', () => {
+    const calculate = () =>
+      calculateApplicationScheduleDDay(
+        new Date(NaN),
+        new Date('2026-12-22T00:00:00Z'),
+      );
+
+    expect(calculate).toThrow(RangeError);
+    expect(calculate).toThrow('scheduledAt must be a valid Date');
+  });
+
+  it('throws RangeError for an invalid referenceAt', () => {
+    const calculate = () =>
+      calculateApplicationScheduleDDay(
+        new Date('2026-12-22T00:00:00Z'),
+        new Date(NaN),
+      );
+
+    expect(calculate).toThrow(RangeError);
+    expect(calculate).toThrow('referenceAt must be a valid Date');
+  });
+
+  it('returns null for an undecided schedule even with an invalid referenceAt', () => {
+    expect(calculateApplicationScheduleDDay(null, new Date(NaN))).toBeNull();
+  });
+
   it('uses the injected reference instant consistently without mutating inputs', () => {
     const scheduledAt = new Date('2026-12-23T00:00:00+09:00');
     const referenceAt = new Date('2026-12-22T00:00:00+09:00');

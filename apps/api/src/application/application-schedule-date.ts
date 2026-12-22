@@ -39,12 +39,24 @@ function getSeoulCalendarDay(date: Date): number {
   return calendarDate.getTime() / MILLISECONDS_PER_DAY;
 }
 
+/**
+ * Returns null for an undecided schedule without validating referenceAt.
+ * @throws {RangeError} If either date needed for the calculation is invalid.
+ */
 export function calculateApplicationScheduleDDay(
   scheduledAt: Date | null,
   referenceAt: Date,
 ): number | null {
   if (scheduledAt === null) {
     return null;
+  }
+
+  if (!Number.isFinite(scheduledAt.getTime())) {
+    throw new RangeError('scheduledAt must be a valid Date');
+  }
+
+  if (!Number.isFinite(referenceAt.getTime())) {
+    throw new RangeError('referenceAt must be a valid Date');
   }
 
   return getSeoulCalendarDay(scheduledAt) - getSeoulCalendarDay(referenceAt);
