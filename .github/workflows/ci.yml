@@ -1,11 +1,17 @@
 name: CI
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_call:
 
 jobs:
   ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  deploy:
+    needs: ci
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
