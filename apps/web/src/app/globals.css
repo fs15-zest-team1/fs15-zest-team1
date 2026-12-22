@@ -1,26 +1,235 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/noto-sans-kr';
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+
+  /* Zest/Primitive — official Design Handoff, Light. */
+  --zest-citrus-orange: #ff7a00;
+  --zest-citrus-amber: #ffb900;
+  --zest-citrus-yellow: #ffd43b;
+  --zest-citrus-amber-hover: #f0a800;
+  --zest-citrus-amber-pressed: #e09a00;
+  --zest-citrus-soft-amber: #fff4d8;
+  --zest-citrus-brown: #92400e;
+
+  --zest-growth-dark-green: #15803d;
+  --zest-growth-green: #16a34a;
+  --zest-growth-lime: #84cc16;
+  --zest-growth-light-green: #e8f9ee;
+
+  --zest-emerald-default: #047857;
+  --zest-emerald-hover: #06674a;
+  --zest-emerald-pressed: #08563e;
+
+  --zest-neutral-white: #ffffff;
+  --zest-neutral-deep-navy: #0b1f44;
+  --zest-neutral-slate: #64748b;
+  --zest-neutral-off-white: #f8fafc;
+  --zest-neutral-secondary: #f1f5f9;
+  --zest-neutral-secondary-hover: #e2e8f0;
+  --zest-neutral-secondary-pressed: #cfd8e4;
+  --zest-neutral-disabled: #e9eef4;
+  --zest-neutral-disabled-text: #526176;
+
+  /* Montage primitives and Light line/status values used in P0. */
+  --zest-montage-line: #70737c;
+  --zest-montage-line-primary-opaque: #e1e2e4;
+  --zest-montage-line-secondary-opaque: #eaebec;
+  --zest-montage-line-tertiary-opaque: #f4f4f5;
+  --zest-montage-line-strong-opaque: #aeb0b6;
+  --zest-montage-positive: #00bf40;
+  --zest-montage-caution: #ff9200;
+  --zest-montage-negative: #ff4242;
+  --zest-montage-negative-strong: #e52222;
+  --zest-montage-blue: #0066ff;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Brand, selection and growth. */
+  --color-brand-accent: var(--zest-citrus-orange);
+  --color-brand-highlight: var(--zest-citrus-yellow);
+  --color-brand-subtle: var(--zest-citrus-soft-amber);
+  --color-brand-subtle-foreground: var(--zest-citrus-brown);
+  --color-selection: var(--zest-citrus-amber);
+  --color-selection-hover: var(--zest-citrus-amber-hover);
+  --color-selection-pressed: var(--zest-citrus-amber-pressed);
+  --color-selection-subtle: var(--zest-citrus-soft-amber);
+  --color-selection-foreground: var(--zest-neutral-deep-navy);
+  --color-selection-border: var(--zest-citrus-brown);
+  --color-progress: var(--zest-citrus-amber);
+  --color-growth-indicator: var(--zest-growth-green);
+  --color-growth-highlight: var(--zest-growth-lime);
+  --color-growth-foreground: var(--zest-growth-dark-green);
+  --color-growth-background: var(--zest-growth-light-green);
+
+  /* Final product button Main (54246:34359). */
+  --color-action-primary: var(--zest-emerald-default);
+  --color-action-primary-hover: var(--zest-emerald-hover);
+  --color-action-primary-pressed: var(--zest-emerald-pressed);
+  --color-action-foreground: var(--zest-neutral-white);
+  --color-action-secondary: var(--zest-neutral-secondary);
+  --color-action-secondary-hover: var(--zest-neutral-secondary-hover);
+  --color-action-secondary-pressed: var(--zest-neutral-secondary-pressed);
+  --color-action-secondary-foreground: var(--zest-neutral-deep-navy);
+  --color-action-tertiary: transparent;
+  --color-action-tertiary-hover: var(--zest-neutral-secondary);
+  --color-action-tertiary-pressed: var(--zest-neutral-disabled);
+  --color-action-tertiary-foreground: var(--zest-neutral-deep-navy);
+  --color-action-disabled: var(--zest-neutral-disabled);
+  --color-action-disabled-foreground: var(--zest-neutral-disabled-text);
+
+  /* Content, surfaces and control boundaries. */
+  --color-content-primary: var(--zest-neutral-deep-navy);
+  --color-content-secondary: var(--zest-neutral-slate);
+  --color-surface-default: var(--zest-neutral-white);
+  --color-surface-page: var(--zest-neutral-off-white);
+  --color-surface-muted: var(--zest-neutral-secondary);
+  --color-background: var(--zest-neutral-off-white);
+  --color-foreground: var(--zest-neutral-deep-navy);
+  --color-line-primary: var(--zest-montage-line-primary-opaque);
+  --color-line: var(--zest-montage-line-secondary-opaque);
+  --color-line-subtle: var(--zest-montage-line-tertiary-opaque);
+  --color-line-strong: var(--zest-montage-line-strong-opaque);
+  --color-line-primary-alpha: color-mix(
+    in srgb,
+    var(--zest-montage-line) 22%,
+    transparent
+  );
+  --color-line-secondary-alpha: color-mix(
+    in srgb,
+    var(--zest-montage-line) 16%,
+    transparent
+  );
+  --color-line-tertiary-alpha: color-mix(
+    in srgb,
+    var(--zest-montage-line) 8%,
+    transparent
+  );
+  --color-control-border: var(--zest-montage-line-primary-opaque);
+  --color-control-boundary: var(--zest-neutral-slate);
+  --color-control-disabled: var(--zest-neutral-off-white);
+  --color-control-focus-border: color-mix(
+    in srgb,
+    var(--zest-montage-blue) 43%,
+    transparent
+  );
+  --color-control-focus-ring: color-mix(
+    in srgb,
+    var(--zest-montage-blue) 12%,
+    transparent
+  );
+  --color-focus: var(--zest-neutral-deep-navy);
+
+  /* Functional feedback remains distinct from Growth and Citrus. */
+  --color-status-positive: var(--zest-montage-positive);
+  --color-status-positive-background: color-mix(
+    in srgb,
+    var(--zest-montage-positive) 8%,
+    transparent
+  );
+  --color-status-positive-border: color-mix(
+    in srgb,
+    var(--zest-montage-positive) 43%,
+    transparent
+  );
+  --color-status-caution: var(--zest-montage-caution);
+  --color-status-caution-background: color-mix(
+    in srgb,
+    var(--zest-montage-caution) 8%,
+    transparent
+  );
+  --color-status-caution-border: color-mix(
+    in srgb,
+    var(--zest-montage-caution) 43%,
+    transparent
+  );
+  --color-status-negative: var(--zest-montage-negative);
+  --color-status-negative-strong: var(--zest-montage-negative-strong);
+  --color-status-negative-background: color-mix(
+    in srgb,
+    var(--zest-montage-negative) 8%,
+    transparent
+  );
+  --color-status-negative-border: color-mix(
+    in srgb,
+    var(--zest-montage-negative) 43%,
+    transparent
+  );
+  --color-status-negative-focus-border: color-mix(
+    in srgb,
+    var(--zest-montage-negative) 52%,
+    transparent
+  );
+  --color-status-negative-focus-ring: color-mix(
+    in srgb,
+    var(--zest-montage-negative) 12%,
+    transparent
+  );
+
+  /* Project/Typography — size, line height, tracking, weight. */
+  --font-sans: 'Noto Sans KR Variable', 'Malgun Gothic', sans-serif;
+  --text-page-title: 2rem;
+  --text-page-title--line-height: 2.75rem;
+  --text-page-title--letter-spacing: -0.02em;
+  --text-page-title--font-weight: 700;
+  --text-heading-2: 1.25rem;
+  --text-heading-2--line-height: 1.4;
+  --text-heading-2--letter-spacing: -0.012em;
+  --text-heading-2--font-weight: 700;
+  --text-heading-3: 1.125rem;
+  --text-heading-3--line-height: 1.445;
+  --text-heading-3--letter-spacing: -0.0002em;
+  --text-heading-3--font-weight: 700;
+  --text-emphasis: 1rem;
+  --text-emphasis--line-height: 1.5rem;
+  --text-emphasis--letter-spacing: -0.01em;
+  --text-emphasis--font-weight: 700;
+  --text-body: 1rem;
+  --text-body--line-height: 1.625;
+  --text-body--letter-spacing: 0.0057em;
+  --text-body--font-weight: 400;
+  --text-body-small: 0.875rem;
+  --text-body-small--line-height: 1.375rem;
+  --text-body-small--letter-spacing: 0em;
+  --text-body-small--font-weight: 400;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.429;
+  --text-label--letter-spacing: 0.0145em;
+  --text-label--font-weight: 500;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.334;
+  --text-caption--letter-spacing: 0.0252em;
+  --text-caption--font-weight: 400;
+
+  /* Spacing unit 4px and Desktop Light layout/control dimensions. */
+  --spacing: 0.25rem;
+  --spacing-public-header: 4.75rem;
+  --spacing-sidebar: 14rem;
+  --spacing-breadcrumb: 3.5rem;
+  --spacing-content-gutter: 2.5rem;
+  --spacing-public-gutter: 5.5rem;
+  --spacing-control: 2.5rem;
+  --spacing-control-hit: 3rem;
+  --spacing-control-compact: 2rem;
+  --spacing-control-compact-hit: 2.25rem;
+  --spacing-button-icon: 1rem;
+  --spacing-button-icon-gap: 0.5rem;
+
+  --radius-tight: 0.25rem;
+  --radius-control: 0.5rem;
+  --radius-10: 0.625rem;
+  --radius-card: 0.75rem;
+  --radius-panel: 1rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    @apply bg-surface-page font-sans text-body text-content-primary;
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  :focus-visible {
+    outline: 2px solid var(--zest-neutral-deep-navy);
+    outline-offset: 2px;
+  }
 }
