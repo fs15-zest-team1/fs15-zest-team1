@@ -7,4 +7,5 @@ git reset --hard origin/main
 docker compose -f docker-compose.prod.yml --profile tools build
 docker compose -f docker-compose.prod.yml run --rm migrate
 docker compose -f docker-compose.prod.yml up -d --remove-orphans
+docker compose -f docker-compose.prod.yml up -d --no-deps --force-recreate caddy
 docker image prune -f
