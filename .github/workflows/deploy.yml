@@ -33,8 +33,7 @@ jobs:
             --document-name AWS-RunShellScript \
             --comment "deploy ${GITHUB_SHA::7}" \
             --timeout-seconds 60 \
-            --parameters '{"commands":["sudo -iu ec2-user git -C /home/ec2-user/zest fetch origin main","sudo -iu ec2-user git -C /home/ec2-user/zest checkout -B main origin/main","sudo -iu ec2-user bash /home/ec2-user/zest/scripts/deploy.sh"],"executionTimeout":["900"]}' \
-            --query Command.CommandId --output text)
+            --parameters '{"commands":["sudo -iu ec2-user flock -w 300 /home/ec2-user/.zest-deploy.lock bash -c "cd /home/ec2-user/zest && git fetch origin main && git checkout -B main origin/main && bash scripts/deploy.sh""],"executionTimeout":["900"]}'            --query Command.CommandId --output text)
           echo "CommandId: $CMD_ID"
           FAILS=0
           while true; do
