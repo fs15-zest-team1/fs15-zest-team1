@@ -35,12 +35,24 @@ jobs:
             --timeout-seconds 60 \
             --parameters '{"commands":["sudo -iu ec2-user git -C /home/ec2-user/zest fetch origin main","sudo -iu ec2-user git -C /home/ec2-user/zest checkout -B main origin/main","sudo -iu ec2-user bash /home/ec2-user/zest/scripts/deploy.sh"],"executionTimeout":["900"]}' \
             --query Command.CommandId --output text)
+          echo "CommandId: $CMD_ID"
+          FAILS=0
           while true; do
-            STATUS=$(aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" --query Status --output text 2>/dev/null || echo Pending)
-            case "$STATUS" in Pending|InProgress|Delayed) sleep 10 ;; *) break ;; esac
+            if STATUS=$(aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" --query Status --output text); then
+              FAILS=0
+              case "$STATUS" in Pending|InProgress|Delayed) ;; *) break ;; esac
+            else
+              FAILS=$((FAILS + 1))
+              if [ "$FAILS" -ge 6 ]; then
+                echo "::error::배포 결과 조회 불가. 배포 실패가 아닐 수 있으니 AWS Run Command에서 $CMD_ID 확인"
+                exit 1
+              fi
+            fi
+            sleep 10
           done
           aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" \
-            --query '[StandardOutputContent, StandardErrorContent]' --output text
+            --query '[StandardOutputContent, StandardErrorContent]' --output text || true
+          echo "Status: $STATUS"
           test "$STATUS" = "Success"
 
       - name: Health check
@@ -48,7 +60,7 @@ jobs:
           DEPLOY_URL: ${{ vars.DEPLOY_URL }}
         run: |
           for i in $(seq 1 12); do
-              curl -fsS --connect-timeout 5 --max-time 10 -X POST "$DEPLOY_URL/graphql" \
+            curl -fsS --connect-timeout 5 --max-time 10 -X POST "$DEPLOY_URL/graphql" \
               -H 'content-type: application/json' \
               -d '{"query":"{ health }"}' | grep -q '"ok"' && exit 0
             sleep 5
