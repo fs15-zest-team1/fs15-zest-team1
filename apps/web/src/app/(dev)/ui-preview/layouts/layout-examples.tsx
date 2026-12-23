@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { AppShell } from '@/components/layout/app-shell';
 import { PublicHeader } from '@/components/layout/public-header';
 import { MemberSidebar } from '@/components/layout/member-sidebar';
+import { MemberShell } from '@/components/layout/member-shell';
 import { AdminSidebar } from '@/components/layout/admin-sidebar';
 import { SidebarAccount } from '@/components/layout/sidebar-account';
 import { Breadcrumb } from '@/components/layout/breadcrumb';
@@ -237,6 +238,21 @@ export async function LayoutExamples({
           />
         </div>
       </AppShell>
+    );
+  }
+
+  if (variant === 'member-shell') {
+    return (
+      <MemberShell
+        activeItemId="calendar"
+        account={<SidebarAccount name="서지안" caption="내 계정" />}
+      >
+        <PageHeader
+          title="회원 셸"
+          description="서비스 메뉴 구성 확인"
+          actions={<BackToPreview />}
+        />
+      </MemberShell>
     );
   }
 
