@@ -96,7 +96,7 @@ export function ScheduleFormDialog({
       title={schedule ? '전형 일정 편집' : '전형 일정 등록'}
       description={subtitle}
       size="wide"
-      className="[&_header>div]:space-y-1 [&_header>div]:py-0"
+      className="[&_header>div]:space-y-1 [&_header>div]:py-0 [&>footer]:gap-2"
       dismissOnOutside={false}
       open={open}
       onOpenChange={(next) => {
