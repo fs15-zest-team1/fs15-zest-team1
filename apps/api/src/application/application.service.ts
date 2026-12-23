@@ -15,14 +15,8 @@ import {
 } from './application.repository.js';
 
 // An invalid closed-state correction has no agreed API error mapping (OPEN-16).
-// History inconsistencies are data failures, not invalid user transitions.
 export class ApplicationStateError extends Error {
-  constructor(
-    readonly reason:
-      | 'INVALID_CLOSED_CORRECTION'
-      | 'MISSING_STATUS_HISTORY'
-      | 'STATUS_HISTORY_MISMATCH',
-  ) {
+  constructor(readonly reason: 'INVALID_CLOSED_CORRECTION') {
     super(reason);
     this.name = 'ApplicationStateError';
   }
@@ -113,10 +107,17 @@ export class ApplicationService {
           userId,
           applicationId,
         );
-        if (!latest) throw new ApplicationStateError('MISSING_STATUS_HISTORY');
+        if (!latest)
+          throw new AppError(
+            ErrorCode.INTERNAL,
+            '지원 건의 최신 상태 이력이 누락되었습니다.',
+          );
         const fromStatus = application.currentStatus;
         if (latest.toStatus !== fromStatus) {
-          throw new ApplicationStateError('STATUS_HISTORY_MISMATCH');
+          throw new AppError(
+            ErrorCode.INTERNAL,
+            '지원 건의 현재 상태와 최신 상태 이력이 일치하지 않습니다.',
+          );
         }
 
         const correctingClosed = isClosedApplicationStatus(fromStatus);
@@ -148,7 +149,10 @@ export class ApplicationService {
           },
         );
         if (!updated)
-          throw new Error('Locked application could not be updated');
+          throw new AppError(
+            ErrorCode.INTERNAL,
+            '행 잠금 이후 지원 상태를 갱신하지 못했습니다.',
+          );
 
         await this.repo.insertStatusHistory(tx, {
           applicationId,
@@ -188,7 +192,10 @@ export class ApplicationService {
           notes,
         );
         if (!updated)
-          throw new Error('Locked application could not be updated');
+          throw new AppError(
+            ErrorCode.INTERNAL,
+            '행 잠금 이후 지원 건 메모를 갱신하지 못했습니다.',
+          );
         return updated;
       },
       { isolationLevel: 'read committed' },

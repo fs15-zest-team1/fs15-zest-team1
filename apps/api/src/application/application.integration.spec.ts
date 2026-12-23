@@ -15,6 +15,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { testEnv } from '../../test/test-env.js';
 import type { Db } from '../db/db.module.js';
 import * as schema from '../db/schema/index.js';
 import type { ApplicationStatus } from './application-status.js';
@@ -24,7 +25,7 @@ import type {
 } from './application.repository.js';
 import type { ApplicationService } from './application.service.js';
 
-const connectionString = process.env.ZST57_TEST_DATABASE_URL;
+const connectionString = testEnv.TEST_DATABASE_URL;
 
 // Opt in with an isolated loopback PostgreSQL database named zst57_test[_...].
 // Migrations and fixtures are never applied to the application's DATABASE_URL.
@@ -52,22 +53,8 @@ describe.skipIf(!connectionString)(
     let applicationId: string;
 
     beforeAll(async () => {
-      if (!connectionString)
-        throw new Error('ZST57_TEST_DATABASE_URL is required');
+      if (!connectionString) throw new Error('TEST_DATABASE_URL is required');
       const target = new URL(connectionString);
-      if (
-        (target.protocol !== 'postgres:' &&
-          target.protocol !== 'postgresql:') ||
-        target.hostname !== '127.0.0.1' ||
-        !target.port ||
-        target.search !== '' ||
-        target.hash !== '' ||
-        !/^\/zst57_test(?:_[a-z0-9]+)*$/.test(target.pathname)
-      ) {
-        throw new Error(
-          'ZST57_TEST_DATABASE_URL must identify a dedicated loopback zst57_test database',
-        );
-      }
 
       vi.stubEnv('DATABASE_URL', connectionString);
       vi.stubEnv('NODE_ENV', 'test');
@@ -452,8 +439,8 @@ describe.skipIf(!connectionString)(
         await expect(
           transition(current === 'INTERESTED' ? 'APPLIED' : 'INTERESTED'),
         ).rejects.toMatchObject({
-          name: 'ApplicationStateError',
-          reason: 'MISSING_STATUS_HISTORY',
+          extensions: { code: 'INTERNAL_SERVER_ERROR' },
+          message: '지원 건의 최신 상태 이력이 누락되었습니다.',
         });
         expect(await readApplication()).toEqual(before);
         expect(await readHistories()).toEqual([]);
@@ -473,8 +460,8 @@ describe.skipIf(!connectionString)(
       const before = await readApplication();
       const beforeHistories = await readHistories();
       await expect(transition('APPLIED')).rejects.toMatchObject({
-        name: 'ApplicationStateError',
-        reason: 'STATUS_HISTORY_MISMATCH',
+        extensions: { code: 'INTERNAL_SERVER_ERROR' },
+        message: '지원 건의 현재 상태와 최신 상태 이력이 일치하지 않습니다.',
       });
       expect(await readApplication()).toEqual(before);
       expect(await readHistories()).toEqual(beforeHistories);
@@ -486,7 +473,8 @@ describe.skipIf(!connectionString)(
         .set({ toStatus: 'APPLIED' })
         .where(eq(histories.applicationId, applicationId));
       await expect(transition('INTERVIEW')).rejects.toMatchObject({
-        reason: 'STATUS_HISTORY_MISMATCH',
+        extensions: { code: 'INTERNAL_SERVER_ERROR' },
+        message: '지원 건의 현재 상태와 최신 상태 이력이 일치하지 않습니다.',
       });
       expect((await readApplication()).currentStatus).toBe('INTERESTED');
       expect(await readHistories()).toHaveLength(1);
@@ -557,6 +545,46 @@ describe.skipIf(!connectionString)(
       });
       expect(await readApplication()).toEqual(before);
       expect(await readHistories()).toEqual(beforeHistories);
+    });
+
+    it('reports INTERNAL when the locked status update returns no row', async () => {
+      const before = await readApplication();
+      const beforeHistories = await readHistories();
+      const update = vi
+        .spyOn(repoA, 'updateStatus')
+        .mockResolvedValueOnce(undefined);
+      try {
+        await expect(transition('APPLIED')).rejects.toMatchObject({
+          extensions: { code: 'INTERNAL_SERVER_ERROR' },
+          message: '행 잠금 이후 지원 상태를 갱신하지 못했습니다.',
+        });
+        expect(update).toHaveBeenCalledOnce();
+        expect(await readApplication()).toEqual(before);
+        expect(await readHistories()).toEqual(beforeHistories);
+      } finally {
+        update.mockRestore();
+      }
+    });
+
+    it('reports INTERNAL when the locked notes update returns no row', async () => {
+      const before = await readApplication();
+      const beforeHistories = await readHistories();
+      const update = vi
+        .spyOn(repoA, 'updateNotes')
+        .mockResolvedValueOnce(undefined);
+      try {
+        await expect(
+          serviceA.updateApplicationNotes(ownerId, applicationId, 'new notes'),
+        ).rejects.toMatchObject({
+          extensions: { code: 'INTERNAL_SERVER_ERROR' },
+          message: '행 잠금 이후 지원 건 메모를 갱신하지 못했습니다.',
+        });
+        expect(update).toHaveBeenCalledOnce();
+        expect(await readApplication()).toEqual(before);
+        expect(await readHistories()).toEqual(beforeHistories);
+      } finally {
+        update.mockRestore();
+      }
     });
 
     it('rolls back closedAt and status on a history INSERT database error', async () => {
