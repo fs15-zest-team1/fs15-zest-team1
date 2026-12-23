@@ -19,8 +19,9 @@ export function DatePicker({ id, value, todayKey, onChange }: DatePickerProps) {
   const [year, month] = monthKey.split('-').map(Number);
 
   return (
-    <div className="space-y-2 rounded-card border border-line p-3">
+    <div className="space-y-3 rounded-card border border-line p-4">
       <Input
+        size="compact"
         id={id}
         type="date"
         value={value}
@@ -30,10 +31,10 @@ export function DatePicker({ id, value, todayKey, onChange }: DatePickerProps) {
         }}
       />
       <div className="flex items-center justify-between gap-2">
-        <p aria-live="polite" className="text-emphasis">
+        <p aria-live="polite" className="text-heading-2">
           {year}년 {month}월
         </p>
-        <div className="flex">
+        <div className="-mr-3.5 flex">
           <Button
             variant="tertiary"
             size="compact"
@@ -85,7 +86,7 @@ export function DatePicker({ id, value, todayKey, onChange }: DatePickerProps) {
                         setMonthKey(dateKey.slice(0, 7));
                       }}
                       className={cn(
-                        'flex h-9 w-full cursor-pointer items-center justify-center text-caption focus-visible:outline-offset-[-2px]',
+                        'flex h-10 w-full cursor-pointer items-center justify-center text-caption focus-visible:outline-offset-[-2px]',
                         !dateKey.startsWith(monthKey) &&
                           'text-content-secondary',
                         selected && 'bg-selection-subtle',
@@ -109,7 +110,12 @@ export function DatePicker({ id, value, todayKey, onChange }: DatePickerProps) {
         </tbody>
       </table>
       {value && (
-        <Button variant="tertiary" size="compact" onClick={() => onChange('')}>
+        <Button
+          variant="tertiary"
+          size="compact"
+          className="-ml-3.5"
+          onClick={() => onChange('')}
+        >
           일시 미정으로 두기
         </Button>
       )}

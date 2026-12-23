@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
 import type { ApplicationStatus } from '@/gql/graphql';
+import { cn } from '@/lib/cn';
 import {
   formatKstMonthDay,
   formatKstTime,
@@ -65,8 +66,8 @@ function SectionHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-control-hit items-center justify-between gap-2">
-      <h2 id={id} className="text-heading-3">
+    <div className="flex min-h-9 items-center justify-between gap-2">
+      <h2 id={id} className="text-heading-2">
         {title}
       </h2>
       {action}
@@ -79,16 +80,24 @@ function PreparationCard({
   title,
   item,
   href,
+  iconClassName,
 }: {
   icon: ReactNode;
   title: string;
   item: PreparationItem;
   href: string;
+  iconClassName: string;
 }) {
   return (
-    <li className="flex flex-col items-start gap-2 rounded-card bg-surface-page p-3">
-      <div className="flex w-full items-center gap-2">
-        <span aria-hidden="true" className="shrink-0 [&>svg]:size-4">
+    <li className="flex flex-col items-start gap-3.5 rounded-card bg-surface-page p-4">
+      <div className="flex w-full items-center gap-2.5">
+        <span
+          aria-hidden="true"
+          className={cn(
+            'flex size-8 shrink-0 items-center justify-center rounded-control [&>svg]:size-4',
+            iconClassName,
+          )}
+        >
           {icon}
         </span>
         <h3 className="min-w-0 flex-1 text-emphasis">{title}</h3>
@@ -100,8 +109,13 @@ function PreparationCard({
           {item.badge}
         </Badge>
       </div>
-      <p className="text-caption text-content-secondary">{item.description}</p>
-      <Link href={href} className={linkClasses}>
+      <p className="text-[0.8125rem] leading-[1.125rem] text-content-secondary">
+        {item.description}
+      </p>
+      <Link
+        href={href}
+        className="inline-flex h-control-compact items-center gap-1.5 rounded-control bg-action-secondary px-2.5 text-label text-action-secondary-foreground hover:bg-action-secondary-hover"
+      >
         {item.actionLabel}
         <ArrowRight aria-hidden="true" className="size-3.5" />
       </Link>
@@ -132,13 +146,13 @@ export function ApplicationDetail({
         ancestors={[{ label: '지원함', href: '/applications' }]}
         current={job.companyName}
       />
-      <div className="space-y-4 px-4 py-6 md:px-content-gutter">
+      <div className="space-y-5 px-4 pt-8 pb-6 md:px-content-gutter">
         <PageHeader
-          className="border-b border-line pb-4"
+          className="border-b border-line pb-5"
           leading={
             <span
               aria-hidden="true"
-              className="flex size-11 items-center justify-center rounded-card bg-brand-subtle text-emphasis text-brand-subtle-foreground"
+              className="flex size-14 items-center justify-center rounded-card bg-brand-subtle text-emphasis text-brand-subtle-foreground"
             >
               {Array.from(job.companyName)[0]}
             </span>
@@ -182,29 +196,36 @@ export function ApplicationDetail({
             description="내용은 볼 수 있지만 메모와 일정은 수정할 수 없어요."
           />
         )}
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_25.5rem] lg:gap-x-7">
           <div className="min-w-0 space-y-4">
             <section aria-labelledby="preparation" className="space-y-2">
               <SectionHeader id="preparation" title="지원 준비" />
               <ul className="grid gap-2 sm:grid-cols-2">
                 <PreparationCard
                   icon={<FileText />}
+                  iconClassName="bg-brand-subtle text-brand-subtle-foreground"
                   title="자기소개서"
                   item={preparation.coverLetter}
                   href={`${base}/cover-letters`}
                 />
                 <PreparationCard
                   icon={<Search />}
+                  iconClassName="bg-growth-background"
                   title="역량 갭 분석"
                   item={preparation.gapAnalysis}
                   href={`${base}/gap-analysis`}
                 />
               </ul>
-              <div className="flex flex-wrap items-center gap-3 p-2">
-                <MessageCircle aria-hidden="true" className="size-4" />
+              <div className="flex flex-wrap items-center gap-4 py-3">
+                <span
+                  aria-hidden="true"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-page"
+                >
+                  <MessageCircle className="size-4" />
+                </span>
                 <div className="min-w-0 flex-1">
                   <h3 className="text-emphasis">모의 면접</h3>
-                  <p className="text-caption text-content-secondary">
+                  <p className="text-[0.8125rem] leading-[1.125rem] text-content-secondary">
                     이 직무에 맞는 질문으로 답변을 연습하세요.
                   </p>
                 </div>
@@ -216,7 +237,7 @@ export function ApplicationDetail({
             </section>
             <section
               aria-labelledby="job-info"
-              className="space-y-2 border-t border-line pt-3"
+              className="space-y-2 border-t border-line pt-4"
             >
               <SectionHeader
                 id="job-info"
@@ -233,7 +254,7 @@ export function ApplicationDetail({
                   {job.summary}
                 </p>
               )}
-              <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-body-small">
+              <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 pt-1 text-body-small">
                 {job.details.map((detail) => (
                   <div key={detail.label} className="contents">
                     <dt className="text-content-secondary">{detail.label}</dt>
@@ -258,6 +279,7 @@ export function ApplicationDetail({
                         <Button
                           variant="tertiary"
                           size="compact"
+                          className="-mr-3.5"
                           trailingIcon={<Plus />}
                         >
                           일정 등록
@@ -268,8 +290,8 @@ export function ApplicationDetail({
                 }
               />
               {next ? (
-                <div className="flex items-center gap-3 rounded-card bg-surface-page p-2">
-                  <p className="flex shrink-0 flex-col items-center rounded-control bg-growth-background px-2 py-1 text-growth-foreground">
+                <div className="flex items-center gap-3 rounded-card bg-surface-page px-3 py-2.5">
+                  <p className="flex min-h-15 w-15.5 shrink-0 flex-col items-center justify-center rounded-control bg-growth-background text-growth-foreground">
                     <span className="text-emphasis">
                       {formatKstMonthDay(next.at)}
                     </span>
@@ -277,9 +299,9 @@ export function ApplicationDetail({
                       {weekdayOf(next.dateKey)}요일
                     </span>
                   </p>
-                  <div className="min-w-0">
+                  <div className="min-w-0 space-y-1.5">
                     <p className="text-emphasis break-words">{next.title}</p>
-                    <p className="text-caption break-words text-content-secondary">
+                    <p className="text-[0.8125rem] leading-[1.125rem] break-words text-content-secondary">
                       {[formatKstTime(next.at), next.locationOrLink]
                         .filter(Boolean)
                         .join(' · ')}
@@ -291,14 +313,17 @@ export function ApplicationDetail({
                   다가오는 일정이 없어요.
                 </p>
               )}
-              <Link href={`${base}/schedules`} className={linkClasses}>
+              <Link
+                href={`${base}/schedules`}
+                className={cn(linkClasses, 'mt-1')}
+              >
                 전형 일정 보기
                 <ChevronRight aria-hidden="true" className="size-3.5" />
               </Link>
             </section>
             <section
               aria-labelledby="history"
-              className="space-y-2 border-t border-line pt-3"
+              className="space-y-1 border-t border-line pt-4"
             >
               <SectionHeader
                 id="history"
@@ -312,6 +337,7 @@ export function ApplicationDetail({
                         <Button
                           variant="tertiary"
                           size="compact"
+                          className="-mr-3.5"
                           trailingIcon={<Plus />}
                         >
                           {notes ? '메모 수정' : '메모 남기기'}
@@ -328,13 +354,13 @@ export function ApplicationDetail({
               )}
               <ol className="divide-y divide-line">
                 {statusHistories.map((history, index) => (
-                  <li key={history.id} className="flex gap-2 py-2">
+                  <li key={history.id} className="flex gap-2.5 py-3.5">
                     <span
                       aria-hidden="true"
                       className={
                         index === 0
-                          ? 'mt-1.5 size-1.5 shrink-0 rounded-full bg-growth-indicator'
-                          : 'mt-1.5 size-1.5 shrink-0 rounded-full bg-content-secondary'
+                          ? 'mt-2 size-1.5 shrink-0 rounded-full bg-growth-indicator'
+                          : 'mt-2 size-1.5 shrink-0 rounded-full bg-content-secondary'
                       }
                     />
                     <div className="min-w-0 flex-1">
@@ -344,14 +370,14 @@ export function ApplicationDetail({
                         </span>
                         <time
                           dateTime={history.changedAt as string}
-                          className="text-caption text-content-secondary"
+                          className="text-[0.8125rem] leading-[1.125rem] text-content-secondary"
                         >
                           {formatKstMonthDay(history.changedAt as string)}{' '}
                           {formatKstTime(history.changedAt as string)}
                         </time>
                       </p>
                       {history.memo && (
-                        <p className="text-caption break-words whitespace-pre-wrap text-content-secondary">
+                        <p className="text-[0.8125rem] leading-[1.125rem] mt-1.5 break-words whitespace-pre-wrap text-content-secondary">
                           {history.memo}
                         </p>
                       )}

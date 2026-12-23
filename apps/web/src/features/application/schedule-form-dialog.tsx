@@ -95,7 +95,7 @@ export function ScheduleFormDialog({
       trigger={trigger}
       title={schedule ? '전형 일정 편집' : '전형 일정 등록'}
       description={subtitle}
-      className="w-[740px]"
+      size="wide"
       dismissOnOutside={false}
       open={open}
       onOpenChange={(next) => {
@@ -111,7 +111,7 @@ export function ScheduleFormDialog({
       actions={
         <>
           {schedule && (
-            <div className="mr-auto">
+            <div className="mr-auto -ml-5">
               <AlertDialog
                 trigger={
                   <Button variant="tertiary" disabled={pending}>
@@ -149,7 +149,7 @@ export function ScheduleFormDialog({
         id={`${id}-form`}
         noValidate
         onSubmit={submit}
-        className="grid gap-4 p-1 md:grid-cols-[minmax(0,1fr)_16rem]"
+        className="grid gap-x-6 gap-y-4 border-t border-line px-0.5 pt-4 md:grid-cols-[minmax(0,1fr)_21.5rem]"
       >
         {failure && (
           <InlineFeedback
@@ -158,7 +158,7 @@ export function ScheduleFormDialog({
             className="md:col-span-2"
           />
         )}
-        <div className="min-w-0 space-y-3">
+        <div className="min-w-0 space-y-2">
           <FormField label="일정 유형" required error={errors.scheduleType}>
             <Select
               options={typeOptions}
@@ -170,6 +170,7 @@ export function ScheduleFormDialog({
           </FormField>
           <FormField label="일정 이름" required error={errors.title}>
             <Input
+              size="compact"
               value={values.title}
               onChange={(event) => set('title', event.target.value)}
             />
@@ -177,6 +178,7 @@ export function ScheduleFormDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <FormField label="시간" error={errors.time}>
               <Input
+                size="compact"
                 type="time"
                 value={values.time}
                 disabled={!values.date}
@@ -185,6 +187,7 @@ export function ScheduleFormDialog({
             </FormField>
             <FormField label="장소·링크" error={errors.locationOrLink}>
               <Input
+                size="compact"
                 value={values.locationOrLink}
                 onChange={(event) => set('locationOrLink', event.target.value)}
               />
@@ -192,7 +195,8 @@ export function ScheduleFormDialog({
           </div>
           <FormField label="메모">
             <Textarea
-              rows={3}
+              rows={2}
+              className="min-h-16"
               value={values.memo}
               onChange={(event) => set('memo', event.target.value)}
             />
