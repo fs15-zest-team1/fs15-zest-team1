@@ -282,7 +282,7 @@ type User {
   nickname: String!
   role: UserRole!
   preferredCategory: JobRoleCategory!
-  githubUsername: String
+  githubUsername: String           # Google 로그인 사용자의 저장값. GitHub 로그인 사용자의 ID는 oauthAccount.providerUsername으로 표시
   aiConsentAt: DateTime
   aiConsentVersion: String
   hasValidAiConsent: Boolean!      # 최신 약관 버전 동의 완료 여부
@@ -299,7 +299,7 @@ type User {
 input UpdateProfileInput {
   nickname: String
   preferredCategory: JobRoleCategory
-  githubUsername: String           # 빈 문자열("") 또는 null 전달 시 NULL 초기화 허용
+  githubUsername: String           # Google 로그인 전용. 빈 문자열("") 또는 null 전달 시 NULL 초기화 허용. GitHub 로그인 사용자가 전달하면 VALIDATION_ERROR
 }
 
 # ============================================================================
@@ -426,7 +426,7 @@ type StarInterviewChatPayload {
 
 input ExtractGithubExperienceInput {
   repoUrl: String!                 # PR·이슈 최대 수집 상한은 [OPEN-04]
-  githubUsername: String           # 미입력 시 users.github_username -> GitHub OAuth username 순 적용
+  githubUsername: String           # GitHub 로그인: 입력값과 무관하게 oauth_accounts.provider_username 고정 / Google 로그인: 입력값 -> users.github_username 순 적용, 둘 다 없으면 VALIDATION_ERROR
 }
 
 type ExtractGithubExperiencePayload {
@@ -1268,6 +1268,7 @@ type Mutation {
   - `returnTo`는 [`docs/06_UI_FLOW.md`](./06_UI_FLOW.md) 기준의 `/`로 시작하고 `//`로 시작하지 않는 내부 상대 경로만 허용(Open Redirect 차단).
 - **OAuth 콜백**: `GET /auth/{google|github}/callback`
   - `oauth_accounts(provider, provider_account_id)` 조회 → 신규 시 `users` + `oauth_accounts` 생성 (`ADMIN_EMAILS` 일치 시 `role = 'ADMIN'`, 그 외 `'USER'`).
+  - GitHub 로그인은 콜백마다 GitHub `login`을 `provider_username`에 저장·갱신합니다. 회원 식별은 변하지 않는 `provider_account_id`로 하며, `users.github_username`에는 복사하지 않습니다.
   - `refresh_tokens`에 SHA-256 해시 저장 후 `Set-Cookie: zest_rt=<rawToken>; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=1209600` 발급 → 프론트 콜백/복귀 URL로 리다이렉트.
 - **`POST /auth/refresh`**:
   - `zest_rt` 쿠키 SHA-256 조회 → 존재하지 않거나 만료 시 `401`.

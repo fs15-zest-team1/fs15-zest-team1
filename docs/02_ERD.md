@@ -239,7 +239,7 @@ erDiagram
 | `nickname` | `varchar(50)` | N | - | 표시 이름 (탈퇴 시 `'탈퇴한 사용자'`로 익명화) |
 | `role` | `user_role` | N | `'USER'` | `USER`(취업 준비 워크스페이스) 또는 `ADMIN`(관리자 콘솔 업무 전용, `ADMIN_EMAILS`/DB 시드 지정) |
 | `preferred_category` | `job_role_category` | N | `'DEV'` | 희망 IT 직군 |
-| `github_username` | `varchar(100)` | Y | - | Public 레포지토리 PR·이슈 추출용 기본 GitHub ID (Google 로그인 유저도 입력 가능, 탈퇴 시 `NULL`) |
+| `github_username` | `varchar(100)` | Y | - | Google 로그인 사용자의 Public 레포지토리 PR·이슈 추출용 기본 GitHub ID (GitHub 로그인 사용자는 `oauth_accounts.provider_username` 사용, 탈퇴 시 `NULL`) |
 | `ai_consent_at` | `timestamptz` | Y | - | 외부 AI 서비스 전송 동의 일시 (철회·탈퇴 시 `NULL`) |
 | `ai_consent_version` | `varchar(20)` | Y | - | 동의 약관 버전 (예: `'v1.0'`) |
 | `daily_ai_quota_limit` | `integer` | N | `30`, `CHECK (daily_ai_quota_limit >= 0)` | 일일 AI 호출 허용 한도 |
@@ -255,7 +255,7 @@ erDiagram
 | `user_id` | `uuid` | N | `UNIQUE`, `FK -> users.id ON DELETE CASCADE` | 소유 사용자 (**1유저 1소셜 계정**, 계정 병합 미지원 · **회원 탈퇴 트랜잭션에서 명시적 하드 삭제** → 동일 소셜 재가입 허용) |
 | `provider` | `oauth_provider` | N | `UNIQUE(provider, provider_account_id)` | `GOOGLE` / `GITHUB` |
 | `provider_account_id` | `varchar(255)` | N | - | OAuth 제공자 고유 유저 ID |
-| `provider_username` | `varchar(100)` | Y | - | GitHub `login` 등 외부 계정명 (`isVerifiedOwner` 판정 기준) |
+| `provider_username` | `varchar(100)` | Y | - | GitHub `login` 등 외부 계정명 (`isVerifiedOwner` 판정 기준 · GitHub 로그인 시 항상 저장하고 재로그인마다 최신값으로 갱신, Google은 `NULL` 허용) |
 | `created_at` | `timestamptz` | N | `now()` | 연동 일시 |
 
 #### `refresh_tokens`
