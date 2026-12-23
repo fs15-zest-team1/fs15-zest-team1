@@ -7,7 +7,7 @@
 
 | 도메인 | 담당자 | `apps/api/src/` 경로 | `apps/web/src/` 경로 *(예정)* | 소유 테이블 (`02_ERD.md` 쓰기 주인) | 기준 절 (`01_SPEC` / `02_ERD` / `03_API_CONTRACT`) |
 | :---: | :---: | :--- | :--- | :--- | :--- |
-| **`AUTH`** | 곽소철 (`@thcjfd`) | `user/` *(기존)*, `auth/` *(예정)* | `app/login/` *(+ 공용 `내 계정` Drawer)* | `users`, `oauth_accounts`, `refresh_tokens` | `01` 3장·4.1 / `02` 핵심원칙 3·3.1 / `03` 2.1 · 3장(`Domain 1 — Auth & User`) · 4.1 |
+| **`AUTH`** | 곽소철 (`@thcjfd`) | `user/` *(기존)*, `auth/` *(예정)* | `app/login/` *(+ 공용 `내 계정` 메뉴·Modal)* | `users`, `oauth_accounts`, `refresh_tokens` | `01` 3장·4.1 / `02` 핵심원칙 3·3.1 / `03` 2.1 · 3장(`Domain 1 — Auth & User`) · 4.1 |
 | **`EXP`** | 김수지 (`@cloud2-k`) | `experience/`, `certification/` *(예정)* | `app/experiences/` *(P1 `내 스펙` 탭 포함)* | `experiences`, `experience_tags`, `certifications` | `01` 4.2 / `02` 3.2 / `03` 3장(`Domain 2 — Experience, Tag & Certification`) · 6장 #2 |
 | **`JOB`** | 민승재 (`@tmdwosktn-png`) | `job-posting/`, `gap-analysis/` *(예정)* | `app/jobs/`, `app/applications/new/`, `app/applications/[appId]/job/`, `app/applications/[appId]/gap-analysis/` | `external_job_postings`, `job_postings`, `job_gap_analyses` | `01` 4.3 / `02` 핵심원칙 3·3.3·3.4 / `03` 2.1 · 3장(`Domain 3 — Public Job, Personal Job Posting & Gap Analysis`) · 6장 #5·#7·#8·#9 |
 | **`CL`** | 권다운 (`@T-Lime`) | `cover-letter/` *(예정)* | `app/applications/[appId]/cover-letters/` | `cover_letters`, `cover_letter_experiences`, `cover_letter_fact_checks` | `01` 4.4 / `02` 3.4 / `03` 2.1 · 3장(`Domain 4 — Cover Letter & Fact Check`) · 4.2 · 6장 #4·#11 |

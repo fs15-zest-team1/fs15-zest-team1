@@ -11,7 +11,7 @@
 - **역할별 기본 홈**: `GUEST` → `/` · `USER` → `/applications` *(별도 `/dashboard` 페이지 미사용)* · `ADMIN` → `/admin/ai-logs` (`/admin` 진입 시 `/admin/ai-logs`로 리다이렉트)
 - **역할별 내비게이션**:
   - `GUEST` 공개 헤더: `채용 공고`(`/jobs`) · *(P2)* `커뮤니티`(`/community`) · `로그인`(`/login`)
-  - `USER` 사이드바: `채용 공고`(`/jobs`) · `내 경험`(`/experiences`) · `지원함`(`/applications`) · `내 일정`(`/calendar`) · `모의 면접`(`/interviews`) · *(P2)* `커뮤니티`(`/community`) + 하단 `내 계정` Drawer(`SCR-AUTH-002`)
+  - `USER` 사이드바: `채용 공고`(`/jobs`) · `내 경험`(`/experiences`) · `지원함`(`/applications`) · `내 일정`(`/calendar`) · `모의 면접`(`/interviews`) · *(P2)* `커뮤니티`(`/community`) + 하단 `내 계정` 메뉴(계정 설정 Modal `SCR-AUTH-002` · 로그아웃)
   - `ADMIN` 사이드바: `표준 역량 태그`(`/admin/tags`) · `AI 운영`(`/admin/ai-logs`) · *(P2)* `신고 관리`(`/admin/reports`) + 하단 `관리자 계정` 메뉴(로그아웃)
 - **권한 불일치 리다이렉트**:
   - `GUEST`가 `USER`/`ADMIN` 전용 경로 진입 시 → `/login?returnTo=<현재 내부 상대경로>` (유효 복귀 대상이 없으면 로그인 후 역할별 기본 홈 이동)
@@ -51,7 +51,7 @@
 
 | 진입 위치 | 동작 (Figma 화면 ID) | URL 및 상태 처리 원칙 |
 | :--- | :--- | :--- |
-| `USER` 사이드바 `내 계정` | 내 계정 설정 (`SCR-AUTH-002`) | 현재 URL을 유지한 채 우측 **Drawer**에서 프로필·희망 직군·GitHub ID 수정(GitHub ID는 Google 로그인만 수정 가능, GitHub 로그인은 읽기 전용), AI 사전 동의 조회·철회, 로그아웃, 회원 탈퇴 처리 |
+| `USER` 사이드바 `내 계정` | 내 계정 설정 (`SCR-AUTH-002`) | 현재 URL을 유지한 채 버튼 위에 **메뉴**(`계정 설정` · `로그아웃`)를 띄우고, `계정 설정`은 화면 중앙 **Modal**에서 프로필(닉네임)·희망 직군·GitHub ID 수정(GitHub ID는 Google 로그인만 수정 가능, GitHub 로그인은 읽기 전용), AI 사전 동의 조회·철회, 회원 탈퇴 처리 |
 | AI 호출 화면 전체 | `AI_CONSENT_REQUIRED` 사전 동의 (`SCR-AUTH-003`) | 현재 URL을 유지하고 인라인 **동의 Modal** 완료 후 원 요청 재개 (미동의 시 수동 작성 경로 유지) |
 | `/applications` | 칸반 ↔ 리스트 뷰 전환 (`SCR-APP-001`) | 별도 경로 이동 없이 현재 화면 내 뷰 상태로 전환 (동일 집계 공유) |
 | `/applications/[appId]/schedules` *(및 상세)* | 전형 일정 등록·편집 (`SCR-APP-004`) | 현재 화면 위 **Modal**에서 생성·수정·삭제 후 목록 및 `/calendar` 즉시 반영 |
