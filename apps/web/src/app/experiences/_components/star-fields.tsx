@@ -1,0 +1,70 @@
+'use client';
+
+import { cn } from '@/lib/cn';
+import type { ExperienceDraft, ExperienceFormErrors } from '../_lib/types';
+
+const STAR_FIELDS = [
+  { key: 'situation', mark: 'S', label: '상황' },
+  { key: 'task', mark: 'T', label: '과제' },
+  { key: 'action', mark: 'A', label: '행동' },
+  { key: 'result', mark: 'R', label: '결과' },
+] as const;
+
+export function StarFields({
+  draft,
+  errors,
+  onChange,
+}: {
+  draft: ExperienceDraft;
+  errors: ExperienceFormErrors;
+  onChange: (patch: Partial<ExperienceDraft>) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      {STAR_FIELDS.map((field) => {
+        const error = errors[field.key];
+        const fieldId = `star-${field.key}`;
+        return (
+          <div key={field.key} className="flex flex-col gap-1">
+            <label
+              htmlFor={fieldId}
+              className={cn(
+                'flex flex-col gap-1.5 rounded-control border bg-surface-default px-3 py-2.5',
+                error ? 'border-status-negative-strong' : 'border-line',
+              )}
+            >
+              <span className="flex items-center gap-2">
+                <span className="inline-flex h-6 w-7 items-center justify-center rounded-control bg-brand-subtle text-label text-brand-subtle-foreground">
+                  {field.mark}
+                </span>
+                <span className="text-emphasis">
+                  {field.label}
+                  <span className="ml-1 text-status-negative-strong">*</span>
+                </span>
+              </span>
+              <textarea
+                id={fieldId}
+                required
+                rows={2}
+                value={draft[field.key]}
+                aria-invalid={Boolean(error) || undefined}
+                onChange={(event) =>
+                  onChange({ [field.key]: event.target.value })
+                }
+                className="min-h-11 w-full resize-y bg-transparent text-body-small text-content-primary outline-none"
+              />
+            </label>
+            {error && (
+              <p
+                role="alert"
+                className="text-body-small text-status-negative-strong"
+              >
+                {error}
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
