@@ -11,8 +11,8 @@
 - **역할별 기본 홈**: `GUEST` → `/` · `USER` → `/applications` *(별도 `/dashboard` 페이지 미사용)* · `ADMIN` → `/admin/ai-logs` (`/admin` 진입 시 `/admin/ai-logs`로 리다이렉트)
 - **역할별 내비게이션**:
   - `GUEST` 공개 헤더: `채용 공고`(`/jobs`) · *(P2)* `커뮤니티`(`/community`) · `로그인`(`/login`)
-  - `USER` 사이드바: `채용 공고`(`/jobs`) · `내 경험`(`/experiences`) · `지원함`(`/applications`) · `내 일정`(`/calendar`) · `모의 면접`(`/interviews`) · *(P2)* `커뮤니티`(`/community`) + 하단 `내 계정` Drawer(`SCR-AUTH-002`)
-  - `ADMIN` 사이드바: `표준 역량 태그`(`/admin/tags`) · `AI 운영`(`/admin/ai-logs`) · *(P2)* `신고 관리`(`/admin/reports`)
+  - `USER` 사이드바: `채용 공고`(`/jobs`) · `내 경험`(`/experiences`) · `지원함`(`/applications`) · `내 일정`(`/calendar`) · `모의 면접`(`/interviews`) · *(P2)* `커뮤니티`(`/community`) + 하단 `내 계정` 메뉴(계정 설정 Modal `SCR-AUTH-002` · 로그아웃)
+  - `ADMIN` 사이드바: `표준 역량 태그`(`/admin/tags`) · `AI 운영`(`/admin/ai-logs`) · *(P2)* `신고 관리`(`/admin/reports`) + 하단 `관리자 계정` 메뉴(로그아웃)
 - **권한 불일치 리다이렉트**:
   - `GUEST`가 `USER`/`ADMIN` 전용 경로 진입 시 → `/login?returnTo=<현재 내부 상대경로>` (유효 복귀 대상이 없으면 로그인 후 역할별 기본 홈 이동)
   - `USER`가 `/admin/*` 진입 시 → `/applications` + 권한 안내 토스트
@@ -22,7 +22,7 @@
 | 영역 | 경로 (Next.js App Router) | 허용 역할 | Figma 화면 ID | 화면 역할 및 연동 참조 |
 | :---: | :--- | :---: | :--- | :--- |
 | **공개/인증** | `/` | 전체 | `SCR-AUTH-004` | 랜딩 페이지 + 공개 채용 공고 미리보기 |
-| **공개/인증** | `/login` | `GUEST` | `SCR-AUTH-001` | Google · GitHub 소셜 로그인 (`?returnTo=` 내부 상대 경로만 허용, 무효/미지정 시 `/applications` 이동) |
+| **공개/인증** | `/login` | `GUEST` | `SCR-AUTH-001` | Google · GitHub 소셜 로그인 (`?returnTo=` 내부 상대 경로만 허용, 무효/미지정 시 역할별 기본 홈 이동) |
 | **공개/인증** | `/jobs` | 전체 | `SCR-JOB-001`<br>`SCR-JOB-006`*(P2)* | 공개 채용 공고 목록(비회원 공개 헤더 / 회원 사이드바 셸) + *P2* 공공 피드·외부 채용 사이트 링크 |
 | **공개/인증** | `/jobs/[externalJobId]` | 전체 | `SCR-JOB-005` | 공개 채용 공고 상세 (`지원함에 추가` 시 비회원은 `/login?returnTo=`, 회원은 `/applications/[appId]` 이동) |
 | **경험/스펙** | `/experiences` | `USER` | `SCR-EXP-001`<br>`SCR-EXP-007`*(P1)* | 내 경험 보관함 목록·검색·태그 필터 + 상단 `내 스펙` 탭(`?tab=specs`, *P1* 자격증·어학 만료일 관리) |
@@ -51,7 +51,7 @@
 
 | 진입 위치 | 동작 (Figma 화면 ID) | URL 및 상태 처리 원칙 |
 | :--- | :--- | :--- |
-| `USER` 사이드바 `내 계정` | 내 계정 설정 (`SCR-AUTH-002`) | 현재 URL을 유지한 채 우측 **Drawer**에서 프로필·희망 직군·GitHub ID 수정, AI 사전 동의 조회·철회, 로그아웃, 회원 탈퇴 처리 |
+| `USER` 사이드바 `내 계정` | 내 계정 설정 (`SCR-AUTH-002`) | 현재 URL을 유지한 채 버튼 위에 **메뉴**(`계정 설정` · `로그아웃`)를 띄우고, `계정 설정`은 화면 중앙 **Modal**에서 프로필(닉네임)·희망 직군·GitHub ID 수정(GitHub ID는 Google 로그인만 수정 가능, GitHub 로그인은 읽기 전용), AI 사전 동의 조회·철회, 회원 탈퇴 처리 |
 | AI 호출 화면 전체 | `AI_CONSENT_REQUIRED` 사전 동의 (`SCR-AUTH-003`) | 현재 URL을 유지하고 인라인 **동의 Modal** 완료 후 원 요청 재개 (미동의 시 수동 작성 경로 유지) |
 | `/applications` | 칸반 ↔ 리스트 뷰 전환 (`SCR-APP-001`) | 별도 경로 이동 없이 현재 화면 내 뷰 상태로 전환 (동일 집계 공유) |
 | `/experiences` *(P1 `?tab=specs`)* | 내 스펙 등록·수정·삭제 확인 (`SCR-EXP-007`) | 현재 URL을 유지한 채 목록 위 **Modal**에서 생성·수정·삭제 확인(복구 불가 안내 포함) 처리 |
