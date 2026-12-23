@@ -1400,6 +1400,7 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
    - 정상 전이는 `APPLIED` 이상 최초 진입 시 `applied_at = COALESCE(applied_at, now())`, 종료 3상태 진입 시 `closed_at = now()` 설정 + `application_status_histories` INSERT 규칙을 따릅니다.
    - 종료 상태 정정 시 `current_status`를 검증된 직전 활성 상태로 갱신하고 `closed_at = NULL`로 초기화합니다. 현재 종료 상태를 `from_status`, 복구된 활성 상태를 `to_status`로 하는 새 이력을 추가합니다. 기존 이력은 수정·삭제하지 않으며 상태·시각·이력의 변경 중 하나라도 실패하면 전체 롤백합니다. 정정 이후 기존 활성 상태의 기능별 제한 해제 및 갭 분석 최신성 재검증·면접 진행 조건은 이 장의 5·11번을 따릅니다.
    - `updateApplicationNotes`는 2.1 일반 변경 검증을 적용합니다.
+   - `transitionApplicationStatus`가 `INTERNAL_SERVER_ERROR`를 반환하면 클라이언트는 미반영으로 단정하지 않고 `application`을 다시 조회합니다.
 4. **자소서 출처 번호 단조 증가 (`updateCoverLetterExperiences` / `generateCoverLetterDraft`)**:
    - 부분 추가 시 기존 `(cover_letter_id, experience_id)`의 `citation_number`는 절대 변경하지 않으며, 신규 경험만 `UPDATE cover_letters SET next_citation_number = next_citation_number + $newCount WHERE id = $id RETURNING next_citation_number`로 원자적 번호 할당.
    - `isFullRegeneration = true`일 때만 `cover_letter_experiences`를 `1..N`으로 재구성하고 `next_citation_number = N + 1`로 재설정. 재번호는 기존 출처 매핑을 `DELETE`한 뒤 `1..N`으로 `INSERT`하며, `UPDATE`로 재번호하지 않습니다.
