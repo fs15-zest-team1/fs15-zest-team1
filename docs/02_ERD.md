@@ -338,7 +338,7 @@ erDiagram
 | `location` / `employment_type` | `varchar` | Y | - | 근무 지역 / 고용 형태 |
 | `deadline_at` | `timestamptz` | Y | `INDEX` | 접수 마감 일시 |
 | `original_url` / `summary_text` | `varchar` / `text` | Y | - | 원문 링크 / 요약 본문 |
-| `raw_payload` | `jsonb` | Y | - | 원본 XML/JSON 변환 페이로드 |
+| `raw_payload` | `jsonb` | Y | - | 외부 공급자의 원본 XML/JSON 변환 페이로드. `SEED`는 `03_API_CONTRACT.md` 6장 9번의 구조화 공고 정보 |
 | `synced_at` | `timestamptz` | N | `now()` | 최근 배치 동기화 시각 |
 
 #### `job_postings`

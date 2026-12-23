@@ -1395,6 +1395,7 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
      - 현재 상태가 `ACCEPTED` / `REJECTED` / `WITHDRAWN`이면 종료 직전 활성 상태로의 정정만 전이 예외로 허용합니다. 기존 상태 변경 이력(현재 종료 상태로 진입한 이력의 `from_status`)을 기준으로 `toStatus`의 허용 여부를 서버에서 검증하며 시간 제한은 두지 않습니다. 직전 활성 상태가 아닌 정정 요청은 차단하며 최종 오류 코드 선택은 `OPEN-16`을 따릅니다. 종료 상태의 일반 변경은 `APPLICATION_CLOSED`로 차단하고 기능별 예외는 2.1을 따릅니다.
    - 2.1의 조회 검증을 먼저 수행합니다. 삭제된 지원 건은 `NOT_FOUND`로 반환합니다. 9번에 따라 지원 건을 잠근 후 현재 상태를 다시 확인하고 상태 갱신과 이력 추가를 같은 트랜잭션에서 수행합니다.
    - 최초 이력은 새 지원 건을 생성한 트랜잭션에서 `sequence_no = 1`로 기록합니다. 이후 전이·정정 시에는 지원 건을 잠근 뒤 마지막 이력(`WHERE application_id = :id ORDER BY sequence_no DESC LIMIT 1`)을 읽고, 전이가 허용되면 마지막 순번에 1을 더해 새 이력을 추가합니다. 제약은 `02_ERD.md` 3.3을 따릅니다.
+   - `Application.statusHistories`는 서버가 지원 건별로 `ORDER BY sequence_no DESC`를 적용해 최신 이력부터 반환합니다. `changedAt`(`changed_at`)은 시각 표시용입니다. 클라이언트는 서버가 반환한 순서를 유지합니다. GraphQL 응답에는 순번 필드를 추가하지 않습니다.
    - 정정 시 마지막 이력의 `to_status`가 현재 종료 상태와 일치하고 `from_status`가 요청한 활성 상태일 때만 허용합니다. 일치하는 과거 이력을 찾아 대체하지 않습니다. 트랜잭션 시작 시각을 반영하는 `changed_at`이나 임의 UUID로 전이 순서를 판정하지 않습니다.
    - 정상 전이는 `APPLIED` 이상 최초 진입 시 `applied_at = COALESCE(applied_at, now())`, 종료 3상태 진입 시 `closed_at = now()` 설정 + `application_status_histories` INSERT 규칙을 따릅니다.
    - 종료 상태 정정 시 `current_status`를 검증된 직전 활성 상태로 갱신하고 `closed_at = NULL`로 초기화합니다. 현재 종료 상태를 `from_status`, 복구된 활성 상태를 `to_status`로 하는 새 이력을 추가합니다. 기존 이력은 수정·삭제하지 않으며 상태·시각·이력의 변경 중 하나라도 실패하면 전체 롤백합니다. 정정 이후 기존 활성 상태의 기능별 제한 해제 및 갭 분석 최신성 재검증·면접 진행 조건은 이 장의 5·11번을 따릅니다.
@@ -1424,6 +1425,11 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
    - **트랜잭션 전달**: 요청을 시작한 Service가 Drizzle 트랜잭션을 열고 협력 Service와 Repository에 같은 `tx`를 인자로 전달합니다. 호출받은 쪽은 독립 트랜잭션을 열지 않습니다. 어느 단계에서든 실패하면 전체를 롤백합니다. 연동 삭제는 `02_ERD.md` 핵심 원칙 3을 따릅니다.
    - **공개 공고 담기**: `importPublicJobPosting(externalJobId)`은 공급자 식별자 `external_id`가 아닌 `external_job_postings.id`로 원본을 조회합니다. 개인 공고의 `user_id`는 로그인 사용자, `external_job_id`는 원본 PK입니다. `company_name`·`role_category`·`deadline_at`은 그대로 복사하고 `title → position_title`, `summary_text → raw_content`, `original_url → source_url`로 매핑합니다.
      - P0 시드를 준비할 때와 서버에서 담기를 처리할 때 같은 기준으로 검증합니다. 기업명과 제목은 각각 1~150자이며 직군은 유효한 `job_role_category` 값이어야 합니다. 본문은 `01_SPEC.md` 4.3을 따릅니다. 기업명·제목·본문이 없거나 공백뿐이면 거부합니다. 누락된 직군에 기본값 `DEV`를 넣거나 길이 제한을 넘는 값을 잘라 저장하지 않습니다.
+     - **P0 시드의 구조화 정보**는 공고 본문을 근거로 작성합니다. `source_api = 'SEED'`인 공고의 `raw_payload`에 아래 네 항목을 문자열 배열로 저장합니다. 본문에 없는 항목은 `[]`로 두고, 네 배열이 모두 비어 있는 시드는 배포 전에 보완합니다.
+       - 담을 때 `requiredSkills → required_skills`, `mainTasks → main_tasks`, `qualifications → qualifications`, `preferredQualifications → preferred_qualifications`로 각각 복사합니다. 이후 갭 분석·자소서 생성·새 면접 스냅샷에는 사용자의 수정 사항을 반영한 개인 공고 값을 사용합니다.
+       - 시드 준비와 담기 시 `InterviewContextSnapshotSchema`의 `jobPosting`에서 네 필드만 선택해 검증합니다. 기존 시드를 담을 때는 누락된 필드만 검증 전에 `[]`로 채웁니다. 외부 공급자의 원본 페이로드에는 시드 전용 매핑을 적용하지 않습니다.
+       - 개인 공고의 네 배열이 모두 비어 있으면 갭 분석·자소서 생성·모의 면접 시작 전에 공고 본문을 참고해 해당 정보를 보완하도록 안내합니다.
+     - `importPublicJobPosting`은 AI 파싱이나 LLM 호출을 수행하지 않으며 AI 동의와 쿼터 차감 없이 처리합니다.
      - 원문 URL은 선택값입니다. 없으면 `source_url = NULL`로 저장하고, 있을 때만 500자 이하인지 확인합니다. 검증 실패 시 2.2의 `VALIDATION_ERROR`와 `fieldErrors`로 해당 항목을 알리고 개인 공고와 연관 데이터를 생성하지 않습니다.
    - **신규 생성**: `createJobPosting`과 `importPublicJobPosting`은 JOB Service가 트랜잭션을 관리합니다. JOB이 개인 공고를 생성한 뒤 APP이 지원 건(`INTERESTED`)과 최초 이력(`NULL → INTERESTED`)을 생성하고, 유효한 `deadline_at`이 있으면 자동 `DOC_DEADLINE` 일정(`is_auto_generated = TRUE`)을 생성합니다.
    - `publicJobPostings` / `publicJobPosting`의 `importedApplicationId`는 로그인 `USER`의 삭제되지 않은 개인 공고와 삭제되지 않은 연결 지원 건을 기준으로 계산합니다. `importPublicJobPosting`은 동일 사용자·동일 공개 원본의 삭제되지 않은 개인 공고를 서버에서 검증하고 DB 부분 UNIQUE로 최종 차단합니다. 사전 검증으로 중복을 발견한 경우와 중복 제약 위반으로 트랜잭션을 롤백한 경우 모두 해당 사용자의 삭제되지 않은 기존 지원 건을 조회하여 `CONFLICT`의 `existingId`로 반환합니다. 동시 삭제 등으로 조회 가능한 건이 없으면 유효하지 않은 ID를 반환하지 않고 공통 오류·재시도 규약을 적용합니다.
