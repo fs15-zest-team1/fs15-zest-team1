@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { UrqlProvider } from '@/lib/urql';
+import { QueryProvider } from '@/lib/query-provider';
 
 export const metadata: Metadata = {
   title: 'Zest',
@@ -12,7 +12,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="ko" className="h-full antialiased">
       <body className="min-h-full flex flex-col">
-        <UrqlProvider>{children}</UrqlProvider>
+        <QueryProvider>{children}</QueryProvider>
       </body>
     </html>
   );

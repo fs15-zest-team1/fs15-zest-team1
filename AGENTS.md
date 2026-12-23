@@ -14,7 +14,7 @@
 | 영역 | 기술 |
 | :--- | :--- |
 | **언어 / 모노레포** | `TypeScript` (`strict`) · `pnpm Workspace` · `Turborepo` |
-| **프론트엔드** | `Next.js` · `Tailwind CSS` · `urql` · `GraphQL Code Generator` |
+| **프론트엔드** | `Next.js` · `Tailwind CSS` · `TanStack Query` · `graphql-request` · `GraphQL Code Generator` |
 | **백엔드 / API** | `NestJS` (`Express` 어댑터) · `GraphQL Code-First` (`POST /graphql`) · `REST + SSE` (`POST /api/stream/...`) |
 | **DB / 검증** | `PostgreSQL 18.3` · `Drizzle ORM` · `drizzle-kit` · `Zod` (`packages/shared/src/ai-schemas.ts`) |
 | **AI 모델** | `Claude Haiku 5.5` (`ANTHROPIC_MODEL`, 기본 `claude-haiku-5-5`, 하드코딩 금지) |
