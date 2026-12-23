@@ -14,7 +14,7 @@ import {
   type ApplicationTransaction,
 } from './application.repository.js';
 
-// An invalid closed-state correction has no agreed API error mapping (OPEN-16).
+// Internal reason; the API layer maps it to INVALID_STATE_TRANSITION.
 export class ApplicationStateError extends Error {
   constructor(readonly reason: 'INVALID_CLOSED_CORRECTION') {
     super(reason);

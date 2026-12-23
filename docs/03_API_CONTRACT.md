@@ -1392,7 +1392,7 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
    - 허용 전이:
      - 진행 단계 간 전이는 `order(toStatus) > order(fromStatus)`인 정방향 전이만 허용(역행 및 동일 상태 전이는 `INVALID_STATE_TRANSITION`).
      - 종료 전이: `WITHDRAWN`은 모든 진행 단계(`1..4`)에서 허용, `REJECTED`는 `APPLIED` 이상(`2..4`)에서 허용, `ACCEPTED`는 `DOC_PASSED` 이상(`3..4`)에서 허용.
-     - 현재 상태가 `ACCEPTED` / `REJECTED` / `WITHDRAWN`이면 종료 직전 활성 상태로의 정정만 전이 예외로 허용합니다. 기존 상태 변경 이력(현재 종료 상태로 진입한 이력의 `from_status`)을 기준으로 `toStatus`의 허용 여부를 서버에서 검증하며 시간 제한은 두지 않습니다. 직전 활성 상태가 아닌 정정 요청은 차단하며 최종 오류 코드 선택은 `OPEN-16`을 따릅니다. 종료 상태의 일반 변경은 `APPLICATION_CLOSED`로 차단하고 기능별 예외는 2.1을 따릅니다.
+     - 현재 상태가 `ACCEPTED` / `REJECTED` / `WITHDRAWN`이면 종료 직전 활성 상태로의 정정만 전이 예외로 허용합니다. 기존 상태 변경 이력(현재 종료 상태로 진입한 이력의 `from_status`)을 기준으로 `toStatus`의 허용 여부를 서버에서 검증하며 시간 제한은 두지 않습니다. 직전 활성 상태가 아닌 정정 요청은 `INVALID_STATE_TRANSITION`으로 차단합니다. 종료 상태의 일반 변경은 `APPLICATION_CLOSED`로 차단하고 기능별 예외는 2.1을 따릅니다.
    - 2.1의 조회 검증을 먼저 수행합니다. 삭제된 지원 건은 `NOT_FOUND`로 반환합니다. 9번에 따라 지원 건을 잠근 후 현재 상태를 다시 확인하고 상태 갱신과 이력 추가를 같은 트랜잭션에서 수행합니다.
    - 최초 이력은 새 지원 건을 생성한 트랜잭션에서 `sequence_no = 1`로 기록합니다. 이후 전이·정정 시에는 지원 건을 잠근 뒤 마지막 이력(`WHERE application_id = :id ORDER BY sequence_no DESC LIMIT 1`)을 읽고, 전이가 허용되면 마지막 순번에 1을 더해 새 이력을 추가합니다. 제약은 `02_ERD.md` 3.3을 따릅니다.
    - `Application.statusHistories`는 서버가 지원 건별로 `ORDER BY sequence_no DESC`를 적용해 최신 이력부터 반환합니다. `changedAt`(`changed_at`)은 시각 표시용입니다. 클라이언트는 서버가 반환한 순서를 유지합니다. GraphQL 응답에는 순번 필드를 추가하지 않습니다.
