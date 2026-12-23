@@ -13,7 +13,7 @@ export const modalOverlayClasses = 'fixed inset-0 z-50 bg-black/38';
 export const modalBodyClasses =
   'min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain wrap-anywhere';
 export const modalActionsClasses =
-  'flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line pt-4';
+  'flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-line pt-4';
 
 export type ModalProps = Pick<
   DialogPrimitive.DialogProps,
