@@ -411,7 +411,7 @@ describe.skipIf(!connectionString)(
       },
     );
 
-    it('distinguishes an invalid closed correction without assigning the OPEN-16 API code', async () => {
+    it('distinguishes an invalid closed correction without assigning an API code', async () => {
       await transition('APPLIED');
       await transition('INTERVIEW');
       await transition('REJECTED');

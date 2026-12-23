@@ -1392,7 +1392,7 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
    - 허용 전이:
      - 진행 단계 간 전이는 `order(toStatus) > order(fromStatus)`인 정방향 전이만 허용(역행 및 동일 상태 전이는 `INVALID_STATE_TRANSITION`).
      - 종료 전이: `WITHDRAWN`은 모든 진행 단계(`1..4`)에서 허용, `REJECTED`는 `APPLIED` 이상(`2..4`)에서 허용, `ACCEPTED`는 `DOC_PASSED` 이상(`3..4`)에서 허용.
-     - 현재 상태가 `ACCEPTED` / `REJECTED` / `WITHDRAWN`이면 종료 직전 활성 상태로의 정정만 전이 예외로 허용합니다. 기존 상태 변경 이력(현재 종료 상태로 진입한 이력의 `from_status`)을 기준으로 `toStatus`의 허용 여부를 서버에서 검증하며 시간 제한은 두지 않습니다. 직전 활성 상태가 아닌 정정 요청은 차단하며 최종 오류 코드 선택은 `OPEN-16`을 따릅니다. 종료 상태의 일반 변경은 `APPLICATION_CLOSED`로 차단하고 기능별 예외는 2.1을 따릅니다.
+     - 현재 상태가 `ACCEPTED` / `REJECTED` / `WITHDRAWN`이면 종료 직전 활성 상태로의 정정만 전이 예외로 허용합니다. 기존 상태 변경 이력(현재 종료 상태로 진입한 이력의 `from_status`)을 기준으로 `toStatus`의 허용 여부를 서버에서 검증하며 시간 제한은 두지 않습니다. 직전 활성 상태가 아닌 정정 요청은 `INVALID_STATE_TRANSITION`으로 차단합니다. 종료 상태의 일반 변경은 `APPLICATION_CLOSED`로 차단하고 기능별 예외는 2.1을 따릅니다.
    - 2.1의 조회 검증을 먼저 수행합니다. 삭제된 지원 건은 `NOT_FOUND`로 반환합니다. 9번에 따라 지원 건을 잠근 후 현재 상태를 다시 확인하고 상태 갱신과 이력 추가를 같은 트랜잭션에서 수행합니다.
    - 최초 이력은 새 지원 건을 생성한 트랜잭션에서 `sequence_no = 1`로 기록합니다. 이후 전이·정정 시에는 지원 건을 잠근 뒤 마지막 이력(`WHERE application_id = :id ORDER BY sequence_no DESC LIMIT 1`)을 읽고, 전이가 허용되면 마지막 순번에 1을 더해 새 이력을 추가합니다. 제약은 `02_ERD.md` 3.3을 따릅니다.
    - `Application.statusHistories`는 서버가 지원 건별로 `ORDER BY sequence_no DESC`를 적용해 최신 이력부터 반환합니다. `changedAt`(`changed_at`)은 시각 표시용입니다. 클라이언트는 서버가 반환한 순서를 유지합니다. GraphQL 응답에는 순번 필드를 추가하지 않습니다.
@@ -1400,6 +1400,7 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
    - 정상 전이는 `APPLIED` 이상 최초 진입 시 `applied_at = COALESCE(applied_at, now())`, 종료 3상태 진입 시 `closed_at = now()` 설정 + `application_status_histories` INSERT 규칙을 따릅니다.
    - 종료 상태 정정 시 `current_status`를 검증된 직전 활성 상태로 갱신하고 `closed_at = NULL`로 초기화합니다. 현재 종료 상태를 `from_status`, 복구된 활성 상태를 `to_status`로 하는 새 이력을 추가합니다. 기존 이력은 수정·삭제하지 않으며 상태·시각·이력의 변경 중 하나라도 실패하면 전체 롤백합니다. 정정 이후 기존 활성 상태의 기능별 제한 해제 및 갭 분석 최신성 재검증·면접 진행 조건은 이 장의 5·11번을 따릅니다.
    - `updateApplicationNotes`는 2.1 일반 변경 검증을 적용합니다.
+   - `transitionApplicationStatus`가 `INTERNAL_SERVER_ERROR`를 반환하면 클라이언트는 미반영으로 단정하지 않고 `application`을 다시 조회합니다.
 4. **자소서 출처 번호 단조 증가 (`updateCoverLetterExperiences` / `generateCoverLetterDraft`)**:
    - 부분 추가 시 기존 `(cover_letter_id, experience_id)`의 `citation_number`는 절대 변경하지 않으며, 신규 경험만 `UPDATE cover_letters SET next_citation_number = next_citation_number + $newCount WHERE id = $id RETURNING next_citation_number`로 원자적 번호 할당.
    - `isFullRegeneration = true`일 때만 `cover_letter_experiences`를 `1..N`으로 재구성하고 `next_citation_number = N + 1`로 재설정. 재번호는 기존 출처 매핑을 `DELETE`한 뒤 `1..N`으로 `INSERT`하며, `UPDATE`로 재번호하지 않습니다.
