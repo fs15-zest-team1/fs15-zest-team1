@@ -8,5 +8,10 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
+    env: {
+      DATABASE_URL: 'postgres://zest:zest@localhost:5432/zest',
+      WEB_URL: 'http://localhost:3000',
+      JWT_ACCESS_SECRET: 'test-secret-at-least-32-characters-long',
+    },
   },
 });
