@@ -211,7 +211,7 @@ export function ApplicationDetail({
             description="내용은 볼 수 있지만 메모와 일정은 수정할 수 없어요."
           />
         )}
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_25.75rem] lg:gap-x-7">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24.5rem] lg:gap-x-12">
           <div className="min-w-0 space-y-5">
             <section aria-labelledby="preparation" className="space-y-3">
               <SectionHeader id="preparation" title="지원 준비" />
@@ -371,7 +371,10 @@ export function ApplicationDetail({
                     <span
                       aria-hidden="true"
                       className={
-                        index === 0
+                        // 최신 이력만 강조한다. 불합격·지원 철회로 끝난 점은 회색.
+                        index === 0 &&
+                        history.toStatus !== 'REJECTED' &&
+                        history.toStatus !== 'WITHDRAWN'
                           ? 'mt-1.5 size-2 shrink-0 rounded-full bg-growth-indicator'
                           : 'mt-1.5 size-2 shrink-0 rounded-full bg-content-secondary'
                       }
