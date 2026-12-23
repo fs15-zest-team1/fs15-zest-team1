@@ -99,7 +99,7 @@
 ### 4.2 경험 자산화 · 표준 태그 · 스펙 (EXP)
 - **경험 등록 및 검수**: 제목과 S·T·A·R 4요소는 필수이며, 진행 중(`is_ongoing = true`)이면 종료일을 비웁니다. 어떤 채널로 추출하든 반드시 사용자 검수·수정을 거쳐 저장합니다.
 - **AI STAR 인터뷰**: 입력 내용에 STAR 요소가 충분하면 즉시 초안을 생성하고, 부족하면 한 번에 1개씩 후속 질문을 제공합니다(질문 상한은 `OPEN-01`). 자소서 작성 화면에서 경험 추가로 진입하면 직접 작성·AI STAR 인터뷰·GitHub 추출 어느 경로든 저장과 동시에 현재 문항에 출처를 연결하고 작성 중이던 문항으로 복귀합니다.
-- **GitHub 추출**: 공개 개인·조직 레포지토리의 메타데이터·README와 대상 GitHub ID의 **PR·이슈** 활동을 분석해 팀 전체 성과와 구분된 개인 기여 STAR 초안을 생성합니다(수집 상한은 `OPEN-04`). GitHub 로그인 사용자는 OAuth `provider_username`을 고정 사용(`isVerifiedOwner = true`)하며, Google 로그인 사용자는 직접 입력한 ID 또는 프로필 `users.github_username`을 사용(`isVerifiedOwner = false`, 둘 다 없으면 `VALIDATION_ERROR`)합니다. 동일 레포 중복 추출 시 확인 경고와 검수 중 안내를 유지합니다.
+- **GitHub 추출**: 공개 개인·조직 레포지토리의 메타데이터·README와 대상 GitHub ID의 **PR·이슈** 활동을 분석해 팀 전체 성과와 구분된 개인 기여 STAR 초안을 생성합니다(수집 상한은 `OPEN-04`). GitHub 로그인 사용자는 OAuth `provider_username`을 고정 사용(`isVerifiedOwner = true`)하며, Google 로그인 사용자는 직접 입력한 ID 또는 프로필 `users.github_username`을 사용(`isVerifiedOwner = false`, 둘 다 없으면 `VALIDATION_ERROR`)합니다 *(관련 API·ERD 계약은 AUTH PR에서 동기화한 뒤 구현)*. 동일 레포 중복 추출 시 확인 경고와 검수 중 안내를 유지합니다.
 - **포트폴리오 텍스트 추출 (P2)**: 기획서·회고록·케이스 스터디 텍스트를 붙여넣어 STAR 초안과 추천 태그를 추출합니다.
 - **출처 무결성 및 삭제 보존**: AI 출처(`INTERVIEW_CHAT`/`GITHUB`/`PORTFOLIO_TEXT`)는 서버 서명 `extractionToken`이 검증된 경우에만 기록합니다. 경험 단건 삭제는 Soft Delete로 처리하며, 기존 자소서에 인용된 경험은 `[삭제된 경험]` 읽기 전용으로 보존합니다.
 - **표준 태그**: AI 추천과 사용자 직접 추가 모두 활성(`is_active = true`) 표준 태그 목록 내에서만 허용하며(초기 시드·추천 상한은 `OPEN-02`), 기존 경험에 이미 연결된 비활성 태그는 유지합니다. 사용 중인 태그는 물리 삭제를 차단하고 비활성화로만 관리합니다.
@@ -191,6 +191,6 @@
 ## 7. 비기능 요구사항 (NFR)
 
 - **보안 (`NFR-SEC`)**: 전 쿼리 서버 소유권(`user_id`) 및 역할 가드 검증 · 외부 URL SSRF 방어 · Refresh Token Rotation 및 재사용 탐지 · 외부 API/AI 시크릿 서버 격리 · 민감 식별정보 미수집 및 로그 원문 마스킹.
-- **AI 정합성 (`NFR-AI`)**: 모든 구조화 AI 응답의 `packages/shared/src/ai-schemas.ts` Zod 서버 검증 · 활성 표준 태그 외 저장 차단 · 사용자 검수 전 원본 데이터 자동 변경 금지.
+- **AI 정합성 (`NFR-AI`)**: 모든 구조화 AI 응답의 `packages/shared/src/ai-schemas.ts` Zod 서버 검증 · 활성 표준 태그 외 신규 연결 차단 · 사용자 검수 전 원본 데이터 자동 변경 금지.
 - **안정성·성능 (`NFR-REL`, `NFR-PERF`)**: 외부 호출 타임아웃·재시도·업스트림 실패 시 쿼터 원자적 복구 · 자소서/면접 SSE 실시간 스트리밍 표시 *(권장 목표: 일반 조회 평균 500ms 이내, AI 스트리밍 첫 토큰 2.5초 이내)*.
 - **호환성·접근성 (`NFR-COMP`)**: 데스크톱 웹(1280px 이상) 우선 및 주요 화면 반응형 레이아웃 · 색상 외 텍스트/아이콘 병행 상태 표시 · 음성 미지원 환경 텍스트 면접 완벽 호환.
