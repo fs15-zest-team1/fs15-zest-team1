@@ -62,3 +62,13 @@ export function buildMonthWeeks(monthKey: string): string[][] {
     ),
   );
 }
+
+/** KST 기준 YYYY.MM.DD. */
+export function formatKstDate(value: string | Date): string {
+  return toKstDateKey(value).replaceAll('-', '.');
+}
+
+/** 입력한 KST 날짜·시간을 API로 보낼 ISO 8601 문자열로 만든다. */
+export function fromKstInput(dateKey: string, time: string): string {
+  return new Date(`${dateKey}T${time}:00+09:00`).toISOString();
+}

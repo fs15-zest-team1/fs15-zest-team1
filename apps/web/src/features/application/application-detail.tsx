@@ -1,0 +1,368 @@
+'use client';
+
+import {
+  ArrowRight,
+  ChevronRight,
+  FileText,
+  MessageCircle,
+  Plus,
+  Search,
+} from 'lucide-react';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { Breadcrumb } from '@/components/layout/breadcrumb';
+import { PageHeader } from '@/components/layout/page-header';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { InlineFeedback } from '@/components/ui/inline-feedback';
+import type { ApplicationStatus } from '@/gql/graphql';
+import {
+  formatKstMonthDay,
+  formatKstTime,
+  toKstDateKey,
+  weekdayOf,
+} from './date';
+import type {
+  ApplicationDetailData,
+  JobSummary,
+  PreparationItem,
+  PreparationSummary,
+} from './detail-types';
+import { NotesDialog } from './notes-dialog';
+import {
+  type ActionResult,
+  type ScheduleActions,
+  ScheduleFormDialog,
+} from './schedule-form-dialog';
+import { toDatedDetailSchedules } from './schedule-groups';
+import { APPLICATION_STATUS_LABEL } from './status';
+import { StatusChangeDialog } from './status-change-dialog';
+import { getNextStatuses } from './status-transitions';
+
+export type ApplicationDetailProps = ScheduleActions & {
+  application: ApplicationDetailData;
+  job: JobSummary;
+  preparation: PreparationSummary;
+  /** 기준 시각 (ISO 8601). */
+  today: string;
+  onTransition: (
+    toStatus: ApplicationStatus,
+    memo: string | null,
+  ) => ActionResult;
+  onSaveNotes: (notes: string | null) => ActionResult;
+};
+
+const linkClasses =
+  'inline-flex items-center gap-1 rounded-tight text-label hover:underline';
+
+function SectionHeader({
+  id,
+  title,
+  action,
+}: {
+  id: string;
+  title: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-control-hit items-center justify-between gap-2">
+      <h2 id={id} className="text-heading-3">
+        {title}
+      </h2>
+      {action}
+    </div>
+  );
+}
+
+function PreparationCard({
+  icon,
+  title,
+  item,
+  href,
+}: {
+  icon: ReactNode;
+  title: string;
+  item: PreparationItem;
+  href: string;
+}) {
+  return (
+    <li className="flex flex-col items-start gap-2 rounded-card bg-surface-page p-3">
+      <div className="flex w-full items-center gap-2">
+        <span aria-hidden="true" className="shrink-0 [&>svg]:size-4">
+          {icon}
+        </span>
+        <h3 className="min-w-0 flex-1 text-emphasis">{title}</h3>
+        <Badge
+          size="small"
+          variant={item.inProgress ? 'accent' : 'neutral'}
+          className={item.inProgress ? undefined : 'bg-surface-default'}
+        >
+          {item.badge}
+        </Badge>
+      </div>
+      <p className="text-caption text-content-secondary">{item.description}</p>
+      <Link href={href} className={linkClasses}>
+        {item.actionLabel}
+        <ArrowRight aria-hidden="true" className="size-3.5" />
+      </Link>
+    </li>
+  );
+}
+
+export function ApplicationDetail({
+  application,
+  job,
+  preparation,
+  today,
+  onTransition,
+  onSaveNotes,
+  ...scheduleActions
+}: ApplicationDetailProps) {
+  const { id, currentStatus, isClosed, notes, statusHistories } = application;
+  const base = `/applications/${id}`;
+  const todayKey = toKstDateKey(today);
+  const next = toDatedDetailSchedules(application.schedules).find(
+    (schedule) => schedule.dateKey >= todayKey && !schedule.isCompleted,
+  );
+  const nextStatuses = getNextStatuses(currentStatus, statusHistories);
+
+  return (
+    <div className="min-w-0">
+      <Breadcrumb
+        ancestors={[{ label: '지원함', href: '/applications' }]}
+        current={job.companyName}
+      />
+      <div className="space-y-4 px-4 py-6 md:px-content-gutter">
+        <PageHeader
+          className="border-b border-line pb-4"
+          leading={
+            <span
+              aria-hidden="true"
+              className="flex size-11 items-center justify-center rounded-card bg-brand-subtle text-emphasis text-brand-subtle-foreground"
+            >
+              {Array.from(job.companyName)[0]}
+            </span>
+          }
+          meta={
+            <>
+              <span>{job.companyName}</span>
+              <Badge
+                size="small"
+                variant={
+                  isClosed && currentStatus !== 'ACCEPTED'
+                    ? 'neutral'
+                    : 'growth'
+                }
+              >
+                {APPLICATION_STATUS_LABEL[currentStatus]}
+              </Badge>
+            </>
+          }
+          title={job.positionTitle}
+          description={job.meta}
+          descriptionSize="small"
+          actions={
+            nextStatuses.length > 0 && (
+              <StatusChangeDialog
+                trigger={
+                  <Button variant="secondary">
+                    {isClosed ? '상태 정정' : '상태 변경'}
+                  </Button>
+                }
+                currentStatus={currentStatus}
+                nextStatuses={nextStatuses}
+                onTransition={onTransition}
+              />
+            )
+          }
+        />
+        {isClosed && (
+          <InlineFeedback
+            title="종료된 지원 건이에요."
+            description="내용은 볼 수 있지만 메모와 일정은 수정할 수 없어요."
+          />
+        )}
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+          <div className="min-w-0 space-y-4">
+            <section aria-labelledby="preparation" className="space-y-2">
+              <SectionHeader id="preparation" title="지원 준비" />
+              <ul className="grid gap-2 sm:grid-cols-2">
+                <PreparationCard
+                  icon={<FileText />}
+                  title="자기소개서"
+                  item={preparation.coverLetter}
+                  href={`${base}/cover-letters`}
+                />
+                <PreparationCard
+                  icon={<Search />}
+                  title="역량 갭 분석"
+                  item={preparation.gapAnalysis}
+                  href={`${base}/gap-analysis`}
+                />
+              </ul>
+              <div className="flex flex-wrap items-center gap-3 p-2">
+                <MessageCircle aria-hidden="true" className="size-4" />
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-emphasis">모의 면접</h3>
+                  <p className="text-caption text-content-secondary">
+                    이 직무에 맞는 질문으로 답변을 연습하세요.
+                  </p>
+                </div>
+                <Link href="/interviews" className={linkClasses}>
+                  면접 준비
+                  <ArrowRight aria-hidden="true" className="size-3.5" />
+                </Link>
+              </div>
+            </section>
+            <section
+              aria-labelledby="job-info"
+              className="space-y-2 border-t border-line pt-3"
+            >
+              <SectionHeader
+                id="job-info"
+                title="공고 정보"
+                action={
+                  <Link href={`${base}/job`} className={linkClasses}>
+                    공고 상세 보기
+                    <ChevronRight aria-hidden="true" className="size-3.5" />
+                  </Link>
+                }
+              />
+              {job.summary && (
+                <p className="text-body-small text-content-secondary">
+                  {job.summary}
+                </p>
+              )}
+              <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-body-small">
+                {job.details.map((detail) => (
+                  <div key={detail.label} className="contents">
+                    <dt className="text-content-secondary">{detail.label}</dt>
+                    <dd className="break-words">{detail.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          </div>
+          <div className="min-w-0 space-y-4">
+            <section aria-labelledby="schedules" className="space-y-2">
+              <SectionHeader
+                id="schedules"
+                title="전형 일정"
+                action={
+                  !isClosed && (
+                    <ScheduleFormDialog
+                      {...scheduleActions}
+                      subtitle={`${job.companyName} · ${job.positionTitle}`}
+                      todayKey={todayKey}
+                      trigger={
+                        <Button
+                          variant="tertiary"
+                          size="compact"
+                          trailingIcon={<Plus />}
+                        >
+                          일정 등록
+                        </Button>
+                      }
+                    />
+                  )
+                }
+              />
+              {next ? (
+                <div className="flex items-center gap-3 rounded-card bg-surface-page p-2">
+                  <p className="flex shrink-0 flex-col items-center rounded-control bg-growth-background px-2 py-1 text-growth-foreground">
+                    <span className="text-emphasis">
+                      {formatKstMonthDay(next.at)}
+                    </span>
+                    <span className="text-caption">
+                      {weekdayOf(next.dateKey)}요일
+                    </span>
+                  </p>
+                  <div className="min-w-0">
+                    <p className="text-emphasis break-words">{next.title}</p>
+                    <p className="text-caption break-words text-content-secondary">
+                      {[formatKstTime(next.at), next.locationOrLink]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-body-small text-content-secondary">
+                  다가오는 일정이 없어요.
+                </p>
+              )}
+              <Link href={`${base}/schedules`} className={linkClasses}>
+                전형 일정 보기
+                <ChevronRight aria-hidden="true" className="size-3.5" />
+              </Link>
+            </section>
+            <section
+              aria-labelledby="history"
+              className="space-y-2 border-t border-line pt-3"
+            >
+              <SectionHeader
+                id="history"
+                title="상태 이력"
+                action={
+                  !isClosed && (
+                    <NotesDialog
+                      notes={notes ?? ''}
+                      onSave={onSaveNotes}
+                      trigger={
+                        <Button
+                          variant="tertiary"
+                          size="compact"
+                          trailingIcon={<Plus />}
+                        >
+                          {notes ? '메모 수정' : '메모 남기기'}
+                        </Button>
+                      }
+                    />
+                  )
+                }
+              />
+              {notes && (
+                <p className="rounded-card bg-surface-page p-3 text-body-small break-words whitespace-pre-wrap">
+                  {notes}
+                </p>
+              )}
+              <ol className="divide-y divide-line">
+                {statusHistories.map((history, index) => (
+                  <li key={history.id} className="flex gap-2 py-2">
+                    <span
+                      aria-hidden="true"
+                      className={
+                        index === 0
+                          ? 'mt-1.5 size-1.5 shrink-0 rounded-full bg-growth-indicator'
+                          : 'mt-1.5 size-1.5 shrink-0 rounded-full bg-content-secondary'
+                      }
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="flex justify-between gap-2">
+                        <span className="text-label">
+                          {APPLICATION_STATUS_LABEL[history.toStatus]}
+                        </span>
+                        <time
+                          dateTime={history.changedAt as string}
+                          className="text-caption text-content-secondary"
+                        >
+                          {formatKstMonthDay(history.changedAt as string)}{' '}
+                          {formatKstTime(history.changedAt as string)}
+                        </time>
+                      </p>
+                      {history.memo && (
+                        <p className="text-caption break-words whitespace-pre-wrap text-content-secondary">
+                          {history.memo}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
