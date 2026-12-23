@@ -5,6 +5,6 @@ import { ApplicationService } from './application.service.js';
 
 @Module({
   providers: [ApplicationResolver, ApplicationService, ApplicationRepository],
-  exports: [ApplicationService],
+  exports: [ApplicationService, ApplicationRepository],
 })
 export class ApplicationModule {}
