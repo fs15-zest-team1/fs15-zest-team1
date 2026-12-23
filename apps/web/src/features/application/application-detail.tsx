@@ -23,6 +23,7 @@ import {
   toKstDateKey,
   weekdayOf,
 } from './date';
+import { DeleteApplicationDialog } from './delete-application-dialog';
 import type {
   ApplicationDetailData,
   JobSummary,
@@ -51,6 +52,8 @@ export type ApplicationDetailProps = ScheduleActions & {
     memo: string | null,
   ) => ActionResult;
   onSaveNotes: (notes: string | null) => ActionResult;
+  /** 삭제 API는 아직 연결하지 않는다. */
+  onDeleteApplication: () => void;
 };
 
 const linkClasses =
@@ -129,11 +132,13 @@ export function ApplicationDetail({
   today,
   onTransition,
   onSaveNotes,
+  onDeleteApplication,
   ...scheduleActions
 }: ApplicationDetailProps) {
   const { id, currentStatus, isClosed, notes, statusHistories } = application;
   const base = `/applications/${id}`;
   const todayKey = toKstDateKey(today);
+  const subtitle = `${job.companyName} · ${job.positionTitle}`;
   const next = toDatedDetailSchedules(application.schedules).find(
     (schedule) => schedule.dateKey >= todayKey && !schedule.isCompleted,
   );
@@ -176,18 +181,28 @@ export function ApplicationDetail({
           description={job.meta && <div className="-mt-0.5">{job.meta}</div>}
           descriptionSize="small"
           actions={
-            nextStatuses.length > 0 && (
-              <StatusChangeDialog
-                trigger={
-                  <Button variant="secondary">
-                    {isClosed ? '상태 정정' : '상태 변경'}
-                  </Button>
-                }
-                currentStatus={currentStatus}
-                nextStatuses={nextStatuses}
-                onTransition={onTransition}
-              />
-            )
+            <div className="flex items-center gap-5">
+              {/* 종료 건 삭제는 미결(OPEN-07)이라 진행 중인 건에만 둔다. */}
+              {!isClosed && (
+                <DeleteApplicationDialog
+                  subtitle={subtitle}
+                  onDelete={onDeleteApplication}
+                />
+              )}
+              {nextStatuses.length > 0 && (
+                <StatusChangeDialog
+                  trigger={
+                    <Button variant="secondary">
+                      {isClosed ? '상태 정정' : '상태 변경'}
+                    </Button>
+                  }
+                  subtitle={subtitle}
+                  currentStatus={currentStatus}
+                  nextStatuses={nextStatuses}
+                  onTransition={onTransition}
+                />
+              )}
+            </div>
           }
         />
         {isClosed && (
@@ -273,7 +288,7 @@ export function ApplicationDetail({
                   !isClosed && (
                     <ScheduleFormDialog
                       {...scheduleActions}
-                      subtitle={`${job.companyName} · ${job.positionTitle}`}
+                      subtitle={subtitle}
                       todayKey={todayKey}
                       trigger={
                         <Button
@@ -328,6 +343,7 @@ export function ApplicationDetail({
                 action={
                   !isClosed && (
                     <NotesDialog
+                      subtitle={subtitle}
                       notes={notes ?? ''}
                       onSave={onSaveNotes}
                       trigger={
@@ -337,7 +353,7 @@ export function ApplicationDetail({
                           className="-my-1 -mr-3.5 [&>span]:gap-1.5"
                           trailingIcon={<Plus />}
                         >
-                          {notes ? '메모 수정' : '메모 남기기'}
+                          지원 메모
                         </Button>
                       }
                     />

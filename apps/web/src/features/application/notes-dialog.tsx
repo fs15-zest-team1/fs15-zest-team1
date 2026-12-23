@@ -6,14 +6,17 @@ import { Dialog, DialogClose } from '@/components/ui/dialog';
 import { FormField } from '@/components/ui/form-field';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { Textarea } from '@/components/ui/textarea';
+import { inputDialogClasses } from './dialog-layout';
 import type { ActionResult } from './schedule-form-dialog';
 
 export function NotesDialog({
   trigger,
+  subtitle,
   notes,
   onSave,
 }: {
   trigger: ReactElement;
+  subtitle: string;
   notes: string;
   onSave: (notes: string | null) => ActionResult;
 }) {
@@ -40,6 +43,8 @@ export function NotesDialog({
     <Dialog
       trigger={trigger}
       title="지원 메모"
+      description={subtitle}
+      className={inputDialogClasses}
       dismissOnOutside={false}
       open={open}
       onOpenChange={(next) => {
@@ -63,11 +68,12 @@ export function NotesDialog({
         </>
       }
     >
-      <div className="space-y-3 p-1">
+      <div className="space-y-4">
         {failure && <InlineFeedback variant="error" title={failure} />}
-        <FormField label="메모">
+        <FormField label="메모" description="지원 건마다 메모 하나를 저장해요.">
           <Textarea
             rows={6}
+            className="h-40 min-h-40 rounded-control"
             value={value}
             onChange={(event) => setValue(event.target.value)}
           />

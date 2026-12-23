@@ -78,9 +78,14 @@ export function ApplicationSchedules({
 
   return (
     <div className="min-w-0">
+      {/* 시안 모양(지원함 > 회사)을 유지하면서 회사 이름에 상세 링크를 둔다. */}
       <Breadcrumb
-        ancestors={[{ label: '지원함', href: '/applications' }]}
-        current={job.companyName}
+        ancestors={[
+          { label: '지원함', href: '/applications' },
+          { label: job.companyName, href: `/applications/${id}` },
+        ]}
+        current=""
+        className="[&_li:last-child]:hidden [&_li:nth-last-child(2)>a]:text-content-primary [&_li:nth-last-child(2)>svg]:hidden"
       />
       <div className="space-y-4 px-4 pt-[25px] pb-6 md:px-content-gutter">
         <PageHeader

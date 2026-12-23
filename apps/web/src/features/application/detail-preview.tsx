@@ -104,6 +104,8 @@ export function DetailPreview({
         }))
       }
       onSaveNotes={(notes) => apply((current) => ({ ...current, notes }))}
+      // 미리보기는 확인 창까지만 보여 준다.
+      onDeleteApplication={() => {}}
     />
   );
 }
