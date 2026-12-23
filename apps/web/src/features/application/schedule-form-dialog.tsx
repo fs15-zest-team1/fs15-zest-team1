@@ -96,6 +96,7 @@ export function ScheduleFormDialog({
       title={schedule ? '전형 일정 편집' : '전형 일정 등록'}
       description={subtitle}
       size="wide"
+      className="[&_header>div]:space-y-1 [&_header>div]:py-0"
       dismissOnOutside={false}
       open={open}
       onOpenChange={(next) => {
@@ -114,7 +115,11 @@ export function ScheduleFormDialog({
             <div className="mr-auto -ml-5">
               <AlertDialog
                 trigger={
-                  <Button variant="tertiary" disabled={pending}>
+                  <Button
+                    variant="tertiary"
+                    className="[&>span]:text-brand-subtle-foreground"
+                    disabled={pending}
+                  >
                     일정 삭제
                   </Button>
                 }
@@ -158,7 +163,7 @@ export function ScheduleFormDialog({
             className="md:col-span-2"
           />
         )}
-        <div className="min-w-0 space-y-2">
+        <div className="min-w-0 space-y-2.5">
           <FormField label="일정 유형" required error={errors.scheduleType}>
             <Select
               options={typeOptions}
@@ -175,7 +180,7 @@ export function ScheduleFormDialog({
               onChange={(event) => set('title', event.target.value)}
             />
           </FormField>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
             <FormField label="시간" error={errors.time}>
               <Input
                 size="compact"
@@ -195,8 +200,8 @@ export function ScheduleFormDialog({
           </div>
           <FormField label="메모">
             <Textarea
-              rows={2}
-              className="min-h-16"
+              rows={1}
+              className="h-10 min-h-10 rounded-control py-2"
               value={values.memo}
               onChange={(event) => set('memo', event.target.value)}
             />

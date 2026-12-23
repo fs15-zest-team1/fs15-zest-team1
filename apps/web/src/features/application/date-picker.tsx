@@ -19,7 +19,7 @@ export function DatePicker({ id, value, todayKey, onChange }: DatePickerProps) {
   const [year, month] = monthKey.split('-').map(Number);
 
   return (
-    <div className="space-y-3 rounded-card border border-line p-4">
+    <div className="space-y-4 rounded-card border border-line p-4">
       <Input
         size="compact"
         id={id}
@@ -34,18 +34,16 @@ export function DatePicker({ id, value, todayKey, onChange }: DatePickerProps) {
         <p aria-live="polite" className="text-heading-2">
           {year}년 {month}월
         </p>
-        <div className="-mr-3.5 flex">
+        <div className="-my-1 -mr-1 flex">
           <Button
-            variant="tertiary"
-            size="compact"
+            variant="secondary"
             aria-label="이전 달"
             onClick={() => setMonthKey((key) => shiftMonth(key, -1))}
           >
             이전
           </Button>
           <Button
-            variant="tertiary"
-            size="compact"
+            variant="secondary"
             aria-label="다음 달"
             onClick={() => setMonthKey((key) => shiftMonth(key, 1))}
           >
@@ -86,7 +84,7 @@ export function DatePicker({ id, value, todayKey, onChange }: DatePickerProps) {
                         setMonthKey(dateKey.slice(0, 7));
                       }}
                       className={cn(
-                        'flex h-10 w-full cursor-pointer items-center justify-center text-caption focus-visible:outline-offset-[-2px]',
+                        'flex h-11 w-full cursor-pointer items-center justify-center text-caption focus-visible:outline-offset-[-2px]',
                         !dateKey.startsWith(monthKey) &&
                           'text-content-secondary',
                         selected && 'bg-selection-subtle',
