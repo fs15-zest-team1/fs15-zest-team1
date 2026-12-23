@@ -1032,6 +1032,7 @@ input CreateTagInput {
   targetCategory: JobRoleCategory
   description: String
   displayOrder: Int = 0
+  isActive: Boolean = true
 }
 
 input UpdateTagInput {
@@ -1040,6 +1041,7 @@ input UpdateTagInput {
   targetCategory: JobRoleCategory
   description: String
   displayOrder: Int
+  isActive: Boolean
 }
 
 type AiFeatureUsageStat {
@@ -1093,7 +1095,7 @@ input AdminAiUsageLogFilterInput {
   from: DateTime
   to: DateTime
   featureType: AiFeatureType
-  status: AiCallStatus
+  statuses: [AiCallStatus!]
   userId: ID
   cursor: String
   limit: Int = 20

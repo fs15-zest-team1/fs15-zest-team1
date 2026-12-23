@@ -12,7 +12,7 @@
 - **역할별 내비게이션**:
   - `GUEST` 공개 헤더: `채용 공고`(`/jobs`) · *(P2)* `커뮤니티`(`/community`) · `로그인`(`/login`)
   - `USER` 사이드바: `채용 공고`(`/jobs`) · `내 경험`(`/experiences`) · `지원함`(`/applications`) · `내 일정`(`/calendar`) · `모의 면접`(`/interviews`) · *(P2)* `커뮤니티`(`/community`) + 하단 `내 계정` Drawer(`SCR-AUTH-002`)
-  - `ADMIN` 사이드바: `표준 역량 태그`(`/admin/tags`) · `AI 운영`(`/admin/ai-logs`) · *(P2)* `신고 관리`(`/admin/reports`)
+  - `ADMIN` 사이드바: `표준 역량 태그`(`/admin/tags`) · `AI 운영`(`/admin/ai-logs`) · *(P2)* `신고 관리`(`/admin/reports`) + 하단 `관리자 계정` 메뉴(로그아웃)
 - **권한 불일치 리다이렉트**:
   - `GUEST`가 `USER`/`ADMIN` 전용 경로 진입 시 → `/login?returnTo=<현재 내부 상대경로>` (유효 복귀 대상이 없으면 로그인 후 역할별 기본 홈 이동)
   - `USER`가 `/admin/*` 진입 시 → `/applications` + 권한 안내 토스트
@@ -22,7 +22,7 @@
 | 영역 | 경로 (Next.js App Router) | 허용 역할 | Figma 화면 ID | 화면 역할 및 연동 참조 |
 | :---: | :--- | :---: | :--- | :--- |
 | **공개/인증** | `/` | 전체 | `SCR-AUTH-004` | 랜딩 페이지 + 공개 채용 공고 미리보기 |
-| **공개/인증** | `/login` | `GUEST` | `SCR-AUTH-001` | Google · GitHub 소셜 로그인 (`?returnTo=` 내부 상대 경로만 허용, 무효/미지정 시 `/applications` 이동) |
+| **공개/인증** | `/login` | `GUEST` | `SCR-AUTH-001` | Google · GitHub 소셜 로그인 (`?returnTo=` 내부 상대 경로만 허용, 무효/미지정 시 역할별 기본 홈 이동) |
 | **공개/인증** | `/jobs` | 전체 | `SCR-JOB-001`<br>`SCR-JOB-006`*(P2)* | 공개 채용 공고 목록(비회원 공개 헤더 / 회원 사이드바 셸) + *P2* 공공 피드·외부 채용 사이트 링크 |
 | **공개/인증** | `/jobs/[externalJobId]` | 전체 | `SCR-JOB-005` | 공개 채용 공고 상세 (`지원함에 추가` 시 비회원은 `/login?returnTo=`, 회원은 `/applications/[appId]` 이동) |
 | **경험/스펙** | `/experiences` | `USER` | `SCR-EXP-001`<br>`SCR-EXP-007`*(P1)* | 내 경험 보관함 목록·검색·태그 필터 + 상단 `내 스펙` 탭(`?tab=specs`, *P1* 자격증·어학 만료일 관리) |
