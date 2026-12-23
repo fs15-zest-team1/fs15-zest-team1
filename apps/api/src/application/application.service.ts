@@ -70,6 +70,23 @@ export class ApplicationService {
     return application;
   }
 
+  // For changes to an application's sub-resources: locks the parent row first and
+  // re-checks ownership, deletion and the closed state inside the caller's tx.
+  async lockActiveApplication(
+    tx: ApplicationTransaction,
+    userId: string,
+    applicationId: string,
+  ): Promise<ApplicationRow> {
+    const application = await this.lockApplication(tx, userId, applicationId);
+    if (isClosedApplicationStatus(application.currentStatus)) {
+      throw new AppError(
+        ErrorCode.APPLICATION_CLOSED,
+        '종료된 지원 건은 변경할 수 없습니다.',
+      );
+    }
+    return application;
+  }
+
   getApplication(
     userId: string,
     applicationId: string,

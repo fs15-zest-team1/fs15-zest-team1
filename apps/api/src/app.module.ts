@@ -8,6 +8,7 @@ import type { Request, Response } from 'express';
 import type { GqlContext } from './common/gql-context.js';
 import { LoaderFactory } from './common/loaders/loader.factory.js';
 import { LoadersModule } from './common/loaders/loaders.module.js';
+import { ScheduleModule } from './schedule/schedule.module.js';
 import { DbModule } from './db/db.module.js';
 import { UserModule } from './user/user.module.js';
 import { env } from './env.js';
@@ -18,6 +19,7 @@ import { env } from './env.js';
     DbModule,
     UserModule,
     ApplicationModule,
+    ScheduleModule,
     LoadersModule,
     GraphQLModule.forRootAsync<ApolloDriverConfig>({
       driver: ApolloDriver,
