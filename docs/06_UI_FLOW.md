@@ -54,6 +54,8 @@
 | `USER` 사이드바 `내 계정` | 내 계정 설정 (`SCR-AUTH-002`) | 현재 URL을 유지한 채 우측 **Drawer**에서 프로필·희망 직군·GitHub ID 수정, AI 사전 동의 조회·철회, 로그아웃, 회원 탈퇴 처리 |
 | AI 호출 화면 전체 | `AI_CONSENT_REQUIRED` 사전 동의 (`SCR-AUTH-003`) | 현재 URL을 유지하고 인라인 **동의 Modal** 완료 후 원 요청 재개 (미동의 시 수동 작성 경로 유지) |
 | `/applications` | 칸반 ↔ 리스트 뷰 전환 (`SCR-APP-001`) | 별도 경로 이동 없이 현재 화면 내 뷰 상태로 전환 (동일 집계 공유) |
+| `/experiences` *(P1 `?tab=specs`)* | 내 스펙 등록·수정·삭제 확인 (`SCR-EXP-007`) | 현재 URL을 유지한 채 목록 위 **Modal**에서 생성·수정·삭제 확인(복구 불가 안내 포함) 처리 |
+| `/experiences/new` · `/experiences/[id]/edit` | 표준 역량 태그 선택(`SCR-EXP-002·003`) · 경험 삭제 확인(`SCR-EXP-002`) · GitHub 중복 저장소 확인(`SCR-EXP-005`) | 현재 URL을 유지하는 **Modal**로 처리 (AI 태그 추천 실패 시에도 동일 태그 선택 Modal 연결, 자소서 연결 경험 삭제 시 `[삭제된 경험]` 보존 안내 포함, GitHub 중복 확인 후 계속 검수 시 결과 상단 안내 유지) |
 | `/applications/[appId]/schedules` *(및 상세)* | 전형 일정 등록·편집 (`SCR-APP-004`) | 현재 화면 위 **Modal**에서 생성·수정·삭제 후 목록 및 `/calendar` 즉시 반영 |
 | `/calendar` · `/applications/[appId]/schedules` *(P2)* | 외부 캘린더 `.ics` 내보내기 (`SCR-APP-006`) | 현재 화면 위 **Modal**에서 확정 일정(`scheduled_at IS NOT NULL`) 파일 다운로드 |
 | `/applications/[appId]/cover-letters/[clId]` | 경험 선택(`SCR-CL-002`) · 재생성 확인 · 근거 대조(`SCR-CL-003`) · *P1* 점검(`SCR-CL-004`) | 경험 선택은 우측 **Drawer**, 전면 재생성은 **확인 Modal**, 문단 근거·원본 STAR 대조 및 *P1* 점검은 에디터 내 뷰 전환으로 처리하며 기존 본문을 보존 *(신규 경험 추가 `E2E-04`는 `/experiences/new?connectCoverLetterId=<clId>&returnTo=...` 경유 후 현재 문항으로 복귀)* |
@@ -71,4 +73,4 @@
 | **단건 변경 / 비스트리밍 AI 요청** | 트리거 버튼 로딩 스피너 + 중복 클릭 방지(`disabled`), 기존 폼 입력값 유지 |
 | **SSE 실시간 스트리밍 (`DRAFT`, `MOCK_INTERVIEW_TURN`)** | 1. 스트리밍 중 에디터 직접 입력 및 중복 전송 잠금(`중단` 버튼 활성화)<br>2. 사용자 중단 또는 `event: error` 시 **수신된 `chunk` 텍스트 버퍼를 유지**하고 수동 편집·재시도 제공<br>3. 스트리밍 중 페이지 이탈 시 확인 경고 노출 |
 | **미저장 편집 이탈 경고** | 자소서 에디터, 경험 작성·검수 폼, 공고 검수 폼, 커뮤니티 글 작성 폼에서 `isDirty === true` 상태로 이동/닫기 시 확인 모달 표시 |
-| **빈 상태 (Empty State)** | 다음 핵심 행동 CTA 버튼 제공 (예: 빈 지원함에서 `공고 탐색` · `개인 공고 등록` · `경험 등록` CTA, 경험 0건 갭 분석 진입 시 `경험 등록` CTA) |
+| **빈 상태 (Empty State)** | 데이터 0건과 검색·필터 결과 0건을 구분하여 다음 핵심 행동 CTA 제공 (예: 빈 지원함에서 `공고 탐색`·`개인 공고 등록`·`경험 등록`, 빈 경험 보관함에서 `경험 등록`·3종 진입 경로, 검색·필터 결과 0건에서 `검색 조건 초기화`, 경험 0건 갭 분석 진입 시 `경험 등록` CTA) |
