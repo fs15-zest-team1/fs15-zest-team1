@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ExperiencesShell } from './_components/experiences-shell';
 import { ExperienceStoreProvider } from './_lib/store';
 
@@ -9,9 +9,7 @@ export default function ExperiencesLayout({
 }) {
   return (
     <ExperienceStoreProvider>
-      <Suspense fallback={null}>
-        <ExperiencesShell>{children}</ExperiencesShell>
-      </Suspense>
+      <ExperiencesShell>{children}</ExperiencesShell>
     </ExperienceStoreProvider>
   );
 }

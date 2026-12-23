@@ -25,9 +25,10 @@ export function GithubPanel() {
   const searchParams = useSearchParams();
   const preview = parseGithubPreview(searchParams.get('github'));
   const loginMode = parseLoginMode(searchParams.get('login'));
-  const { findBySourceUrl, setDraft } = useExperienceStore();
+  const { draft, findBySourceUrl, setDraft } = useExperienceStore();
   const [url, setUrl] = useState(MOCK_GITHUB_URL);
   const [githubId, setGithubId] = useState(MOCK_GITHUB_ID);
+  const [githubIdError, setGithubIdError] = useState<string | null>(null);
   const [status, setStatus] = useState(preview);
   const [duplicateOpen, setDuplicateOpen] = useState(preview === 'duplicate');
   const [keptDuplicate, setKeptDuplicate] = useState(false);
@@ -48,7 +49,12 @@ export function GithubPanel() {
   }, [status]);
 
   function extract() {
-    if (!url.trim() || !githubId.trim()) return;
+    if (!githubId.trim()) {
+      setGithubIdError('GitHub ID를 입력해 주세요.');
+      return;
+    }
+    setGithubIdError(null);
+    if (!url.trim()) return;
     const value = url.trim().toLowerCase();
     if (value.includes('error')) {
       setStatus('error');
@@ -58,10 +64,8 @@ export function GithubPanel() {
       setStatus('empty');
       return;
     }
-    if (
-      value.includes('duplicate') ||
-      (existing && url.trim() !== MOCK_GITHUB_URL)
-    ) {
+    setDraft(null);
+    if (value.includes('duplicate') || existing) {
       setStatus('duplicate');
       setDuplicateOpen(true);
       return;
@@ -70,11 +74,19 @@ export function GithubPanel() {
   }
 
   function continueReview(duplicate: boolean) {
-    setDraft({
-      ...GITHUB_REVIEW_DRAFT,
-      githubDuplicate: duplicate,
-      sourceUrl: url,
-    });
+    setDraft(
+      draft?.sourceType === 'GITHUB'
+        ? {
+            ...draft,
+            githubDuplicate: duplicate,
+            sourceUrl: url,
+          }
+        : {
+            ...GITHUB_REVIEW_DRAFT,
+            githubDuplicate: duplicate,
+            sourceUrl: url,
+          },
+    );
     router.push(
       buildNewExperienceHref(searchParams, {
         method: 'github',
@@ -109,12 +121,16 @@ export function GithubPanel() {
               githubReadOnly ? '본인 GitHub ID (읽기 전용)' : '본인 GitHub ID'
             }
             description={helper}
+            error={githubIdError ?? undefined}
           >
             <Input
               value={githubId}
               readOnly={githubReadOnly}
-              disabled={githubReadOnly}
-              onChange={(event) => setGithubId(event.target.value)}
+              invalid={Boolean(githubIdError)}
+              onChange={(event) => {
+                setGithubId(event.target.value);
+                if (githubIdError) setGithubIdError(null);
+              }}
             />
           </FormField>
           <div className="flex flex-col items-start gap-2">
@@ -287,15 +303,17 @@ export function GithubPanel() {
         description="이 저장소로 저장한 경험을 확인하거나, 추출한 내용을 이어서 검수할 수 있어요."
         actions={
           <>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setDuplicateOpen(false);
-                if (existing) router.push(`/experiences/${existing.id}/edit`);
-              }}
-            >
-              기존 경험 보기
-            </Button>
+            {existing && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setDuplicateOpen(false);
+                  router.push(`/experiences/${existing.id}/edit`);
+                }}
+              >
+                기존 경험 보기
+              </Button>
+            )}
             <DialogClose asChild>
               <Button
                 onClick={() => {

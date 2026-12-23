@@ -230,17 +230,23 @@ export function CreateExperienceView() {
                     개인 PR·커밋을 확인한 뒤, 팀 작업과 구분해 필요한 내용을
                     수정하세요.
                   </p>
-                  <Link
-                    href={buildNewExperienceHref(searchParams, {
-                      method: 'github',
-                      github: 'success',
-                      review: null,
-                    })}
+                  <button
+                    type="button"
                     className="inline-flex items-center gap-1 text-label"
+                    onClick={() => {
+                      setDraft(form);
+                      router.push(
+                        buildNewExperienceHref(searchParams, {
+                          method: 'github',
+                          github: 'success',
+                          review: null,
+                        }),
+                      );
+                    }}
                   >
                     추출 근거 보기
                     <ChevronRight aria-hidden="true" className="size-4" />
-                  </Link>
+                  </button>
                 </>
               )}
             </section>

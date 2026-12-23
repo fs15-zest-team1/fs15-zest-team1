@@ -24,6 +24,16 @@ export function TagSelectDialog({
 }) {
   const [query, setQuery] = useState('');
   const [draftIds, setDraftIds] = useState(selectedIds);
+  const isOpen = Boolean(open);
+  const [wasOpen, setWasOpen] = useState(isOpen);
+
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setDraftIds(selectedIds);
+      setQuery('');
+    }
+  }
 
   const visibleTags = useMemo(() => {
     const keyword = query.trim();

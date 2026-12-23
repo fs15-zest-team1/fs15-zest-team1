@@ -44,7 +44,16 @@ export function parseSkills(value: string): string[] {
 }
 
 export function isInternalPath(value: string | null): value is string {
-  return Boolean(value && value.startsWith('/') && !value.startsWith('//'));
+  if (!value || !value.startsWith('/') || value.startsWith('//')) return false;
+  if (value.includes('\\') || /[\u0000-\u001f]/.test(value)) return false;
+  try {
+    return (
+      new URL(value, 'http://internal.invalid').origin ===
+      'http://internal.invalid'
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function buildNewExperienceHref(

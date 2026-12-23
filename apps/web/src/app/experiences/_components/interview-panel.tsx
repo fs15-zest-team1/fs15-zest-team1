@@ -12,7 +12,7 @@ import { EMPTY_DRAFT, INTERVIEW_REVIEW_DRAFT } from '../_lib/mock-data';
 import { parseInterviewPreview } from '../_lib/preview';
 import { useExperienceStore } from '../_lib/store';
 import type { ExperienceDraft } from '../_lib/types';
-import { UnsavedGuard, useRequestLeave } from './unsaved-guard';
+import { UnsavedGuard } from './unsaved-guard';
 
 const INITIAL_MESSAGES = [
   {
@@ -58,7 +58,7 @@ export function InterviewPanel() {
   const [messages, setMessages] =
     useState<InterviewMessage[]>(INITIAL_MESSAGES);
   const [status, setStatus] = useState(preview);
-  const dirty = answer.trim().length > 0 && status !== 'quota';
+  const dirty = answer.trim().length > 0;
 
   return (
     <UnsavedGuard dirty={dirty}>
@@ -92,7 +92,6 @@ function InterviewPanelContent({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setDraft } = useExperienceStore();
-  const requestLeave = useRequestLeave();
 
   const badge = useMemo(() => {
     if (status === 'error')
@@ -106,7 +105,7 @@ function InterviewPanelContent({
 
   function goManual() {
     setDraft(buildManualFallbackDraft(messages, answer));
-    requestLeave(
+    router.push(
       buildNewExperienceHref(searchParams, {
         method: 'manual',
         review: '1',
@@ -203,7 +202,7 @@ function InterviewPanelContent({
             </div>
           </div>
         ))}
-        <div className="rounded-control border border-control-boundary bg-surface-default p-3">
+        <div className="rounded-control border border-control-boundary bg-surface-default p-3 focus-within:border-focus focus-within:outline-solid focus-within:outline-2 focus-within:outline-offset-[-2px] focus-within:outline-focus">
           <label htmlFor="interview-answer" className="text-label">
             답변 작성
           </label>

@@ -60,12 +60,15 @@ export function EditExperienceView() {
       : {},
   );
   const [recommendFailed, setRecommendFailed] = useState(tagRecommendFail);
+  const [deleting, setDeleting] = useState(false);
   const [baseline] = useState(form);
 
   const dirty = useMemo(() => {
     if (!form || !baseline) return false;
     return JSON.stringify(form) !== JSON.stringify(baseline);
   }, [baseline, form]);
+
+  if (deleting) return null;
 
   if (!experience || !form) {
     return (
@@ -183,6 +186,7 @@ export function EditExperienceView() {
                   <Button
                     variant="secondary"
                     onClick={() => {
+                      setDeleting(true);
                       deleteExperience(experienceId);
                       router.push('/experiences');
                     }}

@@ -30,7 +30,10 @@ export function StarFields({
               htmlFor={fieldId}
               className={cn(
                 'flex flex-col gap-1.5 rounded-control border bg-surface-default px-3 py-2.5',
-                error ? 'border-status-negative-strong' : 'border-line',
+                'focus-within:outline-solid focus-within:outline-2 focus-within:outline-offset-[-2px]',
+                error
+                  ? 'border-status-negative-strong focus-within:border-status-negative-strong focus-within:outline-status-negative-strong'
+                  : 'border-line focus-within:border-focus focus-within:outline-focus',
               )}
             >
               <span className="flex items-center gap-2">
