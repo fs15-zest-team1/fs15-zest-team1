@@ -315,3 +315,61 @@ test('삭제 확인창을 연 사이 종료되면 삭제를 막는다', async ({
   );
   await expect(remove).toBeDisabled();
 });
+
+test('저장 뒤 다시 읽기에 실패하면 이전 내용임을 알린다', async ({ page }) => {
+  let broken = false;
+  await mock(page, (operation) => {
+    if (operation === 'UpdateApplicationNotes') {
+      broken = true;
+      return { data: { updateApplicationNotes: { id } } };
+    }
+    return broken
+      ? { errors: [{ message: '실패' }] }
+      : { data: { application: application() } };
+  });
+  await page.goto(`/applications/${id}`);
+  await page.getByRole('button', { name: '지원 메모' }).click();
+  await page.getByRole('dialog').getByRole('textbox').fill('새 메모');
+  await page.getByRole('button', { name: '저장' }).click();
+
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(
+    page.getByRole('alert').filter({ hasText: '최신 내용을' }),
+  ).toBeVisible();
+
+  broken = false;
+  await page.getByRole('button', { name: '다시 시도' }).click();
+  await expect(page.getByText('최신 내용을 불러오지 못했어요.')).toHaveCount(0);
+});
+
+test('상태 변경이 서버 오류로 끝나면 지원 건을 다시 읽는다', async ({
+  page,
+}) => {
+  const calls = await mock(page, (operation) =>
+    operation === 'ApplicationDetailPage'
+      ? { data: { application: application() } }
+      : {
+          errors: [
+            {
+              message: '내부 오류',
+              extensions: { code: 'INTERNAL_SERVER_ERROR' },
+            },
+          ],
+        },
+  );
+  const reads = () =>
+    calls.filter((call) => call.operation === 'ApplicationDetailPage').length;
+  await page.goto(`/applications/${id}`);
+  await page.getByRole('button', { name: '상태 변경' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  const before = reads();
+  await page.getByRole('combobox').click();
+  await page.getByRole('option', { name: '지원 철회' }).click();
+  await page.getByRole('button', { name: '변경', exact: true }).click();
+  await page.getByRole('button', { name: '종료 상태로 변경' }).click();
+
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
+    '저장하지 못했어요.',
+  );
+  expect(reads()).toBeGreaterThan(before);
+});

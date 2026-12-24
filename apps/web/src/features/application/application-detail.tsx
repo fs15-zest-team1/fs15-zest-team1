@@ -57,6 +57,8 @@ export type ApplicationDetailProps = ScheduleActions & {
   onDeleteApplication?: () => void;
   /** 공고·자소서·갭 분석·면접 화면이 아직 없는 실제 경로에서 켠다. */
   pendingLinks?: boolean;
+  /** 화면 제목 아래에 붙이는 알림. */
+  notice?: ReactNode;
 };
 
 const linkClasses =
@@ -141,6 +143,7 @@ export function ApplicationDetail({
   onSaveNotes,
   onDeleteApplication,
   pendingLinks = false,
+  notice,
   ...scheduleActions
 }: ApplicationDetailProps) {
   const { id, currentStatus, isClosed, notes, statusHistories } = application;
@@ -216,6 +219,7 @@ export function ApplicationDetail({
             </div>
           }
         />
+        {notice}
         {isClosed && (
           <InlineFeedback
             title="종료된 지원 건이에요."
