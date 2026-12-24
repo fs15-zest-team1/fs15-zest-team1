@@ -115,3 +115,38 @@ test('관리자 Sidebar 활성 메뉴와 Breadcrumb 동기화', async ({ page })
     page.getByRole('status').filter({ hasText: '조회 완료' }),
   ).toBeVisible();
 });
+
+test('회원 셸의 서비스 메뉴 경로와 현재 위치', async ({ page }) => {
+  await page.goto('/ui-preview/layouts?variant=member-shell');
+  const sidebar = page.getByRole('complementary', { name: '회원 작업 공간' });
+  const links = sidebar.getByRole('navigation').getByRole('link');
+  await expect(links).toHaveText([
+    '채용 공고',
+    '내 경험',
+    '지원함',
+    '내 일정',
+    '모의 면접',
+  ]);
+  expect(
+    await links.evaluateAll((elements) =>
+      elements.map((element) => element.getAttribute('href')),
+    ),
+  ).toEqual([
+    '/jobs',
+    '/experiences',
+    '/applications',
+    '/calendar',
+    '/interviews',
+  ]);
+  await expect(sidebar.getByRole('link', { name: '내 일정' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(sidebar.getByRole('link', { name: 'Zest' })).toHaveAttribute(
+    'href',
+    '/applications',
+  );
+  await expect(
+    sidebar.getByRole('button', { name: '서지안 내 계정' }),
+  ).toBeVisible();
+});
