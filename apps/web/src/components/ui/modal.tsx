@@ -1,17 +1,15 @@
 'use client';
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { X } from 'lucide-react';
 import { useRef, type ReactElement, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
-import { IconButton } from './icon-button';
 import { useOverflowTabIndex } from './use-overflow-tab-index';
 
 export const modalPanelClasses =
   'fixed z-50 flex min-h-0 flex-col overflow-hidden bg-surface-default text-content-primary';
 export const centeredModalClasses =
   'top-1/2 left-1/2 max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-panel border border-line-primary p-6 shadow-lg';
-export const modalOverlayClasses = 'fixed inset-0 z-50 bg-content-primary/29';
+export const modalOverlayClasses = 'fixed inset-0 z-50 bg-black/38';
 export const modalBodyClasses =
   'min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain wrap-anywhere';
 export const modalActionsClasses =
@@ -93,8 +91,13 @@ export function Modal({
                 </DialogPrimitive.Description>
               )}
             </div>
-            <DialogPrimitive.Close ref={closeRef} asChild>
-              <IconButton aria-label={closeLabel} icon={<X />} />
+            {/* 글자 높이는 시안대로 두고, 누르는 영역만 after로 넓힌다. */}
+            <DialogPrimitive.Close
+              ref={closeRef}
+              aria-label={closeLabel}
+              className="relative mt-2 shrink-0 cursor-pointer rounded-tight text-label text-content-primary after:absolute after:-inset-x-3 after:-inset-y-3.5 hover:underline"
+            >
+              닫기
             </DialogPrimitive.Close>
           </header>
           {children != null && (

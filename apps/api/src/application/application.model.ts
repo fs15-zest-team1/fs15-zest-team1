@@ -2,9 +2,15 @@ import {
   Field,
   GraphQLISODateTime,
   ID,
+  InputType,
+  Int,
   ObjectType,
   registerEnumType,
 } from '@nestjs/graphql';
+import {
+  JobRoleCategoryEnum,
+  type JobRoleCategory,
+} from '../common/job-role-category.js';
 import {
   APPLICATION_STATUSES,
   type ApplicationStatus,
@@ -38,4 +44,27 @@ export class Application {
   @Field(() => String, { nullable: true }) notes!: string | null;
   @Field(() => GraphQLISODateTime) createdAt!: Date;
   @Field(() => GraphQLISODateTime) updatedAt!: Date;
+}
+
+@InputType()
+export class ApplicationFilterInput {
+  @Field(() => ApplicationStatusEnum, { nullable: true })
+  status?: ApplicationStatus | null;
+  @Field(() => JobRoleCategoryEnum, { nullable: true })
+  roleCategory?: JobRoleCategory | null;
+  @Field(() => String, { nullable: true }) query?: string | null;
+}
+
+@ObjectType()
+export class ApplicationStatusCount {
+  @Field(() => ApplicationStatusEnum) status!: ApplicationStatus;
+  @Field(() => Int) count!: number;
+}
+
+@ObjectType()
+export class ApplicationStats {
+  @Field(() => Int) totalCount!: number;
+  @Field(() => Int) activeCount!: number;
+  @Field(() => Int) closedCount!: number;
+  @Field(() => [ApplicationStatusCount]) byStatus!: ApplicationStatusCount[];
 }
