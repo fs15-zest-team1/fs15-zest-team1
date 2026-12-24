@@ -14,9 +14,11 @@ import { TypedDocumentNode as DocumentNode } from '@graphql-typed-document-node/
  * Learn more about it here: https://the-guild.dev/graphql/codegen/plugins/presets/preset-client#reducing-bundle-size
  */
 type Documents = {
+    "\n  fragment ApplicationCard on Application {\n    id\n    currentStatus\n    appliedAt\n    closedAt\n    schedules {\n      id\n      title\n      scheduledAt\n      isCompleted\n    }\n  }\n": typeof types.ApplicationCardFragmentDoc,
     "\n  query Health {\n    health\n  }\n": typeof types.HealthDocument,
 };
 const documents: Documents = {
+    "\n  fragment ApplicationCard on Application {\n    id\n    currentStatus\n    appliedAt\n    closedAt\n    schedules {\n      id\n      title\n      scheduledAt\n      isCompleted\n    }\n  }\n": types.ApplicationCardFragmentDoc,
     "\n  query Health {\n    health\n  }\n": types.HealthDocument,
 };
 
@@ -34,6 +36,10 @@ const documents: Documents = {
  */
 export function graphql(source: string): unknown;
 
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment ApplicationCard on Application {\n    id\n    currentStatus\n    appliedAt\n    closedAt\n    schedules {\n      id\n      title\n      scheduledAt\n      isCompleted\n    }\n  }\n"): (typeof documents)["\n  fragment ApplicationCard on Application {\n    id\n    currentStatus\n    appliedAt\n    closedAt\n    schedules {\n      id\n      title\n      scheduledAt\n      isCompleted\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
