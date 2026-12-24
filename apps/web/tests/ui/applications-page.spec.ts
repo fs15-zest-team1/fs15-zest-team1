@@ -46,6 +46,10 @@ test('API 목록을 회원 셸 안의 칸반에 표시', async ({ page }) => {
     .getByRole('article');
   await expect(card).toContainText('회사명 준비 중');
   await expect(card).toContainText('12.09 지원');
+  await expect(card.getByRole('link')).toHaveAttribute(
+    'href',
+    '/applications/1',
+  );
 });
 
 test('목록이 비면 온보딩, 오류면 다시 시도', async ({ page }) => {

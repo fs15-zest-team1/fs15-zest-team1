@@ -57,6 +57,7 @@ export function ApplicationList() {
     <ApplicationBoard
       applications={applications}
       today={new Date().toISOString()}
+      getHref={(application) => `/applications/${application.id}`}
     />
   );
 }

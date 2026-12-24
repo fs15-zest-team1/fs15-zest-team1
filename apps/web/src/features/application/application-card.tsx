@@ -13,7 +13,7 @@ const summaryIcons = {
 export type ApplicationCardProps = {
   application: ApplicationCardData;
   today: string;
-  /** 지원 건 상세 경로. 상세 화면이 생기기 전에는 생략한다. */
+  /** 지원 건 상세 경로. */
   href?: string;
 };
 

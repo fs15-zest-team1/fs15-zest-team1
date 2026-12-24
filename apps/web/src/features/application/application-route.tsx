@@ -1,0 +1,194 @@
+'use client';
+
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ClientError } from 'graphql-request';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { useFragment as readFragment } from '@/gql/fragment-masking';
+import { graphqlClient } from '@/lib/graphql-client';
+import { queryKeys } from '@/lib/query-keys';
+import { ApplicationDetail } from './application-detail';
+import {
+  ApplicationDetailError,
+  ApplicationDetailLoading,
+  ApplicationNotFound,
+} from './application-detail-states';
+import { ApplicationSchedules } from './application-schedules';
+import type { JobSummary, PreparationSummary } from './detail-types';
+import { ApplicationDetailFragment } from './fragments';
+import {
+  CreateScheduleMutation,
+  DeleteScheduleMutation,
+  TransitionStatusMutation,
+  UpdateNotesMutation,
+  UpdateScheduleMutation,
+} from './mutations';
+import { ApplicationDetailQuery } from './queries';
+import type { ScheduleActions } from './schedule-form-dialog';
+
+// JOB·자소서·갭 분석 API가 공개되기 전까지 쓰는 임시 문구다.
+const PENDING_JOB: JobSummary = {
+  companyName: '회사명 준비 중',
+  positionTitle: '직무 정보 준비 중',
+  summary: '공고 정보는 준비 중이에요.',
+  details: [],
+};
+
+const PENDING_PREPARATION: PreparationSummary = {
+  coverLetter: {
+    badge: '준비 중',
+    description: '이 공고에 맞춘 문항별 자기소개서를 작성해요.',
+    actionLabel: '작성 시작',
+  },
+  gapAnalysis: {
+    badge: '준비 중',
+    description: '공고 요건과 내 경험을 비교해 보세요.',
+    actionLabel: '갭 분석 시작',
+  },
+};
+
+const FAILURE = '저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
+
+function errorCode(error: unknown) {
+  if (!(error instanceof ClientError)) return undefined;
+  return error.response.errors?.[0]?.extensions?.code;
+}
+
+/** 서버가 사유를 알려 준 오류는 그대로 보여 주고, 나머지는 공통 문구를 쓴다. */
+function failureMessage(error: unknown) {
+  const code = errorCode(error);
+  if (error instanceof ClientError && code && code !== 'INTERNAL_SERVER_ERROR')
+    return error.response.errors?.[0]?.message ?? FAILURE;
+  return FAILURE;
+}
+
+export type ApplicationRouteProps = {
+  applicationId: string;
+  view: 'detail' | 'schedules';
+};
+
+export function ApplicationRoute({
+  applicationId,
+  view,
+}: ApplicationRouteProps) {
+  const queryClient = useQueryClient();
+  const { data, error, isPending, isFetching, refetch } = useQuery({
+    queryKey: queryKeys.application(applicationId),
+    queryFn: ({ signal }) =>
+      graphqlClient.request({
+        document: ApplicationDetailQuery,
+        variables: { id: applicationId },
+        signal,
+      }),
+  });
+
+  const code = errorCode(error);
+  // 삭제됐거나 남의 지원 건이면 이전에 받은 내용도 보여 주지 않는다.
+  if (code === 'NOT_FOUND' || code === 'FORBIDDEN') {
+    return (
+      <ApplicationNotFound
+        action={
+          <Link href="/applications" className="text-label underline">
+            지원함으로 돌아가기
+          </Link>
+        }
+      />
+    );
+  }
+  if (isPending) return <ApplicationDetailLoading />;
+  if (!data) {
+    return (
+      <ApplicationDetailError
+        action={
+          <Button
+            variant="secondary"
+            loading={isFetching}
+            onClick={() => void refetch()}
+          >
+            다시 시도
+          </Button>
+        }
+      />
+    );
+  }
+
+  const application = readFragment(ApplicationDetailFragment, data.application);
+  const named = data.application.schedules[0];
+  const job: JobSummary = named
+    ? {
+        ...PENDING_JOB,
+        companyName: named.companyName,
+        positionTitle: named.positionTitle,
+      }
+    : PENDING_JOB;
+
+  // 상세·목록·내 일정이 같은 지원 데이터를 쓰므로 함께 다시 불러온다.
+  const reload = () =>
+    queryClient.invalidateQueries({ queryKey: queryKeys.applications });
+
+  async function run(request: () => Promise<unknown>) {
+    try {
+      await request();
+    } catch (failure) {
+      // 반영 여부가 불확실할 수 있어 서버 상태를 다시 읽는다.
+      await reload();
+      return failureMessage(failure);
+    }
+    await reload();
+  }
+
+  const actions: ScheduleActions = {
+    onCreate: (input) =>
+      run(() =>
+        graphqlClient.request(CreateScheduleMutation, {
+          applicationId,
+          input,
+        }),
+      ),
+    onUpdate: (id, input) =>
+      run(() => graphqlClient.request(UpdateScheduleMutation, { id, input })),
+    onDelete: (id) =>
+      run(() => graphqlClient.request(DeleteScheduleMutation, { id })),
+  };
+  // 데이터를 받은 뒤(브라우저)에만 현재 시각을 읽는다.
+  const today = new Date().toISOString();
+
+  if (view === 'schedules') {
+    return (
+      <ApplicationSchedules
+        {...actions}
+        pendingLinks
+        application={application}
+        job={job}
+        today={today}
+      />
+    );
+  }
+  return (
+    <ApplicationDetail
+      {...actions}
+      pendingLinks
+      application={application}
+      job={job}
+      preparation={PENDING_PREPARATION}
+      today={today}
+      onTransition={(toStatus, memo) =>
+        run(() =>
+          graphqlClient.request(TransitionStatusMutation, {
+            id: applicationId,
+            toStatus,
+            memo,
+          }),
+        )
+      }
+      onSaveNotes={(notes) =>
+        run(() =>
+          graphqlClient.request(UpdateNotesMutation, {
+            id: applicationId,
+            notes,
+          }),
+        )
+      }
+    />
+  );
+}

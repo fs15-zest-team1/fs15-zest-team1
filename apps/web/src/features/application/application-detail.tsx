@@ -31,6 +31,7 @@ import type {
   PreparationSummary,
 } from './detail-types';
 import { NotesDialog } from './notes-dialog';
+import { PendingLink } from './pending-link';
 import {
   type ActionResult,
   type ScheduleActions,
@@ -52,8 +53,10 @@ export type ApplicationDetailProps = ScheduleActions & {
     memo: string | null,
   ) => ActionResult;
   onSaveNotes: (notes: string | null) => ActionResult;
-  /** 삭제 API는 아직 연결하지 않는다. */
-  onDeleteApplication: () => void;
+  /** 삭제 API가 없으면 생략한다. */
+  onDeleteApplication?: () => void;
+  /** 공고·자소서·갭 분석·면접 화면이 아직 없는 실제 경로에서 켠다. */
+  pendingLinks?: boolean;
 };
 
 const linkClasses =
@@ -88,7 +91,7 @@ function PreparationCard({
   icon: ReactNode;
   title: string;
   item: PreparationItem;
-  href: string;
+  href?: string;
   iconClassName: string;
 }) {
   return (
@@ -114,13 +117,17 @@ function PreparationCard({
       <p className="text-body-small text-content-secondary">
         {item.description}
       </p>
-      <Link
-        href={href}
-        className="inline-flex h-control-compact items-center gap-1.5 rounded-control bg-action-secondary px-2 text-label text-action-secondary-foreground hover:bg-action-secondary-hover"
-      >
-        {item.actionLabel}
-        <ArrowRight aria-hidden="true" className="size-4" />
-      </Link>
+      {href ? (
+        <Link
+          href={href}
+          className="inline-flex h-control-compact items-center gap-1.5 rounded-control bg-action-secondary px-2 text-label text-action-secondary-foreground hover:bg-action-secondary-hover"
+        >
+          {item.actionLabel}
+          <ArrowRight aria-hidden="true" className="size-4" />
+        </Link>
+      ) : (
+        <PendingLink>{item.actionLabel}</PendingLink>
+      )}
     </li>
   );
 }
@@ -133,6 +140,7 @@ export function ApplicationDetail({
   onTransition,
   onSaveNotes,
   onDeleteApplication,
+  pendingLinks = false,
   ...scheduleActions
 }: ApplicationDetailProps) {
   const { id, currentStatus, isClosed, notes, statusHistories } = application;
@@ -183,12 +191,15 @@ export function ApplicationDetail({
           actions={
             <div className="flex items-center gap-5">
               {/* 종료 건 삭제는 미결(OPEN-07)이라 진행 중인 건에만 둔다. */}
-              {!isClosed && (
-                <DeleteApplicationDialog
-                  subtitle={subtitle}
-                  onDelete={onDeleteApplication}
-                />
-              )}
+              {!isClosed &&
+                (onDeleteApplication ? (
+                  <DeleteApplicationDialog
+                    subtitle={subtitle}
+                    onDelete={onDeleteApplication}
+                  />
+                ) : (
+                  <PendingLink>삭제</PendingLink>
+                ))}
               {nextStatuses.length > 0 && (
                 <StatusChangeDialog
                   trigger={
@@ -221,14 +232,14 @@ export function ApplicationDetail({
                   iconClassName="bg-brand-subtle text-brand-subtle-foreground"
                   title="자기소개서"
                   item={preparation.coverLetter}
-                  href={`${base}/cover-letters`}
+                  href={pendingLinks ? undefined : `${base}/cover-letters`}
                 />
                 <PreparationCard
                   icon={<Search />}
                   iconClassName="bg-growth-background"
                   title="역량 갭 분석"
                   item={preparation.gapAnalysis}
-                  href={`${base}/gap-analysis`}
+                  href={pendingLinks ? undefined : `${base}/gap-analysis`}
                 />
               </ul>
               <div className="flex min-h-14.5 flex-wrap items-center gap-3">
@@ -244,10 +255,14 @@ export function ApplicationDetail({
                     이 직무에 맞는 질문으로 답변을 연습하세요.
                   </p>
                 </div>
-                <Link href="/interviews" className={linkClasses}>
-                  면접 준비
-                  <ArrowRight aria-hidden="true" className="size-4" />
-                </Link>
+                {pendingLinks ? (
+                  <PendingLink>면접 준비</PendingLink>
+                ) : (
+                  <Link href="/interviews" className={linkClasses}>
+                    면접 준비
+                    <ArrowRight aria-hidden="true" className="size-4" />
+                  </Link>
+                )}
               </div>
             </section>
             <section
@@ -258,10 +273,14 @@ export function ApplicationDetail({
                 id="job-info"
                 title="공고 정보"
                 action={
-                  <Link href={`${base}/job`} className={linkClasses}>
-                    공고 상세 보기
-                    <ChevronRight aria-hidden="true" className="size-4" />
-                  </Link>
+                  pendingLinks ? (
+                    <PendingLink>공고 상세 보기</PendingLink>
+                  ) : (
+                    <Link href={`${base}/job`} className={linkClasses}>
+                      공고 상세 보기
+                      <ChevronRight aria-hidden="true" className="size-4" />
+                    </Link>
+                  )
                 }
               />
               {job.summary && (

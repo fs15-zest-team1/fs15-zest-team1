@@ -23,6 +23,7 @@ import {
   type ScheduleActions,
   ScheduleFormDialog,
 } from './schedule-form-dialog';
+import { PendingLink } from './pending-link';
 import { groupSchedules } from './schedule-groups';
 import { formatDDay } from './schedule-selectors';
 
@@ -31,6 +32,8 @@ export type ApplicationSchedulesProps = ScheduleActions & {
   job: JobSummary;
   /** 기준 시각 (ISO 8601). */
   today: string;
+  /** 개인 공고 화면이 아직 없는 실제 경로에서 켠다. */
+  pendingLinks?: boolean;
 };
 
 const linkClasses =
@@ -46,6 +49,7 @@ export function ApplicationSchedules({
   application,
   job,
   today,
+  pendingLinks = false,
   ...actions
 }: ApplicationSchedulesProps) {
   const { id, isClosed } = application;
@@ -151,16 +155,20 @@ export function ApplicationSchedules({
                             <span className="text-body-small text-content-secondary">
                               개인 공고에서 연동
                             </span>
-                            <Link
-                              href={`/applications/${id}/job`}
-                              className={linkClasses}
-                            >
-                              공고 보기
-                              <ChevronRight
-                                aria-hidden="true"
-                                className="size-4"
-                              />
-                            </Link>
+                            {pendingLinks ? (
+                              <PendingLink>공고 보기</PendingLink>
+                            ) : (
+                              <Link
+                                href={`/applications/${id}/job`}
+                                className={linkClasses}
+                              >
+                                공고 보기
+                                <ChevronRight
+                                  aria-hidden="true"
+                                  className="size-4"
+                                />
+                              </Link>
+                            )}
                           </div>
                         ) : (
                           <div className="flex items-center gap-[15px]">
