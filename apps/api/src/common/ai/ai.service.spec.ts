@@ -16,9 +16,9 @@ describe('AiService', () => {
     expect(result.data).toEqual(mock);
   });
 
-  it('스키마에 맞지 않는 mock은 거절한다', async () => {
+  it('스키마에 맞지 않는 mock은 AI_UPSTREAM_ERROR로 거절한다', async () => {
     await expect(
       new AiService().generate({ ...input, mock: { company: '' } }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ extensions: { code: 'AI_UPSTREAM_ERROR' } });
   });
 });

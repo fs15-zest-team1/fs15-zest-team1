@@ -18,34 +18,35 @@ export class AiService {
       : null;
 
   async generate<T>(input: AiGenerateInput<T>): Promise<AiGenerateResult<T>> {
-    const data = this.client
-      ? await this.callClaude(this.client, input)
-      : input.schema.parse(input.mock);
-    return { data, remainingAiQuota: 30 };
-  }
-
-  private async callClaude<T>(
-    client: Anthropic,
-    { feature, system, messages, schema }: AiGenerateInput<T>,
-  ): Promise<T> {
     try {
-      const response = await client.messages.parse({
-        model: env.ANTHROPIC_MODEL,
-        max_tokens: 16000,
-        system,
-        messages,
-        output_config: { format: zodOutputFormat(schema) },
-      });
-      if (response.stop_reason !== 'end_turn')
-        throw new Error(`stop_reason: ${response.stop_reason}`);
-      return schema.parse(response.parsed_output);
+      const data = this.client
+        ? await this.callClaude(this.client, input)
+        : input.schema.parse(input.mock);
+      return { data, remainingAiQuota: 30 };
     } catch (error) {
       const reason = error instanceof Error ? error.name : 'UnknownError';
-      this.logger.error(`${feature} 호출 실패: ${reason}`);
+      this.logger.error(`${input.feature} 호출 실패: ${reason}`);
       throw new AppError(
         ErrorCode.AI_UPSTREAM_ERROR,
         'AI 응답을 가져오지 못했습니다. 다시 시도해 주세요.',
       );
     }
+  }
+
+  private async callClaude<T>(
+    client: Anthropic,
+    { system, messages, schema }: AiGenerateInput<T>,
+  ): Promise<T> {
+    const response = await client.messages.parse({
+      model: env.ANTHROPIC_MODEL,
+      max_tokens: 16000,
+      system,
+      messages,
+      output_config: { format: zodOutputFormat(schema) },
+    });
+    if (response.stop_reason !== 'end_turn')
+      throw new Error(`stop_reason: ${response.stop_reason}`);
+    if (response.parsed_output === null) throw new Error('parsed_output 없음');
+    return response.parsed_output;
   }
 }
