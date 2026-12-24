@@ -21,14 +21,15 @@ export const ApplicationDetailQuery = graphql(`
   }
 `);
 
-// 통합 일정 API(ZST-63) 전까지 지원 건별 일정을 모아 쓴다.
+// 일정에는 종료 여부가 없어 지원 건의 isClosed를 함께 읽는다.
 export const CalendarSchedulesQuery = graphql(`
   query CalendarSchedules {
+    schedules(filter: { includeUndecided: true }) {
+      ...CalendarSchedule
+    }
     applications {
+      id
       isClosed
-      schedules {
-        ...CalendarSchedule
-      }
     }
   }
 `);

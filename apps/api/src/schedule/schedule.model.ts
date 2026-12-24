@@ -6,6 +6,7 @@ import {
   ObjectType,
   registerEnumType,
 } from '@nestjs/graphql';
+import { ApplicationStats } from '../application/application.model.js';
 import { SCHEDULE_TYPES, type ScheduleType } from './schedule-type.js';
 
 export const ScheduleTypeEnum = Object.fromEntries(
@@ -31,6 +32,27 @@ export class ApplicationSchedule {
   @Field(() => Boolean) isCompleted!: boolean;
   @Field(() => GraphQLISODateTime) createdAt!: Date;
   @Field(() => GraphQLISODateTime) updatedAt!: Date;
+}
+
+// expiringCertifications (P1) joins once EXP exposes a Certification type.
+@ObjectType()
+export class DashboardSummary {
+  @Field(() => ApplicationStats) applicationStats!: ApplicationStats;
+  @Field(() => [ApplicationSchedule])
+  upcomingSchedules!: ApplicationSchedule[];
+  @Field(() => [ApplicationSchedule])
+  undecidedSchedules!: ApplicationSchedule[];
+}
+
+@InputType()
+export class ScheduleFilterInput {
+  @Field(() => GraphQLISODateTime, { nullable: true }) from?: Date | null;
+  @Field(() => GraphQLISODateTime, { nullable: true }) to?: Date | null;
+  @Field(() => ID, { nullable: true }) applicationId?: string | null;
+  @Field(() => Boolean, { nullable: true, defaultValue: false })
+  includeUndecided?: boolean | null;
+  @Field(() => Boolean, { nullable: true, defaultValue: true })
+  includeCompleted?: boolean | null;
 }
 
 @InputType()
