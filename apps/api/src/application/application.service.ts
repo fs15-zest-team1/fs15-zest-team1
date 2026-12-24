@@ -3,18 +3,20 @@ import { AppError, ErrorCode } from '../common/app-error.js';
 import { DB, type Db } from '../db/db.module.js';
 import { canTransitionApplicationStatus } from './application-state-machine.js';
 import {
+  APPLICATION_STATUSES,
   isActiveApplicationStatus,
   isClosedApplicationStatus,
   type ApplicationStatus,
 } from './application-status.js';
 import {
   ApplicationRepository,
+  type ApplicationListFilter,
   type ApplicationRow,
   type ApplicationStatusHistoryRow,
   type ApplicationTransaction,
 } from './application.repository.js';
 
-// An invalid closed-state correction has no agreed API error mapping (OPEN-16).
+// Internal reason; the API layer maps it to INVALID_STATE_TRANSITION.
 export class ApplicationStateError extends Error {
   constructor(readonly reason: 'INVALID_CLOSED_CORRECTION') {
     super(reason);
@@ -70,11 +72,55 @@ export class ApplicationService {
     return application;
   }
 
+  // For changes to an application's sub-resources: locks the parent row first and
+  // re-checks ownership, deletion and the closed state inside the caller's tx.
+  async lockActiveApplication(
+    tx: ApplicationTransaction,
+    userId: string,
+    applicationId: string,
+  ): Promise<ApplicationRow> {
+    const application = await this.lockApplication(tx, userId, applicationId);
+    if (isClosedApplicationStatus(application.currentStatus)) {
+      throw new AppError(
+        ErrorCode.APPLICATION_CLOSED,
+        '종료된 지원 건은 변경할 수 없습니다.',
+      );
+    }
+    return application;
+  }
+
   getApplication(
     userId: string,
     applicationId: string,
   ): Promise<ApplicationRow> {
     return this.requireApplication(userId, applicationId);
+  }
+
+  getApplications(
+    userId: string,
+    filter?: ApplicationListFilter,
+  ): Promise<ApplicationRow[]> {
+    return this.repo.findOwnedUndeleted(userId, filter);
+  }
+
+  // Counts every undeleted application, independent of any list filter.
+  async getApplicationStats(userId: string) {
+    const rows = await this.repo.countOwnedUndeletedByStatus(userId);
+    const byStatus = APPLICATION_STATUSES.map((status) => ({
+      status,
+      count: rows.find((row) => row.status === status)?.count ?? 0,
+    }));
+    const sum = (include: (status: ApplicationStatus) => boolean) =>
+      byStatus.reduce(
+        (total, item) => total + (include(item.status) ? item.count : 0),
+        0,
+      );
+    return {
+      totalCount: sum(() => true),
+      activeCount: sum(isActiveApplicationStatus),
+      closedCount: sum(isClosedApplicationStatus),
+      byStatus,
+    };
   }
 
   async getStatusHistories(
