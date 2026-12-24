@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { Button } from '@/components/ui/button';
+import { CalendarScreen } from '@/features/application/calendar-screen';
 import {
   CalendarError,
   CalendarLoading,
@@ -32,11 +33,10 @@ export default function Page({ searchParams }: { searchParams: SearchParams }) {
   if (process.env.NODE_ENV !== 'development') notFound();
 
   return (
-    <main className="min-h-dvh bg-surface-default p-10">
-      <h1 className="sr-only">내 일정 부품 확인</h1>
+    <CalendarScreen>
       <Suspense fallback={null}>
         <Example searchParams={searchParams} />
       </Suspense>
-    </main>
+    </CalendarScreen>
   );
 }

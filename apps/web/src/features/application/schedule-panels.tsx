@@ -1,12 +1,10 @@
-import { ChevronRight } from 'lucide-react';
-import Link from 'next/link';
 import { cn } from '@/lib/cn';
 import { formatKstMonthDay, formatKstTime, weekdayOf } from './date';
 import { type DatedSchedule, formatDDay } from './schedule-selectors';
 import type { ScheduleData } from './types';
 
-const linkClasses =
-  'inline-flex items-center gap-1 rounded-tight text-caption hover:underline';
+// 지원 건 상세·전형 일정 화면이 생기면 아래 '준비 중' 문구를 링크로 바꾼다.
+const pendingClasses = 'text-caption text-content-secondary';
 
 export function UpcomingSchedules({
   schedules,
@@ -58,13 +56,9 @@ export function UpcomingSchedules({
                 )}
               </button>
               {selected && (
-                <Link
-                  href={`/applications/${schedule.applicationId}`}
-                  className={linkClasses}
-                >
-                  선택 일정의 지원 건 열기
-                  <ChevronRight aria-hidden="true" className="size-3.5" />
-                </Link>
+                <p className={pendingClasses}>
+                  선택 일정의 지원 건 열기 (준비 중)
+                </p>
               )}
             </li>
           );
@@ -102,13 +96,7 @@ export function UndecidedSchedules({
             <span className="text-caption text-content-secondary">
               {schedule.companyName} · 일시 미정
             </span>
-            <Link
-              href={`/applications/${schedule.applicationId}/schedules`}
-              className={linkClasses}
-            >
-              지원 건 일정
-              <ChevronRight aria-hidden="true" className="size-3.5" />
-            </Link>
+            <span className={pendingClasses}>지원 건 일정 (준비 중)</span>
           </li>
         ))}
       </ul>
@@ -136,15 +124,12 @@ export function DaySchedules({
       <ul className="grid gap-2 sm:grid-cols-2">
         {schedules.map((schedule) => (
           <li key={schedule.id}>
-            <Link
-              href={`/applications/${schedule.applicationId}`}
-              className="block rounded-control border border-line px-3 py-2 hover:bg-surface-page"
-            >
+            <div className="rounded-control border border-line px-3 py-2">
               <span className="block text-label">{schedule.companyName}</span>
               <span className="block text-caption text-content-secondary">
                 {formatKstTime(schedule.at)} · {schedule.title}
               </span>
-            </Link>
+            </div>
           </li>
         ))}
       </ul>

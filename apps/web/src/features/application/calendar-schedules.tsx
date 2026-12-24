@@ -1,0 +1,48 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { Button } from '@/components/ui/button';
+import { useFragment as readFragment } from '@/gql/fragment-masking';
+import { graphqlClient } from '@/lib/graphql-client';
+import { queryKeys } from '@/lib/query-keys';
+import { CalendarError, CalendarLoading } from './calendar-states';
+import { CalendarView } from './calendar-view';
+import { CalendarScheduleFragment } from './fragments';
+import { CalendarSchedulesQuery } from './queries';
+
+export function CalendarSchedules() {
+  const { data, isPending, isFetching, refetch } = useQuery({
+    queryKey: queryKeys.applicationSchedules,
+    queryFn: ({ signal }) =>
+      graphqlClient.request({ document: CalendarSchedulesQuery, signal }),
+  });
+
+  if (isPending) return <CalendarLoading />;
+  // 다시 불러오기에 실패해도 이미 받은 일정은 그대로 보여 준다.
+  if (!data) {
+    return (
+      <CalendarError
+        action={
+          <Button
+            variant="secondary"
+            loading={isFetching}
+            onClick={() => void refetch()}
+          >
+            다시 시도
+          </Button>
+        }
+      />
+    );
+  }
+
+  const schedules = data.applications.flatMap((application) =>
+    readFragment(CalendarScheduleFragment, application.schedules).map(
+      (schedule) => ({ ...schedule, isClosed: application.isClosed }),
+    ),
+  );
+
+  // 일정을 받은 뒤(브라우저)에만 현재 시각을 읽는다.
+  return (
+    <CalendarView schedules={schedules} today={new Date().toISOString()} />
+  );
+}
