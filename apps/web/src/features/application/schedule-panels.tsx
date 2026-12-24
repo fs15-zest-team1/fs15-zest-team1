@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { cn } from '@/lib/cn';
 import {
   daysBetween,
@@ -8,8 +9,7 @@ import {
 import { type DatedSchedule, formatDDay } from './schedule-selectors';
 import type { ScheduleData } from './types';
 
-// 지원 건 상세·전형 일정 화면이 생기면 아래 '준비 중' 문구를 링크로 바꾼다.
-const pendingClasses = 'text-caption text-content-secondary';
+const linkClasses = 'inline-block rounded-tight text-caption underline';
 
 export function UpcomingSchedules({
   schedules,
@@ -61,9 +61,12 @@ export function UpcomingSchedules({
                 </span>
               </button>
               {selected && (
-                <p className={pendingClasses}>
-                  선택 일정의 지원 건 열기 (준비 중)
-                </p>
+                <Link
+                  href={`/applications/${schedule.applicationId}`}
+                  className={linkClasses}
+                >
+                  선택 일정의 지원 건 열기
+                </Link>
               )}
             </li>
           );
@@ -101,7 +104,12 @@ export function UndecidedSchedules({
             <span className="text-caption text-content-secondary">
               {schedule.companyName} · 일시 미정
             </span>
-            <span className={pendingClasses}>지원 건 일정 (준비 중)</span>
+            <Link
+              href={`/applications/${schedule.applicationId}/schedules`}
+              className={linkClasses}
+            >
+              지원 건 일정
+            </Link>
           </li>
         ))}
       </ul>
