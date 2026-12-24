@@ -31,6 +31,15 @@
 | `OPEN-14` | CL·EXP 연동 구현 전 | CL 출처 보존·편집 및 새 초안 적용 시점 | 원본 경험 버전·스냅샷 및 사용자 초안 적용 시점의 기존 CL–EXP 정책과 API/Figma 정합성 확인 | CL·EXP | `docs/01_SPEC.md` (4.2·4.4)<br>`docs/03_API_CONTRACT.md` (4·6장) |
 | `OPEN-15` | APP 화면 연결 구현 전 | 지원함 중심 IA 및 대시보드 API 표현 | 공식 Design Handoff 기준으로 지원함·내 일정·대시보드 경로와 상태별 진입점·표시 위치의 정합성 확인 | APP·관련 기능 담당 | `docs/01_SPEC.md` (4.5)<br>`docs/03_API_CONTRACT.md` (3·6장)<br>`docs/06_UI_FLOW.md` (1·2장) |
 
+### ZST-59 선구현 내용 (제안, 팀 확인 필요)
+
+아래는 확정 전에 APP 코드에 먼저 반영한 제안입니다. 확인이 끝나면 책임 SSOT에 반영하고 해당 항목을 삭제합니다.
+
+| 항목 | 제안 (구현 상태) | 확인할 분 |
+| :--- | :--- | :--- |
+| `OPEN-17` JOB–APP 부분 | 의존은 JOB → APP 한 방향. APP은 `ApplicationService`에서 `createApplication`·`lockApplicationByJobPostingId`·`softDeleteApplication`을 같은 `tx`를 받는 함수로 제공(구현). CL·INT는 일반 변경에 `lockActiveApplication`, 계약 2.1의 종료 상태 예외에 `lockApplication`을 사용(구현) `deleteApplication`은 APP 소유 조정 모듈에 두고 JOB·APP을 함께 호출(JOB 삭제 함수가 나온 뒤 구현) | 승재·소철·다운 |
+| `OPEN-07` | 종료된 지원 건도 삭제 허용. 연결된 이력·일정·자소서·면접 데이터는 DB에 보존(구현) | 승재·다운 |
+
 ## 구현 시 결정할 기술 세부 사항
 
 | ID | 결정 시점 | 항목 | 결정할 세부 내용 | 협의 대상 | 반영 대상 SSOT |
