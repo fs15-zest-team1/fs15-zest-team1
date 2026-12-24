@@ -7,6 +7,7 @@ import {
   ApplicationBoardError,
   ApplicationBoardLoading,
 } from '@/features/application/application-board-states';
+import { ApplicationsScreen } from '@/features/application/applications-screen';
 import {
   MOCK_APPLICATIONS,
   MOCK_TODAY,
@@ -35,11 +36,10 @@ export default function Page({ searchParams }: { searchParams: SearchParams }) {
   if (process.env.NODE_ENV !== 'development') notFound();
 
   return (
-    <main className="min-h-dvh bg-surface-default p-10">
-      <h1 className="sr-only">지원함 부품 확인</h1>
+    <ApplicationsScreen>
       <Suspense fallback={null}>
         <Example searchParams={searchParams} />
       </Suspense>
-    </main>
+    </ApplicationsScreen>
   );
 }
