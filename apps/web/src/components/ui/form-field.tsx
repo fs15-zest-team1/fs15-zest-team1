@@ -56,7 +56,7 @@ export function FormField({
   const isDisabled = disabled ?? children.props.disabled;
 
   return (
-    <div className={cn('flex min-w-0 flex-col gap-2', className)}>
+    <div className={cn('flex min-w-0 flex-col gap-1', className)}>
       <label
         htmlFor={controlId}
         className={cn(
