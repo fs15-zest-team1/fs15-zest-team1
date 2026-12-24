@@ -1,0 +1,72 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function respond(page: Page, body: object) {
+  await page.route('**/graphql', (route) =>
+    route.fulfill({
+      json: body,
+      headers: {
+        'access-control-allow-origin': 'http://127.0.0.1:3105',
+        'access-control-allow-credentials': 'true',
+        'access-control-allow-headers': 'content-type',
+      },
+    }),
+  );
+}
+
+test('API 목록을 회원 셸 안의 칸반에 표시', async ({ page }) => {
+  await respond(page, {
+    data: {
+      applications: [
+        {
+          __typename: 'Application',
+          id: '1',
+          currentStatus: 'APPLIED',
+          appliedAt: '2026-12-09T12:00:00+09:00',
+          closedAt: null,
+          schedules: [],
+        },
+      ],
+    },
+  });
+  await page.goto('/applications');
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: '지원함' }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('navigation', { name: '회원 내비게이션' })
+      .getByRole('link', { name: '지원함' }),
+  ).toHaveAttribute('aria-current', 'page');
+  await expect(
+    page.getByRole('button', { name: '공고 등록 (준비 중)' }),
+  ).toBeDisabled();
+  const card = page
+    .getByRole('region', { name: '지원 완료' })
+    .getByRole('article');
+  await expect(card).toContainText('회사명 준비 중');
+  await expect(card).toContainText('12.09 지원');
+});
+
+test('목록이 비면 온보딩, 오류면 다시 시도', async ({ page }) => {
+  await respond(page, { data: { applications: [] } });
+  await page.goto('/applications');
+  await expect(
+    page.getByRole('button', { name: '공고 탐색 (준비 중)' }),
+  ).toBeVisible();
+
+  await page.unroute('**/graphql');
+  await respond(page, {
+    errors: [
+      {
+        message: '로그인이 필요합니다',
+        extensions: { code: 'UNAUTHENTICATED' },
+      },
+    ],
+  });
+  await page.reload();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(
+    '지원 목록을 불러오지 못했어요',
+  );
+  await expect(page.getByRole('button', { name: '다시 시도' })).toBeVisible();
+});
