@@ -57,9 +57,20 @@ function errorCode(error: unknown) {
 /** 서버가 사유를 알려 준 오류는 그대로 보여 주고, 나머지는 공통 문구를 쓴다. */
 function failureMessage(error: unknown) {
   const code = errorCode(error);
-  if (error instanceof ClientError && code && code !== 'INTERNAL_SERVER_ERROR')
-    return error.response.errors?.[0]?.message ?? FAILURE;
-  return FAILURE;
+  if (
+    !(error instanceof ClientError) ||
+    !code ||
+    code === 'INTERNAL_SERVER_ERROR'
+  )
+    return FAILURE;
+  const reason = error.response.errors?.[0];
+  // 입력 검증 오류의 구체적인 사유는 fieldErrors에만 담긴다.
+  const details = Object.values(
+    (reason?.extensions?.fieldErrors ?? {}) as Record<string, string>,
+  );
+  return details.length > 0
+    ? [...new Set(details)].join(' ')
+    : (reason?.message ?? FAILURE);
 }
 
 export type ApplicationRouteProps = {

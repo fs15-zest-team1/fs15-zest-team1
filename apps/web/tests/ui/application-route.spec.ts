@@ -106,8 +106,11 @@ test('일정 저장이 거절되면 서버 사유를 보여 준다', async ({ pa
       : {
           errors: [
             {
-              message: '종료 일시를 확인해 주세요.',
-              extensions: { code: 'VALIDATION_ERROR' },
+              message: '입력값을 확인해 주세요.',
+              extensions: {
+                code: 'VALIDATION_ERROR',
+                fieldErrors: { endsAt: '종료 일시를 확인해 주세요.' },
+              },
             },
           ],
         },
@@ -129,4 +132,22 @@ test('없는 지원 건은 지원함으로 안내한다', async ({ page }) => {
   await expect(
     page.getByRole('link', { name: '지원함으로 돌아가기' }),
   ).toBeVisible();
+});
+
+test('저장 중에는 입력을 잠근다', async ({ page }) => {
+  await mock(page, () => ({ data: { application: application() } }));
+  await page.goto(`/applications/${id}`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/graphql', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.getByRole('button', { name: '지원 메모' }).click();
+  const memo = page.getByRole('dialog').getByRole('textbox');
+  await memo.fill('첫 메모');
+  await page.getByRole('button', { name: '저장' }).click();
+  await expect(memo).toBeDisabled();
+  release();
 });

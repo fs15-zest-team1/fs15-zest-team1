@@ -68,17 +68,23 @@ export function NotesDialog({
         </>
       }
     >
-      <div className="space-y-4">
-        {failure && <InlineFeedback variant="error" title={failure} />}
-        <FormField label="메모" description="지원 건마다 메모 하나를 저장해요.">
-          <Textarea
-            rows={6}
-            className="h-40 min-h-40 rounded-control"
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-          />
-        </FormField>
-      </div>
+      {/* 저장 중에 고친 내용은 사라지므로 입력을 잠근다. */}
+      <fieldset disabled={pending} className="contents">
+        <div className="space-y-4">
+          {failure && <InlineFeedback variant="error" title={failure} />}
+          <FormField
+            label="메모"
+            description="지원 건마다 메모 하나를 저장해요."
+          >
+            <Textarea
+              rows={6}
+              className="h-40 min-h-40 rounded-control"
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+            />
+          </FormField>
+        </div>
+      </fieldset>
     </Dialog>
   );
 }

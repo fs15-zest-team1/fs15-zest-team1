@@ -21,13 +21,13 @@ test('다가오는 3건, 일시 미정, 지난 일정과 월 이동', async ({ p
   await upcoming.getByRole('button', { name: /기술 면접/ }).click();
   await expect(
     upcoming.getByRole('listitem').nth(1).getByRole('link'),
-  ).toHaveAttribute('href', /^\/applications\/[^/]+$/);
+  ).toHaveAttribute('href', '/applications/application-3');
 
   const undecided = page.getByRole('region', { name: '일시 미정' });
   await expect(undecided).toContainText('결과 발표');
   await expect(
     undecided.getByRole('link', { name: '지원 건 일정' }),
-  ).toHaveAttribute('href', /^\/applications\/[^/]+\/schedules$/);
+  ).toHaveAttribute('href', '/applications/application-7/schedules');
   await expect(
     page.getByText('지난 일정 12.08 모노랩 서류 마감'),
   ).toBeVisible();

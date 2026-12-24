@@ -120,36 +120,39 @@ export function StatusChangeDialog({
         </>
       }
     >
-      <div className="space-y-4">
-        {failure && <InlineFeedback variant="error" title={failure} />}
-        <FormField
-          id={`${id}-status`}
-          label={correcting ? '되돌릴 상태' : '변경할 상태'}
-          description={
-            correcting ? '종료 직전 상태로만 되돌릴 수 있어요.' : undefined
-          }
-        >
-          <Select
-            options={nextStatuses.map((status) => ({
-              value: status,
-              label: APPLICATION_STATUS_LABEL[status],
-            }))}
-            value={toStatus}
-            onValueChange={setToStatus}
-          />
-        </FormField>
-        <FormField
-          label="이력 메모 (선택)"
-          description="상태 이력에 함께 남아요. 나중에 수정할 수 없어요."
-        >
-          <Textarea
-            rows={3}
-            className="h-24 min-h-24 rounded-control"
-            value={memo}
-            onChange={(event) => setMemo(event.target.value)}
-          />
-        </FormField>
-      </div>
+      {/* 저장 중에 고친 내용은 사라지므로 입력을 잠근다. */}
+      <fieldset disabled={pending} className="contents">
+        <div className="space-y-4">
+          {failure && <InlineFeedback variant="error" title={failure} />}
+          <FormField
+            id={`${id}-status`}
+            label={correcting ? '되돌릴 상태' : '변경할 상태'}
+            description={
+              correcting ? '종료 직전 상태로만 되돌릴 수 있어요.' : undefined
+            }
+          >
+            <Select
+              options={nextStatuses.map((status) => ({
+                value: status,
+                label: APPLICATION_STATUS_LABEL[status],
+              }))}
+              value={toStatus}
+              onValueChange={setToStatus}
+            />
+          </FormField>
+          <FormField
+            label="이력 메모 (선택)"
+            description="상태 이력에 함께 남아요. 나중에 수정할 수 없어요."
+          >
+            <Textarea
+              rows={3}
+              className="h-24 min-h-24 rounded-control"
+              value={memo}
+              onChange={(event) => setMemo(event.target.value)}
+            />
+          </FormField>
+        </div>
+      </fieldset>
     </Dialog>
   );
 }

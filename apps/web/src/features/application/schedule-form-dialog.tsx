@@ -156,84 +156,92 @@ export function ScheduleFormDialog({
         onSubmit={submit}
         className="grid gap-x-6 gap-y-4 border-t border-line px-0.5 pt-4 md:grid-cols-[minmax(0,1fr)_21.5rem]"
       >
-        {failure && (
-          <InlineFeedback
-            variant="error"
-            title={failure}
-            className="md:col-span-2"
-          />
-        )}
-        <div className="min-w-0 space-y-2.5">
-          <FormField label="일정 유형" required error={errors.scheduleType}>
-            <Select
-              options={typeOptions}
-              value={values.scheduleType}
-              onValueChange={(value) =>
-                set('scheduleType', value as ScheduleFormValues['scheduleType'])
-              }
-            />
-          </FormField>
-          <FormField label="일정 이름" required error={errors.title}>
-            <Input
-              size="compact"
-              value={values.title}
-              onChange={(event) => set('title', event.target.value)}
-            />
-          </FormField>
-          <div className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
-            <FormField label="시간" error={errors.time}>
-              <Input
-                size="compact"
-                type="time"
-                value={values.time}
-                disabled={!values.date}
-                onChange={(event) => set('time', event.target.value)}
-              />
-            </FormField>
-            <FormField label="장소·링크" error={errors.locationOrLink}>
-              <Input
-                size="compact"
-                value={values.locationOrLink}
-                onChange={(event) => set('locationOrLink', event.target.value)}
-              />
-            </FormField>
-          </div>
-          <FormField label="메모">
-            <Textarea
-              rows={1}
-              className="h-10 min-h-10 rounded-control py-2"
-              value={values.memo}
-              onChange={(event) => set('memo', event.target.value)}
-            />
-          </FormField>
-          {schedule && (
-            <Checkbox
-              label="완료한 일정"
-              checked={values.isCompleted}
-              onChange={(event) => set('isCompleted', event.target.checked)}
+        {/* 저장 중에 고친 내용은 사라지므로 입력을 잠근다. */}
+        <fieldset disabled={pending} className="contents">
+          {failure && (
+            <InlineFeedback
+              variant="error"
+              title={failure}
+              className="md:col-span-2"
             />
           )}
-          <p className="text-body-small text-content-secondary">
-            날짜가 확정되지 않은 일정은 임의의 날짜에 표시되지 않아요.
-          </p>
-        </div>
-        <div className="min-w-0 space-y-2">
-          <label htmlFor={`${id}-date`} className="block text-label">
-            날짜
-          </label>
-          <DatePicker
-            id={`${id}-date`}
-            value={values.date}
-            todayKey={todayKey}
-            onChange={(date) =>
-              setValues((current) => ({
-                ...current,
-                date,
-                time: date ? current.time : '',
-              }))
-            }
-          />
-        </div>
+          <div className="min-w-0 space-y-2.5">
+            <FormField label="일정 유형" required error={errors.scheduleType}>
+              <Select
+                options={typeOptions}
+                value={values.scheduleType}
+                onValueChange={(value) =>
+                  set(
+                    'scheduleType',
+                    value as ScheduleFormValues['scheduleType'],
+                  )
+                }
+              />
+            </FormField>
+            <FormField label="일정 이름" required error={errors.title}>
+              <Input
+                size="compact"
+                value={values.title}
+                onChange={(event) => set('title', event.target.value)}
+              />
+            </FormField>
+            <div className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
+              <FormField label="시간" error={errors.time}>
+                <Input
+                  size="compact"
+                  type="time"
+                  value={values.time}
+                  disabled={!values.date}
+                  onChange={(event) => set('time', event.target.value)}
+                />
+              </FormField>
+              <FormField label="장소·링크" error={errors.locationOrLink}>
+                <Input
+                  size="compact"
+                  value={values.locationOrLink}
+                  onChange={(event) =>
+                    set('locationOrLink', event.target.value)
+                  }
+                />
+              </FormField>
+            </div>
+            <FormField label="메모">
+              <Textarea
+                rows={1}
+                className="h-10 min-h-10 rounded-control py-2"
+                value={values.memo}
+                onChange={(event) => set('memo', event.target.value)}
+              />
+            </FormField>
+            {schedule && (
+              <Checkbox
+                label="완료한 일정"
+                checked={values.isCompleted}
+                onChange={(event) => set('isCompleted', event.target.checked)}
+              />
+            )}
+            <p className="text-body-small text-content-secondary">
+              날짜가 확정되지 않은 일정은 임의의 날짜에 표시되지 않아요.
+            </p>
+          </div>
+          <div className="min-w-0 space-y-2">
+            <label htmlFor={`${id}-date`} className="block text-label">
+              날짜
+            </label>
+            <DatePicker
+              id={`${id}-date`}
+              value={values.date}
+              todayKey={todayKey}
+              onChange={(date) =>
+                setValues((current) => ({
+                  ...current,
+                  date,
+                  time: date ? current.time : '',
+                }))
+              }
+            />
+          </div>
+        </fieldset>
       </form>
     </Dialog>
   );
