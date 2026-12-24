@@ -39,6 +39,9 @@
 | :--- | :--- | :--- |
 | `OPEN-17` JOB–APP 부분 | 의존은 JOB → APP 한 방향. APP은 `ApplicationService`에서 `createApplication`·`lockApplicationByJobPostingId`·`softDeleteApplication`을 같은 `tx`를 받는 함수로 제공(구현). CL·INT는 일반 변경에 `lockActiveApplication`, 계약 2.1의 종료 상태 예외에 `lockApplication`을 사용(구현) `deleteApplication`은 APP 소유 조정 모듈에 두고 JOB·APP을 함께 호출(JOB 삭제 함수가 나온 뒤 구현) | 승재·소철·다운 |
 | `OPEN-07` | 종료된 지원 건도 삭제 허용. 연결된 이력·일정·자소서·면접 데이터는 DB에 보존(구현) | 승재·다운 |
+| `OPEN-08` | 제안, 팀 확인 필요. 자동 마감 일정은 완료 체크 대상에서 제외(구현). 문서의 기존 제안(허용·유지)과 다름 | 승재 |
+| `OPEN-09` | 제안, 팀 확인 필요. 자동 일정은 모든 필드를 직접 수정할 수 없고 마감일은 공고에서만 변경(구현) | 승재 |
+| `OPEN-16` | 제안, 팀 확인 필요. 자동 일정의 수정·완료·삭제 요청은 `VALIDATION_ERROR` + `fieldErrors`로 차단(구현) | 승재·소철 |
 
 ## 구현 시 결정할 기술 세부 사항
 

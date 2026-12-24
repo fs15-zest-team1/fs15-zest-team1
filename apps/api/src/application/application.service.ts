@@ -16,6 +16,8 @@ import {
   type ApplicationTransaction,
 } from './application.repository.js';
 
+const AUTO_DEADLINE_TITLE = '서류 마감';
+
 // Internal reason; the API layer maps it to INVALID_STATE_TRANSITION.
 export class ApplicationStateError extends Error {
   constructor(readonly reason: 'INVALID_CLOSED_CORRECTION') {
@@ -108,7 +110,8 @@ export class ApplicationService {
   // The functions below that take a tx are for the JOB–APP flows. The caller
   // opens the transaction (read committed) and owns commit and rollback.
 
-  // JOB calls this right after inserting the user's own job posting.
+  // JOB calls this right after inserting the user's own job posting. The
+  // automatic deadline schedule is created here when the posting has one.
   async createApplication(
     tx: ApplicationTransaction,
     userId: string,
@@ -125,7 +128,58 @@ export class ApplicationService {
       fromStatus: null,
       toStatus: application.currentStatus,
     });
+    await this.applyDeadline(tx, application, jobPostingId);
     return application;
+  }
+
+  // JOB calls this after updating a posting, in the same tx. It must have taken
+  // lockApplicationByJobPostingId before locking the posting. Calling it when
+  // the deadline did not change is safe.
+  async syncDeadlineSchedule(
+    tx: ApplicationTransaction,
+    userId: string,
+    jobPostingId: string,
+  ): Promise<void> {
+    const { id } = await this.lockApplicationByJobPostingId(
+      tx,
+      userId,
+      jobPostingId,
+    );
+    const application = await this.lockActiveApplication(tx, userId, id);
+    await this.applyDeadline(tx, application, jobPostingId);
+  }
+
+  // Makes the automatic schedule match job_postings.deadline_at. A changed
+  // deadline keeps the schedule id; manual schedules are never touched.
+  private async applyDeadline(
+    tx: ApplicationTransaction,
+    application: ApplicationRow,
+    jobPostingId: string,
+  ): Promise<void> {
+    const posting = await this.repo.findJobPostingDeadline(
+      tx,
+      application.userId,
+      jobPostingId,
+    );
+    if (!posting)
+      throw new AppError(ErrorCode.NOT_FOUND, '공고를 찾을 수 없습니다.');
+    const { deadlineAt } = posting;
+    const current = await this.repo.lockAutoDeadlineSchedule(
+      tx,
+      application.id,
+    );
+    if (!deadlineAt) {
+      if (current) await this.repo.deleteAutoDeadlineSchedule(tx, current.id);
+    } else if (!current) {
+      await this.repo.insertAutoDeadlineSchedule(tx, {
+        applicationId: application.id,
+        userId: application.userId,
+        title: AUTO_DEADLINE_TITLE,
+        scheduledAt: deadlineAt,
+      });
+    } else if (current.scheduledAt?.getTime() !== deadlineAt.getTime()) {
+      await this.repo.updateAutoDeadlineSchedule(tx, current.id, deadlineAt);
+    }
   }
 
   // For changes that start from a job posting. Call it before locking the
