@@ -150,3 +150,24 @@ test('회원 셸의 서비스 메뉴 경로와 현재 위치', async ({ page }) 
     sidebar.getByRole('button', { name: '서지안 내 계정' }),
   ).toBeVisible();
 });
+
+test('좁은 화면에서는 사이드바 대신 메뉴 서랍으로 이동', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/ui-preview/layouts?variant=member-shell');
+  await expect(
+    page.getByRole('complementary', { name: '회원 작업 공간' }),
+  ).toBeHidden();
+
+  await page.getByRole('button', { name: '메뉴 열기' }).click();
+  const drawer = page.getByRole('dialog', { name: '메뉴' });
+  await expect(drawer.getByRole('link', { name: '내 일정' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await drawer.getByRole('link', { name: '지원함' }).click();
+  await expect(drawer).toBeHidden();
+
+  // 넓은 화면에서는 다시 사이드바를 쓴다.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByRole('button', { name: '메뉴 열기' })).toBeHidden();
+});
