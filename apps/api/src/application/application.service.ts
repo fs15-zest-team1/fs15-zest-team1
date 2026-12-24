@@ -89,6 +89,66 @@ export class ApplicationService {
     return application;
   }
 
+  // The functions below that take a tx are for the JOB–APP flows. The caller
+  // opens the transaction (read committed) and owns commit and rollback.
+
+  // JOB calls this right after inserting the user's own job posting.
+  async createApplication(
+    tx: ApplicationTransaction,
+    userId: string,
+    jobPostingId: string,
+  ): Promise<ApplicationRow> {
+    const application = await this.repo.insertApplication(tx, {
+      userId,
+      jobPostingId,
+    });
+    await this.repo.insertStatusHistory(tx, {
+      applicationId: application.id,
+      sequenceNo: 1,
+      fromStatus: null,
+      toStatus: application.currentStatus,
+    });
+    return application;
+  }
+
+  // For changes that start from a job posting. Call it before locking the
+  // posting: the lock order is applications → job_postings. Closed applications
+  // are returned too; use lockActiveApplication where they must be rejected.
+  async lockApplicationByJobPostingId(
+    tx: ApplicationTransaction,
+    userId: string,
+    jobPostingId: string,
+  ): Promise<ApplicationRow> {
+    const application = await this.repo.lockOwnedUndeletedByJobPostingId(
+      tx,
+      userId,
+      jobPostingId,
+    );
+    if (application) return application;
+    if (await this.repo.existsUndeletedByJobPostingId(jobPostingId, tx)) {
+      throw new AppError(ErrorCode.FORBIDDEN, '지원 건에 접근할 수 없습니다.');
+    }
+    throw new AppError(ErrorCode.NOT_FOUND, '지원 건을 찾을 수 없습니다.');
+  }
+
+  // Soft delete only: histories, schedules and other child rows stay in the DB.
+  // Closed applications may be deleted too (OPEN-07 proposal, not yet agreed).
+  // The linked job posting must be deleted in the same tx by the caller.
+  async softDeleteApplication(
+    tx: ApplicationTransaction,
+    userId: string,
+    applicationId: string,
+  ): Promise<ApplicationRow> {
+    await this.lockApplication(tx, userId, applicationId);
+    const deleted = await this.repo.softDelete(tx, userId, applicationId);
+    if (!deleted)
+      throw new AppError(
+        ErrorCode.INTERNAL,
+        '행 잠금 이후 지원 건을 삭제하지 못했습니다.',
+      );
+    return deleted;
+  }
+
   getApplication(
     userId: string,
     applicationId: string,

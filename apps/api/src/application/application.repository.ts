@@ -165,6 +165,66 @@ export class ApplicationRepository {
     return row;
   }
 
+  async lockOwnedUndeletedByJobPostingId(
+    tx: ApplicationTransaction,
+    userId: string,
+    jobPostingId: string,
+  ): Promise<ApplicationRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(applications)
+      .where(
+        and(
+          eq(applications.userId, userId),
+          eq(applications.jobPostingId, jobPostingId),
+          isNull(applications.deletedAt),
+        ),
+      )
+      .for('update');
+    return row;
+  }
+
+  // Existence probe only, like existsUndeletedById.
+  async existsUndeletedByJobPostingId(
+    jobPostingId: string,
+    tx: ApplicationTransaction,
+  ): Promise<boolean> {
+    const [row] = await tx
+      .select({ present: sql<number>`1` })
+      .from(applications)
+      .where(
+        and(
+          eq(applications.jobPostingId, jobPostingId),
+          isNull(applications.deletedAt),
+        ),
+      );
+    return row !== undefined;
+  }
+
+  async insertApplication(
+    tx: ApplicationTransaction,
+    application: Pick<
+      typeof applications.$inferInsert,
+      'userId' | 'jobPostingId'
+    >,
+  ): Promise<ApplicationRow> {
+    const [row] = await tx.insert(applications).values(application).returning();
+    return row;
+  }
+
+  async softDelete(
+    tx: ApplicationTransaction,
+    userId: string,
+    applicationId: string,
+  ): Promise<ApplicationRow | undefined> {
+    const [row] = await tx
+      .update(applications)
+      .set({ deletedAt: sql`now()` })
+      .where(ownedUndeletedApplication(userId, applicationId))
+      .returning();
+    return row;
+  }
+
   async findLatestStatusHistory(
     tx: ApplicationTransaction,
     userId: string,

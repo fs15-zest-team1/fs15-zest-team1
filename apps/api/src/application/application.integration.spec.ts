@@ -610,6 +610,132 @@ describe.skipIf(!connectionString)(
       expect(await readHistories()).toEqual(beforeHistories);
     });
 
+    async function insertJobPosting(
+      tx: Parameters<Parameters<Db['transaction']>[0]>[0],
+    ): Promise<string> {
+      const [job] = await tx
+        .insert(jobPostings)
+        .values({
+          userId: ownerId,
+          companyName: 'Fixture company',
+          positionTitle: 'Fixture position',
+          rawContent: 'Fixture only',
+        })
+        .returning({ id: jobPostings.id });
+      return job.id;
+    }
+
+    const softDelete = (actor = ownerId) =>
+      db.transaction((tx) =>
+        serviceA.softDeleteApplication(tx, actor, applicationId),
+      );
+
+    it('creates an INTERESTED application with its first history in the caller tx', async () => {
+      const created = await db.transaction(async (tx) =>
+        serviceA.createApplication(tx, ownerId, await insertJobPosting(tx)),
+      );
+      expect(created).toMatchObject({
+        userId: ownerId,
+        currentStatus: 'INTERESTED',
+        appliedAt: null,
+        closedAt: null,
+        deletedAt: null,
+      });
+      expect(await serviceA.getStatusHistories(ownerId, created.id)).toEqual([
+        expect.objectContaining({
+          sequenceNo: 1,
+          fromStatus: null,
+          toStatus: 'INTERESTED',
+          memo: null,
+        }),
+      ]);
+    });
+
+    it('leaves nothing behind when the caller rolls back after creating', async () => {
+      let jobPostingId = '';
+      await expect(
+        db.transaction(async (tx) => {
+          jobPostingId = await insertJobPosting(tx);
+          await serviceA.createApplication(tx, ownerId, jobPostingId);
+          throw new Error('later step failed');
+        }),
+      ).rejects.toThrow('later step failed');
+      expect(
+        await db
+          .select()
+          .from(applications)
+          .where(eq(applications.jobPostingId, jobPostingId)),
+      ).toEqual([]);
+      expect(await serviceA.getApplications(ownerId)).toHaveLength(1);
+    });
+
+    it('rejects a second application for the same job posting', async () => {
+      const { jobPostingId } = await readApplication();
+      await expect(
+        db.transaction((tx) =>
+          serviceA.createApplication(tx, ownerId, jobPostingId),
+        ),
+      ).rejects.toMatchObject({ cause: { code: '23505' } });
+    });
+
+    it.each(['INTERESTED', 'WITHDRAWN'] as const)(
+      'soft deletes a %s application, keeping its rows but blocking access',
+      async (current) => {
+        if (current !== 'INTERESTED') await transition(current);
+        const storedHistories = await readHistories();
+        expect((await softDelete()).deletedAt).toBeInstanceOf(Date);
+        const notFound = { extensions: { code: 'NOT_FOUND' } };
+        await expect(readApplication()).rejects.toMatchObject(notFound);
+        await expect(readHistories()).rejects.toMatchObject(notFound);
+        await expect(softDelete()).rejects.toMatchObject(notFound);
+        expect(await serviceA.getApplications(ownerId)).toEqual([]);
+        expect((await serviceA.getApplicationStats(ownerId)).totalCount).toBe(
+          0,
+        );
+        expect(
+          await db
+            .select()
+            .from(histories)
+            .where(eq(histories.applicationId, applicationId)),
+        ).toHaveLength(storedHistories.length);
+      },
+    );
+
+    it('rolls back the soft delete when the caller fails afterwards', async () => {
+      await expect(
+        db.transaction(async (tx) => {
+          await serviceA.softDeleteApplication(tx, ownerId, applicationId);
+          throw new Error('job posting delete failed');
+        }),
+      ).rejects.toThrow('job posting delete failed');
+      expect((await readApplication()).deletedAt).toBeNull();
+    });
+
+    it('does not let another user delete or lock the application', async () => {
+      const { jobPostingId } = await readApplication();
+      const forbidden = { extensions: { code: 'FORBIDDEN' } };
+      await expect(softDelete(strangerId)).rejects.toMatchObject(forbidden);
+      await expect(
+        db.transaction((tx) =>
+          serviceA.lockApplicationByJobPostingId(tx, strangerId, jobPostingId),
+        ),
+      ).rejects.toMatchObject(forbidden);
+      expect((await readApplication()).deletedAt).toBeNull();
+    });
+
+    it('locks by job posting, including closed applications', async () => {
+      const closed = await transition('WITHDRAWN');
+      const lock = (jobPostingId: string) =>
+        db.transaction((tx) =>
+          serviceA.lockApplicationByJobPostingId(tx, ownerId, jobPostingId),
+        );
+      expect(await lock(closed.jobPostingId)).toEqual(closed);
+      const notFound = { extensions: { code: 'NOT_FOUND' } };
+      await expect(lock(randomUUID())).rejects.toMatchObject(notFound);
+      await softDelete();
+      await expect(lock(closed.jobPostingId)).rejects.toMatchObject(notFound);
+    });
+
     type PendingOperation = { pid: number; run: () => Promise<ApplicationRow> };
 
     // Hold the real row lock from a third backend and verify each service backend
