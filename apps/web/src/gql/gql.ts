@@ -15,12 +15,16 @@ import { TypedDocumentNode as DocumentNode } from '@graphql-typed-document-node/
  */
 type Documents = {
     "\n  fragment ApplicationCard on Application {\n    id\n    currentStatus\n    appliedAt\n    closedAt\n    schedules {\n      id\n      title\n      scheduledAt\n      isCompleted\n    }\n  }\n": typeof types.ApplicationCardFragmentDoc,
+    "\n  fragment CalendarSchedule on ApplicationSchedule {\n    id\n    applicationId\n    companyName\n    title\n    scheduledAt\n    isCompleted\n  }\n": typeof types.CalendarScheduleFragmentDoc,
     "\n  query Applications {\n    applications {\n      ...ApplicationCard\n    }\n  }\n": typeof types.ApplicationsDocument,
+    "\n  query CalendarSchedules {\n    applications {\n      isClosed\n      schedules {\n        ...CalendarSchedule\n      }\n    }\n  }\n": typeof types.CalendarSchedulesDocument,
     "\n  query Health {\n    health\n  }\n": typeof types.HealthDocument,
 };
 const documents: Documents = {
     "\n  fragment ApplicationCard on Application {\n    id\n    currentStatus\n    appliedAt\n    closedAt\n    schedules {\n      id\n      title\n      scheduledAt\n      isCompleted\n    }\n  }\n": types.ApplicationCardFragmentDoc,
+    "\n  fragment CalendarSchedule on ApplicationSchedule {\n    id\n    applicationId\n    companyName\n    title\n    scheduledAt\n    isCompleted\n  }\n": types.CalendarScheduleFragmentDoc,
     "\n  query Applications {\n    applications {\n      ...ApplicationCard\n    }\n  }\n": types.ApplicationsDocument,
+    "\n  query CalendarSchedules {\n    applications {\n      isClosed\n      schedules {\n        ...CalendarSchedule\n      }\n    }\n  }\n": types.CalendarSchedulesDocument,
     "\n  query Health {\n    health\n  }\n": types.HealthDocument,
 };
 
@@ -45,7 +49,15 @@ export function graphql(source: "\n  fragment ApplicationCard on Application {\n
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
+export function graphql(source: "\n  fragment CalendarSchedule on ApplicationSchedule {\n    id\n    applicationId\n    companyName\n    title\n    scheduledAt\n    isCompleted\n  }\n"): (typeof documents)["\n  fragment CalendarSchedule on ApplicationSchedule {\n    id\n    applicationId\n    companyName\n    title\n    scheduledAt\n    isCompleted\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
 export function graphql(source: "\n  query Applications {\n    applications {\n      ...ApplicationCard\n    }\n  }\n"): (typeof documents)["\n  query Applications {\n    applications {\n      ...ApplicationCard\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query CalendarSchedules {\n    applications {\n      isClosed\n      schedules {\n        ...CalendarSchedule\n      }\n    }\n  }\n"): (typeof documents)["\n  query CalendarSchedules {\n    applications {\n      isClosed\n      schedules {\n        ...CalendarSchedule\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
