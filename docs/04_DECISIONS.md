@@ -37,7 +37,7 @@
 
 | 항목 | 제안 (구현 상태) | 확인할 분 |
 | :--- | :--- | :--- |
-| `OPEN-17` JOB–APP 부분 | 의존은 JOB → APP 한 방향. APP은 `ApplicationService`에서 `createApplication`·`lockApplicationByJobPostingId`·`softDeleteApplication`을 같은 `tx`를 받는 함수로 제공(구현). `deleteApplication`은 APP 소유 조정 모듈에 두고 JOB·APP을 함께 호출(JOB 삭제 함수가 나온 뒤 구현) | 승재·소철·다운 |
+| `OPEN-17` JOB–APP 부분 | 의존은 JOB → APP 한 방향. APP은 `ApplicationService`에서 `createApplication`·`lockApplicationByJobPostingId`·`softDeleteApplication`을 같은 `tx`를 받는 함수로 제공(구현). CL·INT는 일반 변경에 `lockActiveApplication`, 계약 2.1의 종료 상태 예외에 `lockApplication`을 사용(구현) `deleteApplication`은 APP 소유 조정 모듈에 두고 JOB·APP을 함께 호출(JOB 삭제 함수가 나온 뒤 구현) | 승재·소철·다운 |
 | `OPEN-07` | 종료된 지원 건도 삭제 허용. 연결된 이력·일정·자소서·면접 데이터는 DB에 보존(구현) | 승재·다운 |
 
 ## 구현 시 결정할 기술 세부 사항

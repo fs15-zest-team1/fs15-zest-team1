@@ -55,7 +55,23 @@ export class ApplicationService {
     return application;
   }
 
-  private async lockApplication(
+  private async requireJobPosting(
+    tx: ApplicationTransaction,
+    userId: string,
+    jobPostingId: string,
+  ): Promise<void> {
+    if (await this.repo.hasOwnedUndeletedJobPosting(tx, userId, jobPostingId))
+      return;
+    if (await this.repo.existsUndeletedJobPosting(tx, jobPostingId)) {
+      throw new AppError(ErrorCode.FORBIDDEN, '공고에 접근할 수 없습니다.');
+    }
+    throw new AppError(ErrorCode.NOT_FOUND, '공고를 찾을 수 없습니다.');
+  }
+
+  // Checks ownership and deletion but not the closed state. Outside this service
+  // use it only for the closed-state exceptions of the contract (2.1), such as
+  // finishing an interview; other changes go through lockActiveApplication.
+  async lockApplication(
     tx: ApplicationTransaction,
     userId: string,
     applicationId: string,
@@ -98,6 +114,7 @@ export class ApplicationService {
     userId: string,
     jobPostingId: string,
   ): Promise<ApplicationRow> {
+    await this.requireJobPosting(tx, userId, jobPostingId);
     const application = await this.repo.insertApplication(tx, {
       userId,
       jobPostingId,

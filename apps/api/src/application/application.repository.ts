@@ -201,6 +201,38 @@ export class ApplicationRepository {
     return row !== undefined;
   }
 
+  // job_postings belongs to JOB; APP only reads it before creating.
+  async hasOwnedUndeletedJobPosting(
+    tx: ApplicationTransaction,
+    userId: string,
+    jobPostingId: string,
+  ): Promise<boolean> {
+    const [row] = await tx
+      .select({ present: sql<number>`1` })
+      .from(jobPostings)
+      .where(
+        and(
+          eq(jobPostings.userId, userId),
+          eq(jobPostings.id, jobPostingId),
+          isNull(jobPostings.deletedAt),
+        ),
+      );
+    return row !== undefined;
+  }
+
+  async existsUndeletedJobPosting(
+    tx: ApplicationTransaction,
+    jobPostingId: string,
+  ): Promise<boolean> {
+    const [row] = await tx
+      .select({ present: sql<number>`1` })
+      .from(jobPostings)
+      .where(
+        and(eq(jobPostings.id, jobPostingId), isNull(jobPostings.deletedAt)),
+      );
+    return row !== undefined;
+  }
+
   async insertApplication(
     tx: ApplicationTransaction,
     application: Pick<

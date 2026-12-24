@@ -736,6 +736,53 @@ describe.skipIf(!connectionString)(
       await expect(lock(closed.jobPostingId)).rejects.toMatchObject(notFound);
     });
 
+    it('refuses to create for a foreign, deleted or missing job posting', async () => {
+      const jobPostingId = await db.transaction(insertJobPosting);
+      const create = (actor: string, postingId = jobPostingId) =>
+        db.transaction((tx) =>
+          serviceA.createApplication(tx, actor, postingId),
+        );
+      const notFound = { extensions: { code: 'NOT_FOUND' } };
+      await expect(create(strangerId)).rejects.toMatchObject({
+        extensions: { code: 'FORBIDDEN' },
+      });
+      await expect(create(ownerId, randomUUID())).rejects.toMatchObject(
+        notFound,
+      );
+      await db
+        .update(jobPostings)
+        .set({ deletedAt: fixtureTime })
+        .where(eq(jobPostings.id, jobPostingId));
+      await expect(create(ownerId)).rejects.toMatchObject(notFound);
+      expect(
+        await db
+          .select()
+          .from(applications)
+          .where(eq(applications.jobPostingId, jobPostingId)),
+      ).toEqual([]);
+    });
+
+    it('locks a closed application for the closed-state exceptions', async () => {
+      const closed = await transition('WITHDRAWN');
+      const lock = (actor: string) =>
+        db.transaction((tx) =>
+          serviceA.lockApplication(tx, actor, applicationId),
+        );
+      expect(await lock(ownerId)).toEqual(closed);
+      await expect(
+        db.transaction((tx) =>
+          serviceA.lockActiveApplication(tx, ownerId, applicationId),
+        ),
+      ).rejects.toMatchObject({ extensions: { code: 'APPLICATION_CLOSED' } });
+      await expect(lock(strangerId)).rejects.toMatchObject({
+        extensions: { code: 'FORBIDDEN' },
+      });
+      await softDelete();
+      await expect(lock(ownerId)).rejects.toMatchObject({
+        extensions: { code: 'NOT_FOUND' },
+      });
+    });
+
     type PendingOperation = { pid: number; run: () => Promise<ApplicationRow> };
 
     // Hold the real row lock from a third backend and verify each service backend
