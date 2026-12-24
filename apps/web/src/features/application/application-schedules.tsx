@@ -112,7 +112,7 @@ export function ApplicationSchedules({
             description="일정은 볼 수 있지만 등록하거나 수정할 수 없어요."
           />
         )}
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_min(24.5rem,43%)] lg:gap-x-12">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_min(19rem,35%)] lg:gap-x-8">
           <div className="min-w-0 space-y-4">
             {sections.map((section) => (
               <section
