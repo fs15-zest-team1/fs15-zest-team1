@@ -1,9 +1,22 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  ilike,
+  inArray,
+  isNull,
+  or,
+  sql,
+} from 'drizzle-orm';
+import type { JobRoleCategory } from '../common/job-role-category.js';
 import { DB, type Db } from '../db/db.module.js';
 import {
   applications,
   applicationStatusHistories,
+  jobPostings,
 } from '../db/schema/index.js';
 import type { ApplicationStatus } from './application-status.js';
 
@@ -13,6 +26,17 @@ export type ApplicationStatusHistoryRow =
 export type ApplicationTransaction = Parameters<
   Parameters<Db['transaction']>[0]
 >[0];
+
+export type ApplicationListFilter = {
+  status?: ApplicationStatus | null;
+  roleCategory?: JobRoleCategory | null;
+  query?: string | null;
+};
+
+// Matches the search text literally, so % and _ are not wildcards.
+function containsPattern(text: string) {
+  return `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+}
 
 type StatusUpdate = {
   toStatus: ApplicationStatus;
@@ -42,6 +66,75 @@ export class ApplicationRepository {
       .from(applications)
       .where(ownedUndeletedApplication(userId, applicationId));
     return row;
+  }
+
+  // job_postings belongs to JOB; APP only reads it to search and filter.
+  async findOwnedUndeleted(
+    userId: string,
+    filter: ApplicationListFilter = {},
+  ): Promise<ApplicationRow[]> {
+    const query = filter.query?.trim();
+    const pattern = query ? containsPattern(query) : undefined;
+    return this.db
+      .select(getTableColumns(applications))
+      .from(applications)
+      .innerJoin(jobPostings, eq(jobPostings.id, applications.jobPostingId))
+      .where(
+        and(
+          eq(applications.userId, userId),
+          isNull(applications.deletedAt),
+          filter.status
+            ? eq(applications.currentStatus, filter.status)
+            : undefined,
+          filter.roleCategory
+            ? eq(jobPostings.roleCategory, filter.roleCategory)
+            : undefined,
+          pattern
+            ? or(
+                ilike(jobPostings.companyName, pattern),
+                ilike(jobPostings.positionTitle, pattern),
+              )
+            : undefined,
+        ),
+      )
+      .orderBy(desc(applications.createdAt), desc(applications.id));
+  }
+
+  countOwnedUndeletedByStatus(
+    userId: string,
+  ): Promise<{ status: ApplicationStatus; count: number }[]> {
+    return this.db
+      .select({ status: applications.currentStatus, count: count() })
+      .from(applications)
+      .where(
+        and(eq(applications.userId, userId), isNull(applications.deletedAt)),
+      )
+      .groupBy(applications.currentStatus);
+  }
+
+  // Newest first. The join hides histories of deleted or foreign applications.
+  findStatusHistoriesByApplicationIds(
+    userIds: string[],
+    applicationIds: string[],
+  ): Promise<(ApplicationStatusHistoryRow & { userId: string })[]> {
+    return this.db
+      .select({
+        ...getTableColumns(applicationStatusHistories),
+        userId: applications.userId,
+      })
+      .from(applicationStatusHistories)
+      .innerJoin(
+        applications,
+        eq(applicationStatusHistories.applicationId, applications.id),
+      )
+      .where(
+        and(
+          inArray(applications.userId, userIds),
+          inArray(applications.id, applicationIds),
+          isNull(applications.deletedAt),
+        ),
+      )
+      .orderBy(desc(applicationStatusHistories.sequenceNo));
   }
 
   // Only an existence probe after an owner-scoped lookup fails. No resource data

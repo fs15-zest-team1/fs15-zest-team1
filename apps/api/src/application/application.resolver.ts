@@ -1,5 +1,6 @@
 import {
   Args,
+  Context,
   ID,
   Mutation,
   Parent,
@@ -14,10 +15,13 @@ import {
   RequireUser,
   type AuthUser,
 } from '../common/auth/auth.decorators.js';
+import type { GqlContext } from '../common/gql-context.js';
 import { isClosedApplicationStatus } from './application-status.js';
 import type { ApplicationStatus } from './application-status.js';
 import {
   Application,
+  ApplicationFilterInput,
+  ApplicationStats,
   ApplicationStatusEnum,
   ApplicationStatusHistory,
 } from './application.model.js';
@@ -47,6 +51,20 @@ export class ApplicationResolver {
     @Args('id', { type: () => ID }) id: string,
   ) {
     return this.service.getApplication(user.id, requireApplicationId(id));
+  }
+
+  @Query(() => [Application])
+  applications(
+    @CurrentUser() user: AuthUser,
+    @Args('filter', { type: () => ApplicationFilterInput, nullable: true })
+    filter?: ApplicationFilterInput | null,
+  ) {
+    return this.service.getApplications(user.id, filter ?? undefined);
+  }
+
+  @Query(() => ApplicationStats)
+  applicationStats(@CurrentUser() user: AuthUser) {
+    return this.service.getApplicationStats(user.id);
   }
 
   @Mutation(() => Application)
@@ -102,7 +120,11 @@ export class ApplicationResolver {
   statusHistories(
     @CurrentUser() user: AuthUser,
     @Parent() application: ApplicationRow,
+    @Context() context: GqlContext,
   ) {
-    return this.service.getStatusHistories(user.id, application.id);
+    return context.loaders.statusHistoriesByApplication.load({
+      userId: user.id,
+      applicationId: application.id,
+    });
   }
 }

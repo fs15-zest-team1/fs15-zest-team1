@@ -3,12 +3,14 @@ import { AppError, ErrorCode } from '../common/app-error.js';
 import { DB, type Db } from '../db/db.module.js';
 import { canTransitionApplicationStatus } from './application-state-machine.js';
 import {
+  APPLICATION_STATUSES,
   isActiveApplicationStatus,
   isClosedApplicationStatus,
   type ApplicationStatus,
 } from './application-status.js';
 import {
   ApplicationRepository,
+  type ApplicationListFilter,
   type ApplicationRow,
   type ApplicationStatusHistoryRow,
   type ApplicationTransaction,
@@ -92,6 +94,33 @@ export class ApplicationService {
     applicationId: string,
   ): Promise<ApplicationRow> {
     return this.requireApplication(userId, applicationId);
+  }
+
+  getApplications(
+    userId: string,
+    filter?: ApplicationListFilter,
+  ): Promise<ApplicationRow[]> {
+    return this.repo.findOwnedUndeleted(userId, filter);
+  }
+
+  // Counts every undeleted application, independent of any list filter.
+  async getApplicationStats(userId: string) {
+    const rows = await this.repo.countOwnedUndeletedByStatus(userId);
+    const byStatus = APPLICATION_STATUSES.map((status) => ({
+      status,
+      count: rows.find((row) => row.status === status)?.count ?? 0,
+    }));
+    const sum = (include: (status: ApplicationStatus) => boolean) =>
+      byStatus.reduce(
+        (total, item) => total + (include(item.status) ? item.count : 0),
+        0,
+      );
+    return {
+      totalCount: sum(() => true),
+      activeCount: sum(isActiveApplicationStatus),
+      closedCount: sum(isClosedApplicationStatus),
+      byStatus,
+    };
   }
 
   async getStatusHistories(
