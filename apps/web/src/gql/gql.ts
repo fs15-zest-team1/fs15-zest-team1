@@ -22,7 +22,7 @@ type Documents = {
     "\n  mutation DeleteSchedule($id: ID!) {\n    deleteSchedule(id: $id)\n  }\n": typeof types.DeleteScheduleDocument,
     "\n  mutation TransitionApplicationStatus(\n    $id: ID!\n    $toStatus: ApplicationStatus!\n    $memo: String\n  ) {\n    transitionApplicationStatus(id: $id, toStatus: $toStatus, memo: $memo) {\n      id\n    }\n  }\n": typeof types.TransitionApplicationStatusDocument,
     "\n  mutation UpdateApplicationNotes($id: ID!, $notes: String) {\n    updateApplicationNotes(id: $id, notes: $notes) {\n      id\n    }\n  }\n": typeof types.UpdateApplicationNotesDocument,
-    "\n  query Applications {\n    applications {\n      ...ApplicationCard\n    }\n  }\n": typeof types.ApplicationsDocument,
+    "\n  query Applications($filter: ApplicationFilterInput) {\n    applications(filter: $filter) {\n      ...ApplicationCard\n    }\n    applicationStats {\n      byStatus {\n        status\n        count\n      }\n    }\n  }\n": typeof types.ApplicationsDocument,
     "\n  query ApplicationDetailPage($id: ID!) {\n    application(id: $id) {\n      ...ApplicationDetail\n      schedules {\n        companyName\n        positionTitle\n      }\n    }\n  }\n": typeof types.ApplicationDetailPageDocument,
     "\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n": typeof types.CalendarSchedulesDocument,
     "\n  query Health {\n    health\n  }\n": typeof types.HealthDocument,
@@ -36,7 +36,7 @@ const documents: Documents = {
     "\n  mutation DeleteSchedule($id: ID!) {\n    deleteSchedule(id: $id)\n  }\n": types.DeleteScheduleDocument,
     "\n  mutation TransitionApplicationStatus(\n    $id: ID!\n    $toStatus: ApplicationStatus!\n    $memo: String\n  ) {\n    transitionApplicationStatus(id: $id, toStatus: $toStatus, memo: $memo) {\n      id\n    }\n  }\n": types.TransitionApplicationStatusDocument,
     "\n  mutation UpdateApplicationNotes($id: ID!, $notes: String) {\n    updateApplicationNotes(id: $id, notes: $notes) {\n      id\n    }\n  }\n": types.UpdateApplicationNotesDocument,
-    "\n  query Applications {\n    applications {\n      ...ApplicationCard\n    }\n  }\n": types.ApplicationsDocument,
+    "\n  query Applications($filter: ApplicationFilterInput) {\n    applications(filter: $filter) {\n      ...ApplicationCard\n    }\n    applicationStats {\n      byStatus {\n        status\n        count\n      }\n    }\n  }\n": types.ApplicationsDocument,
     "\n  query ApplicationDetailPage($id: ID!) {\n    application(id: $id) {\n      ...ApplicationDetail\n      schedules {\n        companyName\n        positionTitle\n      }\n    }\n  }\n": types.ApplicationDetailPageDocument,
     "\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n": types.CalendarSchedulesDocument,
     "\n  query Health {\n    health\n  }\n": types.HealthDocument,
@@ -91,7 +91,7 @@ export function graphql(source: "\n  mutation UpdateApplicationNotes($id: ID!, $
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  query Applications {\n    applications {\n      ...ApplicationCard\n    }\n  }\n"): (typeof documents)["\n  query Applications {\n    applications {\n      ...ApplicationCard\n    }\n  }\n"];
+export function graphql(source: "\n  query Applications($filter: ApplicationFilterInput) {\n    applications(filter: $filter) {\n      ...ApplicationCard\n    }\n    applicationStats {\n      byStatus {\n        status\n        count\n      }\n    }\n  }\n"): (typeof documents)["\n  query Applications($filter: ApplicationFilterInput) {\n    applications(filter: $filter) {\n      ...ApplicationCard\n    }\n    applicationStats {\n      byStatus {\n        status\n        count\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

@@ -2,6 +2,7 @@ import { BriefcaseBusiness, Plus, Star } from 'lucide-react';
 import Image from 'next/image';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { BOARD_COLUMNS } from './status';
 
@@ -74,6 +75,16 @@ export function ApplicationBoardEmpty() {
         ))}
       </ul>
     </div>
+  );
+}
+
+export function ApplicationNoResults({ action }: { action?: ReactNode }) {
+  return (
+    <EmptyState
+      title="조건에 맞는 지원 건이 없어요"
+      description="검색어나 필터를 바꿔 보세요."
+      actions={action}
+    />
   );
 }
 

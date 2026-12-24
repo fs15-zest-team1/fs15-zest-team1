@@ -1,9 +1,15 @@
 import { graphql } from '@/gql';
 
 export const ApplicationsQuery = graphql(`
-  query Applications {
-    applications {
+  query Applications($filter: ApplicationFilterInput) {
+    applications(filter: $filter) {
       ...ApplicationCard
+    }
+    applicationStats {
+      byStatus {
+        status
+        count
+      }
     }
   }
 `);

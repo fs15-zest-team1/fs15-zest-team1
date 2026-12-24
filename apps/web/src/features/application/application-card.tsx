@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn';
 import { getCardSummary } from './card-summary';
 import type { ApplicationCardData } from './types';
 
-const summaryIcons = {
+export const summaryIcons = {
   schedule: CalendarDays,
   accepted: Check,
   closed: CircleMinus,
