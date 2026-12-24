@@ -37,12 +37,12 @@ const PENDING_JOB: JobSummary = {
 const PENDING_PREPARATION: PreparationSummary = {
   coverLetter: {
     badge: '준비 중',
-    description: '이 공고에 맞춘 문항별 자기소개서를 작성해요.',
+    description: '이 공고에 맞춘 문항별\n자기소개서를 작성해요.',
     actionLabel: '작성 시작',
   },
   gapAnalysis: {
     badge: '준비 중',
-    description: '공고 요건과 내 경험을 비교해 보세요.',
+    description: '공고 요건과 내 경험을\n비교해 보세요.',
     actionLabel: '갭 분석 시작',
   },
 };

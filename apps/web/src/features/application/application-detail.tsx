@@ -114,7 +114,7 @@ function PreparationCard({
           {item.badge}
         </Badge>
       </div>
-      <p className="text-body-small text-content-secondary">
+      <p className="text-body-small break-keep whitespace-pre-line text-content-secondary">
         {item.description}
       </p>
       {href ? (

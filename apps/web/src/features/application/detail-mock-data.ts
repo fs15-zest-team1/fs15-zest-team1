@@ -33,7 +33,7 @@ export const MOCK_PREPARATION: PreparationSummary = {
   },
   gapAnalysis: {
     badge: '분석 전',
-    description: '공고 요건과 내 경험을 비교해 보세요.',
+    description: '공고 요건과 내 경험을\n비교해 보세요.',
     actionLabel: '갭 분석 시작',
   },
 };
