@@ -1,7 +1,6 @@
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { Button } from '@/components/ui/button';
-import { ApplicationBoard } from '@/features/application/application-board';
 import {
   ApplicationBoardEmpty,
   ApplicationBoardError,
@@ -12,6 +11,7 @@ import {
   MOCK_APPLICATIONS,
   MOCK_TODAY,
 } from '@/features/application/mock-data';
+import { PreviewOverview } from './preview-overview';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -28,7 +28,11 @@ async function Example({ searchParams }: { searchParams: SearchParams }) {
     );
   }
   return (
-    <ApplicationBoard applications={MOCK_APPLICATIONS} today={MOCK_TODAY} />
+    <PreviewOverview
+      applications={MOCK_APPLICATIONS}
+      today={MOCK_TODAY}
+      initialView={state === 'list' ? 'list' : 'board'}
+    />
   );
 }
 

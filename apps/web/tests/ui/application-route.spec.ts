@@ -285,4 +285,33 @@ test('상태가 먼저 바뀌어 거절되면 고를 수 없게 된 선택을 �
   await expect(
     dialog.getByRole('button', { name: '정정', exact: true }),
   ).toBeDisabled();
+  await expect(dialog.getByRole('combobox')).toContainText('선택해 주세요');
+});
+
+test('삭제 확인창을 연 사이 종료되면 삭제를 막는다', async ({ page }) => {
+  let closed = false;
+  await mock(page, () => ({
+    data: {
+      application: application({
+        currentStatus: closed ? 'REJECTED' : 'INTERVIEW',
+        isClosed: closed,
+      }),
+    },
+  }));
+  await page.clock.install();
+  await page.goto(`/applications/${id}/schedules`);
+  await page.getByRole('button', { name: '직무 면접 편집' }).click();
+  await page.getByRole('button', { name: '일정 삭제' }).click();
+  const confirm = page.getByRole('alertdialog');
+  const remove = confirm.getByRole('button', { name: '삭제', exact: true });
+  await expect(remove).toBeEnabled();
+
+  // 창에 다시 돌아왔을 때의 재조회로 종료 상태를 받는다.
+  closed = true;
+  // 조회 결과가 오래된 것으로 바뀐 뒤(staleTime 60초)에야 다시 읽는다.
+  await page.clock.fastForward('01:01');
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event('visibilitychange')),
+  );
+  await expect(remove).toBeDisabled();
 });

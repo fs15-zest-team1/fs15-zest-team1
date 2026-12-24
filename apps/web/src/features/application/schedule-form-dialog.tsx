@@ -137,6 +137,8 @@ export function ScheduleFormDialog({
                 actions={
                   <AlertDialogAction asChild>
                     <Button
+                      // 확인 창을 연 사이 지원 건이 종료되면 지울 수 없다.
+                      disabled={closed}
                       onClick={() => void run(() => onDelete(schedule.id))}
                     >
                       삭제
