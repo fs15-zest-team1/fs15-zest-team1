@@ -15,3 +15,15 @@ export const ApplicationCardFragment = graphql(`
     }
   }
 `);
+
+export const CalendarScheduleFragment = graphql(`
+  fragment CalendarSchedule on ApplicationSchedule {
+    id
+    applicationId
+    companyName
+    title
+    scheduledAt
+    dDay
+    isCompleted
+  }
+`);
