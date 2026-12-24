@@ -6,6 +6,7 @@ import {
   formatKstTime,
   weekdayOf,
 } from './date';
+import { ScheduleExportDialog } from './schedule-export-dialog';
 import { type DatedSchedule, formatDDay } from './schedule-selectors';
 import type { ScheduleData } from './types';
 
@@ -61,12 +62,26 @@ export function UpcomingSchedules({
                 </span>
               </button>
               {selected && (
-                <Link
-                  href={`/applications/${schedule.applicationId}`}
-                  className={linkClasses}
-                >
-                  선택 일정의 지원 건 열기
-                </Link>
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <Link
+                    href={`/applications/${schedule.applicationId}`}
+                    className={linkClasses}
+                  >
+                    선택 일정의 지원 건 열기
+                  </Link>
+                  <ScheduleExportDialog
+                    schedule={{ ...schedule, scheduledAt: schedule.at }}
+                    trigger={
+                      <button
+                        type="button"
+                        aria-label={`${schedule.title} 일정 내보내기`}
+                        className={cn(linkClasses, 'cursor-pointer')}
+                      >
+                        일정 내보내기
+                      </button>
+                    }
+                  />
+                </div>
               )}
             </li>
           );

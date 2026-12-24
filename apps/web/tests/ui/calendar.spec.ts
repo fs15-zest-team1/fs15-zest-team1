@@ -58,3 +58,34 @@ test('일정 없음, 로딩, 오류 상태', async ({ page }) => {
     '일정을 불러오지 못했어요',
   );
 });
+
+test('선택한 일정을 파일로 내려받고, 실패하면 다시 시도한다', async ({
+  page,
+}) => {
+  let status = 500;
+  await page.route('**/api/schedules/export.ics*', (route) =>
+    route.fulfill({
+      status,
+      contentType: 'text/calendar',
+      body: 'BEGIN:VCALENDAR',
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  );
+  await page.goto(preview);
+  await page.getByRole('button', { name: '직무 면접 일정 내보내기' }).click();
+
+  const dialog = page.getByRole('dialog', { name: '일정 내보내기' });
+  await expect(dialog).toContainText(
+    '모노랩 · 2026.12.16 (수) 14:00 · 화상 면접',
+  );
+  await dialog.getByRole('button', { name: '.ics 다운로드' }).click();
+  await expect(dialog.getByRole('alert')).toContainText(
+    '일정 파일을 만들지 못했어요',
+  );
+
+  status = 200;
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: '다시 시도' }).click();
+  expect((await download).suggestedFilename()).toBe('zest-schedules.ics');
+  await expect(dialog).toBeHidden();
+});
