@@ -26,16 +26,24 @@ export function GithubPanel() {
   const preview = parseGithubPreview(searchParams.get('github'));
   const loginMode = parseLoginMode(searchParams.get('login'));
   const { draft, findBySourceUrl, setDraft } = useExperienceStore();
-  const [url, setUrl] = useState(MOCK_GITHUB_URL);
+  const draftGithubUrl =
+    draft?.sourceType === 'GITHUB' && draft.sourceUrl ? draft.sourceUrl : null;
+  const initialUrl = draftGithubUrl ?? MOCK_GITHUB_URL;
+  const [url, setUrl] = useState(initialUrl);
   const [githubId, setGithubId] = useState(MOCK_GITHUB_ID);
   const [githubIdError, setGithubIdError] = useState<string | null>(null);
   const [status, setStatus] = useState(preview);
-  const [duplicateOpen, setDuplicateOpen] = useState(preview === 'duplicate');
-  const [keptDuplicate, setKeptDuplicate] = useState(false);
+  const [duplicateOpen, setDuplicateOpen] = useState(
+    preview === 'duplicate' && !draft?.githubDuplicate,
+  );
+  const [keptDuplicate, setKeptDuplicate] = useState(
+    Boolean(draft?.sourceType === 'GITHUB' && draft.githubDuplicate),
+  );
   const [extractedUrl, setExtractedUrl] = useState(
-    preview === 'success' || preview === 'duplicate' || preview === 'error'
-      ? MOCK_GITHUB_URL
-      : null,
+    draftGithubUrl ??
+      (preview === 'success' || preview === 'duplicate' || preview === 'error'
+        ? MOCK_GITHUB_URL
+        : null),
   );
   const existingResult = findBySourceUrl(extractedUrl ?? url);
 

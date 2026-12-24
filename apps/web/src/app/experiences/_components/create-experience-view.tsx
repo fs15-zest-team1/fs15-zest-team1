@@ -246,7 +246,9 @@ export function CreateExperienceView() {
                       router.push(
                         buildNewExperienceHref(searchParams, {
                           method: 'github',
-                          github: 'success',
+                          github: form.githubDuplicate
+                            ? 'duplicate'
+                            : 'success',
                           review: null,
                         }),
                       );

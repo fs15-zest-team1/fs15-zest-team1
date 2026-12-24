@@ -43,16 +43,29 @@ export function DateField({
   id,
   className,
   'aria-invalid': ariaInvalid,
+  ref: forwardedRef,
   ...props
 }: DateFieldProps) {
   const isInvalid = invalid || ariaInvalid === true || ariaInvalid === 'true';
   const generatedId = useId();
   const fieldId = id ?? generatedId;
   const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const selected = parseIso(value);
   const today = new Date();
   const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState(() => selected ?? today);
+
+  function setButtonNode(node: HTMLButtonElement | null) {
+    buttonRef.current = node;
+    if (typeof forwardedRef === 'function') forwardedRef(node);
+    else if (forwardedRef) forwardedRef.current = node;
+  }
+
+  function closeDialog(restoreFocus: boolean) {
+    setOpen(false);
+    if (restoreFocus) buttonRef.current?.focus();
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -60,7 +73,7 @@ export function DateField({
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     }
     function handleKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') closeDialog(true);
     }
     document.addEventListener('mousedown', handlePointer);
     document.addEventListener('keydown', handleKey);
@@ -106,6 +119,7 @@ export function DateField({
     <div ref={rootRef} className="relative">
       <button
         {...props}
+        ref={setButtonNode}
         id={fieldId}
         type="button"
         role="combobox"
@@ -191,7 +205,7 @@ export function DateField({
                   type="button"
                   onClick={() => {
                     onChange(cell.iso);
-                    setOpen(false);
+                    closeDialog(true);
                   }}
                   className={cn(
                     'flex size-8 items-center justify-center rounded-full text-body-small',
@@ -214,7 +228,7 @@ export function DateField({
               className="mt-3 w-full text-label text-content-secondary"
               onClick={() => {
                 onChange(null);
-                setOpen(false);
+                closeDialog(true);
               }}
             >
               선택 해제

@@ -190,7 +190,7 @@ export function EditExperienceView() {
                     onClick={() => {
                       setDeleting(true);
                       deleteExperience(experienceId);
-                      router.push('/experiences');
+                      leave('/experiences');
                     }}
                   >
                     삭제
