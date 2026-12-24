@@ -9,6 +9,7 @@
     "lint": "eslint",
     "check-types": "next typegen && tsc --noEmit",
     "test:ui": "playwright test",
+    "test:e2e": "playwright test -c playwright.e2e.config.ts",
     "codegen": "graphql-codegen"
   },
   "dependencies": {
