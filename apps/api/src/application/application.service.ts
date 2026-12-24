@@ -149,7 +149,7 @@ export class ApplicationService {
   }
 
   // Soft delete only: histories, schedules and other child rows stay in the DB.
-  // Closed applications may be deleted too (OPEN-07 proposal, not yet agreed).
+  // Closed applications may be deleted too (contract 2.1).
   // The linked job posting must be deleted in the same tx by the caller.
   async softDeleteApplication(
     tx: ApplicationTransaction,
