@@ -304,23 +304,22 @@ export function ApplicationDetail({
                 id="schedules"
                 title="전형 일정"
                 action={
-                  !isClosed && (
-                    <ScheduleFormDialog
-                      {...scheduleActions}
-                      subtitle={subtitle}
-                      todayKey={todayKey}
-                      trigger={
-                        <Button
-                          variant="tertiary"
-                          size="compact"
-                          className="-my-1 -mr-3.5 [&>span]:gap-1.5"
-                          trailingIcon={<Plus />}
-                        >
-                          일정 등록
-                        </Button>
-                      }
-                    />
-                  )
+                  <ScheduleFormDialog
+                    closed={isClosed}
+                    {...scheduleActions}
+                    subtitle={subtitle}
+                    todayKey={todayKey}
+                    trigger={
+                      <Button
+                        variant="tertiary"
+                        size="compact"
+                        className="-my-1 -mr-3.5 [&>span]:gap-1.5"
+                        trailingIcon={<Plus />}
+                      >
+                        일정 등록
+                      </Button>
+                    }
+                  />
                 }
               />
               {next ? (
@@ -360,23 +359,22 @@ export function ApplicationDetail({
                 id="history"
                 title="상태 이력"
                 action={
-                  !isClosed && (
-                    <NotesDialog
-                      subtitle={subtitle}
-                      notes={notes ?? ''}
-                      onSave={onSaveNotes}
-                      trigger={
-                        <Button
-                          variant="tertiary"
-                          size="compact"
-                          className="-my-1 -mr-3.5 [&>span]:gap-1.5"
-                          trailingIcon={<Plus />}
-                        >
-                          지원 메모
-                        </Button>
-                      }
-                    />
-                  )
+                  <NotesDialog
+                    closed={isClosed}
+                    subtitle={subtitle}
+                    notes={notes ?? ''}
+                    onSave={onSaveNotes}
+                    trigger={
+                      <Button
+                        variant="tertiary"
+                        size="compact"
+                        className="-my-1 -mr-3.5 [&>span]:gap-1.5"
+                        trailingIcon={<Plus />}
+                      >
+                        지원 메모
+                      </Button>
+                    }
+                  />
                 }
               />
               {notes && (

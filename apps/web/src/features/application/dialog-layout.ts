@@ -6,3 +6,6 @@ export const inputDialogClasses = `${panel} [&>header]:border-b [&>header]:borde
 
 // 설명은 보조 기술에만 읽히고, 화면에는 본문(ConfirmBody)을 시안 간격으로 그린다.
 export const confirmDialogClasses = `${panel} gap-4 p-6 [&>header]:space-y-0 [&>header>p]:sr-only`;
+
+/** 창을 연 사이 지원 건이 종료됐는데 서버 사유가 없을 때 쓴다. */
+export const CLOSED_WHILE_OPEN = '종료된 지원 건이라 저장할 수 없어요.';

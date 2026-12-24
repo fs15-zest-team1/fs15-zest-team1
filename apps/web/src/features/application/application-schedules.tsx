@@ -98,12 +98,11 @@ export function ApplicationSchedules({
           description={subtitle}
           descriptionSize="small"
           actions={
-            !isClosed && (
-              <ScheduleFormDialog
-                {...form}
-                trigger={<Button>일정 등록</Button>}
-              />
-            )
+            <ScheduleFormDialog
+              closed={isClosed}
+              {...form}
+              trigger={<Button>일정 등록</Button>}
+            />
           }
         />
         {isClosed && (
@@ -177,23 +176,22 @@ export function ApplicationSchedules({
                                 ? schedule.locationOrLink
                                 : '확정된 일시가 없어요.'}
                             </span>
-                            {!isClosed && (
-                              <ScheduleFormDialog
-                                {...form}
-                                schedule={schedule}
-                                trigger={
-                                  <Button
-                                    variant="tertiary"
-                                    size="compact"
-                                    aria-label={`${schedule.title} 편집`}
-                                    className="-mr-3.5 [&>span]:gap-[5px]"
-                                    trailingIcon={<ChevronRight />}
-                                  >
-                                    편집
-                                  </Button>
-                                }
-                              />
-                            )}
+                            <ScheduleFormDialog
+                              closed={isClosed}
+                              {...form}
+                              schedule={schedule}
+                              trigger={
+                                <Button
+                                  variant="tertiary"
+                                  size="compact"
+                                  aria-label={`${schedule.title} 편집`}
+                                  className="-mr-3.5 [&>span]:gap-[5px]"
+                                  trailingIcon={<ChevronRight />}
+                                >
+                                  편집
+                                </Button>
+                              }
+                            />
                           </div>
                         )}
                       </li>

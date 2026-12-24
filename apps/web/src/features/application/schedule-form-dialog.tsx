@@ -11,6 +11,7 @@ import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import type { CreateScheduleInput, UpdateScheduleInput } from '@/gql/graphql';
 import { DatePicker } from './date-picker';
+import { CLOSED_WHILE_OPEN } from './dialog-layout';
 import type { ApplicationScheduleData } from './detail-types';
 import {
   type ScheduleFormErrors,
@@ -41,6 +42,8 @@ export type ScheduleFormDialogProps = ScheduleActions & {
   schedule?: ApplicationScheduleData;
   subtitle: string;
   todayKey: string;
+  /** 종료 건은 열 수 없지만, 열어 둔 창은 사유와 입력을 남기려고 유지한다. */
+  closed?: boolean;
 };
 
 export function ScheduleFormDialog({
@@ -48,6 +51,7 @@ export function ScheduleFormDialog({
   schedule,
   subtitle,
   todayKey,
+  closed = false,
   onCreate,
   onUpdate,
   onDelete,
@@ -78,8 +82,11 @@ export function ScheduleFormDialog({
     }
   }
 
+  const notice = failure ?? (closed ? CLOSED_WHILE_OPEN : undefined);
+
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (closed) return;
     const next = validateSchedule(values);
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -89,6 +96,8 @@ export function ScheduleFormDialog({
         : onCreate(toCreateInput(values)),
     );
   }
+
+  if (closed && !open) return null;
 
   return (
     <Dialog
@@ -118,7 +127,7 @@ export function ScheduleFormDialog({
                   <Button
                     variant="tertiary"
                     className="[&>span]:text-brand-subtle-foreground"
-                    disabled={pending}
+                    disabled={pending || closed}
                   >
                     일정 삭제
                   </Button>
@@ -144,7 +153,12 @@ export function ScheduleFormDialog({
           >
             취소
           </Button>
-          <Button type="submit" form={`${id}-form`} loading={pending}>
+          <Button
+            type="submit"
+            form={`${id}-form`}
+            loading={pending}
+            disabled={closed}
+          >
             저장
           </Button>
         </>
@@ -158,10 +172,10 @@ export function ScheduleFormDialog({
       >
         {/* 저장 중에 고친 내용은 사라지므로 입력을 잠근다. */}
         <fieldset disabled={pending} className="contents">
-          {failure && (
+          {notice && (
             <InlineFeedback
               variant="error"
-              title={failure}
+              title={notice}
               className="md:col-span-2"
             />
           )}
