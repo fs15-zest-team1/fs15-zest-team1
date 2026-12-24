@@ -13,10 +13,15 @@ async function respond(page: Page, body: object) {
   );
 }
 
-const schedule = (id: string, title: string, scheduledAt: string | null) => ({
+const schedule = (
+  id: string,
+  title: string,
+  scheduledAt: string | null,
+  applicationId = '1',
+) => ({
   __typename: 'ApplicationSchedule',
   id,
-  applicationId: '1',
+  applicationId,
   companyName: '모노랩',
   title,
   scheduledAt,
@@ -27,20 +32,14 @@ test('API 일정을 현재 날짜 기준의 회원 셸 화면에 표시', async 
   await page.clock.setFixedTime(new Date('2027-01-05T09:00:00+09:00'));
   await respond(page, {
     data: {
+      schedules: [
+        schedule('3', '종료 면접', '2027-01-08T10:00:00+09:00', '2'),
+        schedule('1', '직무 면접', '2027-01-09T14:00:00+09:00'),
+        schedule('2', '결과 발표', null),
+      ],
       applications: [
-        {
-          __typename: 'Application',
-          isClosed: false,
-          schedules: [
-            schedule('1', '직무 면접', '2027-01-09T14:00:00+09:00'),
-            schedule('2', '결과 발표', null),
-          ],
-        },
-        {
-          __typename: 'Application',
-          isClosed: true,
-          schedules: [schedule('3', '종료 면접', '2027-01-08T10:00:00+09:00')],
-        },
+        { __typename: 'Application', id: '1', isClosed: false },
+        { __typename: 'Application', id: '2', isClosed: true },
       ],
     },
   });

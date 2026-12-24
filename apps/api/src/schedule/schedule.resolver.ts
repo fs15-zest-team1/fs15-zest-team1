@@ -5,6 +5,7 @@ import {
   Int,
   Mutation,
   Parent,
+  Query,
   ResolveField,
   Resolver,
 } from '@nestjs/graphql';
@@ -22,6 +23,8 @@ import type { GqlContext } from '../common/gql-context.js';
 import {
   ApplicationSchedule,
   CreateScheduleInput,
+  DashboardSummary,
+  ScheduleFilterInput,
   UpdateScheduleInput,
 } from './schedule.model.js';
 import type { ScheduleWithJob } from './schedule.repository.js';
@@ -41,6 +44,23 @@ const requireScheduleId = (id: string) =>
 @Resolver(() => ApplicationSchedule)
 export class ScheduleResolver {
   constructor(private readonly service: ScheduleService) {}
+
+  @Query(() => [ApplicationSchedule])
+  schedules(
+    @CurrentUser() user: AuthUser,
+    @Args('filter', { type: () => ScheduleFilterInput, nullable: true })
+    filter?: ScheduleFilterInput | null,
+  ) {
+    if (filter?.applicationId) {
+      requireId(filter.applicationId, '지원 건을 찾을 수 없습니다.');
+    }
+    return this.service.getSchedules(user.id, filter ?? undefined);
+  }
+
+  @Query(() => DashboardSummary)
+  dashboardSummary(@CurrentUser() user: AuthUser) {
+    return this.service.getDashboardSummary(user.id);
+  }
 
   @Mutation(() => ApplicationSchedule)
   createSchedule(

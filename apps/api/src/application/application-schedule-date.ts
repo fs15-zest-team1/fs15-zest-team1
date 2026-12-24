@@ -39,6 +39,15 @@ function getSeoulCalendarDay(date: Date): number {
   return calendarDate.getTime() / MILLISECONDS_PER_DAY;
 }
 
+/** The first instant of the KST calendar day that contains referenceAt. */
+export function startOfSeoulDay(referenceAt: Date): Date {
+  // Korea has kept UTC+9 without daylight saving since 1988.
+  const offset = 9 * 60 * 60 * 1000;
+  return new Date(
+    getSeoulCalendarDay(referenceAt) * MILLISECONDS_PER_DAY - offset,
+  );
+}
+
 /**
  * Returns null for an undecided schedule without validating referenceAt.
  * @throws {RangeError} If either date needed for the calculation is invalid.

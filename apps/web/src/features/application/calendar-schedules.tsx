@@ -35,10 +35,16 @@ export function CalendarSchedules() {
     );
   }
 
-  const schedules = data.applications.flatMap((application) =>
-    readFragment(CalendarScheduleFragment, application.schedules).map(
-      (schedule) => ({ ...schedule, isClosed: application.isClosed }),
-    ),
+  const closedIds = new Set(
+    data.applications
+      .filter((application) => application.isClosed)
+      .map((application) => application.id),
+  );
+  const schedules = readFragment(CalendarScheduleFragment, data.schedules).map(
+    (schedule) => ({
+      ...schedule,
+      isClosed: closedIds.has(schedule.applicationId),
+    }),
   );
 
   // 일정을 받은 뒤(브라우저)에만 현재 시각을 읽는다.

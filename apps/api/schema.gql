@@ -79,6 +79,12 @@ input CreateScheduleInput {
   title: String!
 }
 
+type DashboardSummary {
+  applicationStats: ApplicationStats!
+  undecidedSchedules: [ApplicationSchedule!]!
+  upcomingSchedules: [ApplicationSchedule!]!
+}
+
 """
 A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
 """
@@ -105,9 +111,19 @@ type Query {
   application(id: ID!): Application!
   applicationStats: ApplicationStats!
   applications(filter: ApplicationFilterInput): [Application!]!
+  dashboardSummary: DashboardSummary!
   devToken(role: String!, userId: String!): String!
   health: String!
   me: User!
+  schedules(filter: ScheduleFilterInput): [ApplicationSchedule!]!
+}
+
+input ScheduleFilterInput {
+  applicationId: ID
+  from: DateTime
+  includeCompleted: Boolean = true
+  includeUndecided: Boolean = false
+  to: DateTime
 }
 
 enum ScheduleType {

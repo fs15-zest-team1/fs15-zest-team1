@@ -1,9 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ApplicationService } from '../application/application.service.js';
 import type { ApplicationTransaction } from '../application/application.repository.js';
-import { isValidApplicationScheduleDates } from '../application/application-schedule-date.js';
+import {
+  isValidApplicationScheduleDates,
+  startOfSeoulDay,
+} from '../application/application-schedule-date.js';
 import { AppError, ErrorCode } from '../common/app-error.js';
 import { DB, type Db } from '../db/db.module.js';
+import {
+  UPCOMING_INCLUDES_CLOSED,
+  UPCOMING_SCHEDULE_LIMIT,
+} from './dashboard-policy.js';
 import {
   createScheduleSchema,
   parseScheduleInput,
@@ -12,6 +19,7 @@ import {
 } from './schedule-input.js';
 import type {
   CreateScheduleInput,
+  ScheduleFilterInput,
   UpdateScheduleInput,
 } from './schedule.model.js';
 import {
@@ -27,6 +35,55 @@ export class ScheduleService {
     private readonly repo: ScheduleRepository,
     private readonly applications: ApplicationService,
   ) {}
+
+  async getSchedules(
+    userId: string,
+    filter: ScheduleFilterInput = {},
+  ): Promise<ScheduleWithJob[]> {
+    const applicationId = filter.applicationId ?? undefined;
+    const from = filter.from ?? undefined;
+    const to = filter.to ?? undefined;
+    if (from && to && from > to) {
+      throw scheduleValidationError({
+        to: '조회 종료 일시는 시작 일시보다 빠를 수 없습니다.',
+      });
+    }
+    // Reports a foreign or deleted application instead of an empty list.
+    if (applicationId) {
+      await this.applications.getApplication(userId, applicationId);
+    }
+    return this.repo.findOwned(userId, {
+      applicationId,
+      from,
+      to,
+      dated: true,
+      undated: !from && !to && (filter.includeUndecided ?? false),
+      completed: filter.includeCompleted ?? true,
+      closedApplications: true,
+    });
+  }
+
+  async getDashboardSummary(userId: string, now = new Date()) {
+    const [applicationStats, upcomingSchedules, undecidedSchedules] =
+      await Promise.all([
+        this.applications.getApplicationStats(userId),
+        this.repo.findOwned(userId, {
+          from: startOfSeoulDay(now),
+          dated: true,
+          undated: false,
+          completed: false,
+          closedApplications: UPCOMING_INCLUDES_CLOSED,
+          limit: UPCOMING_SCHEDULE_LIMIT,
+        }),
+        this.repo.findOwned(userId, {
+          dated: false,
+          undated: true,
+          completed: false,
+          closedApplications: true,
+        }),
+      ]);
+    return { applicationStats, upcomingSchedules, undecidedSchedules };
+  }
 
   createSchedule(
     userId: string,
