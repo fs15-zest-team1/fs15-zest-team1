@@ -390,7 +390,7 @@ erDiagram
 | `scheduled_at` / `ends_at` | `timestamptz` | Y / Y | `CHECK (ends_at IS NULL OR (scheduled_at IS NOT NULL AND scheduled_at <= ends_at))` | 시작 / 종료 일시 (일시 미정 일정은 `scheduled_at IS NULL` 허용; 월간 캘린더·D-day·`.ics` 내보내기는 `scheduled_at IS NOT NULL` 필터링 후 미정 일정 별도 표시) |
 | `location_or_link` / `memo` | `varchar(500)` / `text` | Y | - | 장소·링크 / 메모 |
 | `is_auto_generated` | `boolean` | N | `false`, `CHECK (NOT is_auto_generated OR (schedule_type = 'DOC_DEADLINE' AND scheduled_at IS NOT NULL))` (`chk_auto_deadline`) | 공고 마감일 연동 자동 일정 여부. 자동 일정은 `DOC_DEADLINE` 및 시작 일시 필수. 수동 일정은 `false` (수동 서류 마감 일정 포함) |
-| `is_completed` | `boolean` | N | `false` | 완료 여부 |
+| `is_completed` | `boolean` | N | `false` | 완료 여부 (자동 일정은 완료 체크 대상이 아니며 항상 `false`) |
 | `created_at` / `updated_at` | `timestamptz` | N | `now()` | 생성 / 수정 시각 |
 
 ---
