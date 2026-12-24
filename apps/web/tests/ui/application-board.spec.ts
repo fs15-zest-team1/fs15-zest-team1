@@ -30,13 +30,11 @@ test('7개 상태를 5개 열로 묶고 카드 하단 문구를 표시', async (
 
 test('빈 화면, 로딩, 오류 상태', async ({ page }) => {
   await page.goto(`${preview}?state=empty`);
-  await expect(page.getByRole('link', { name: '공고 탐색' })).toHaveAttribute(
-    'href',
-    '/jobs',
-  );
   await expect(
-    page.getByRole('link', { name: /개인 공고 등록/ }),
-  ).toHaveAttribute('href', '/applications/new');
+    page.getByRole('button', { name: '공고 탐색 (준비 중)' }),
+  ).toBeDisabled();
+  // 아직 없는 화면으로 가는 링크를 두지 않는다.
+  await expect(page.getByRole('main').getByRole('link')).toHaveCount(0);
 
   await page.goto(`${preview}?state=loading`);
   await expect(page.getByRole('status')).toContainText(

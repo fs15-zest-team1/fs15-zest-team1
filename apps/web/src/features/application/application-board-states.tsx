@@ -1,7 +1,7 @@
-import { BriefcaseBusiness, ChevronRight, Plus, Star } from 'lucide-react';
+import { BriefcaseBusiness, Plus, Star } from 'lucide-react';
 import Image from 'next/image';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { BOARD_COLUMNS } from './status';
 
@@ -28,15 +28,14 @@ export function ApplicationBoardLoading() {
   );
 }
 
+// 아래 시작점의 화면이 생기면 링크로 바꾼다.
 const startingPoints = [
   {
-    href: '/applications/new',
     icon: <Plus />,
     title: '개인 공고 등록',
     description: '찾아둔 공고를 링크나 본문으로 등록해 보세요.',
   },
   {
-    href: '/experiences/new',
     icon: <Star />,
     title: '경험 등록',
     description: '분석·자기소개서에 쓸 경험을 정리하세요.',
@@ -56,31 +55,21 @@ export function ApplicationBoardEmpty() {
           있어요.
         </p>
       </div>
-      <Link
-        href="/jobs"
-        className="inline-flex h-control items-center gap-2 rounded-control bg-action-primary px-4 text-label text-action-foreground hover:bg-action-primary-hover active:bg-action-primary-pressed"
-      >
-        <BriefcaseBusiness aria-hidden="true" className="size-button-icon" />
-        공고 탐색
-      </Link>
+      <Button disabled leadingIcon={<BriefcaseBusiness />}>
+        공고 탐색 (준비 중)
+      </Button>
       <ul className="mt-4 grid w-full gap-3 border-t border-line pt-4 text-left sm:grid-cols-2">
         {startingPoints.map((item) => (
-          <li key={item.href}>
-            <Link
-              href={item.href}
-              className="flex items-center gap-3 rounded-card p-3 hover:bg-surface-page"
-            >
-              <span aria-hidden="true" className="shrink-0 [&>svg]:size-5">
-                {item.icon}
+          <li key={item.title} className="flex items-center gap-3 p-3">
+            <span aria-hidden="true" className="shrink-0 [&>svg]:size-5">
+              {item.icon}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-label">{item.title} (준비 중)</span>
+              <span className="block text-caption text-content-secondary">
+                {item.description}
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-label">{item.title}</span>
-                <span className="block text-caption text-content-secondary">
-                  {item.description}
-                </span>
-              </span>
-              <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
-            </Link>
+            </span>
           </li>
         ))}
       </ul>

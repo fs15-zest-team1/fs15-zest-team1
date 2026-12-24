@@ -38,10 +38,9 @@ test('API 목록을 회원 셸 안의 칸반에 표시', async ({ page }) => {
       .getByRole('navigation', { name: '회원 내비게이션' })
       .getByRole('link', { name: '지원함' }),
   ).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('link', { name: '공고 등록' })).toHaveAttribute(
-    'href',
-    '/applications/new',
-  );
+  await expect(
+    page.getByRole('button', { name: '공고 등록 (준비 중)' }),
+  ).toBeDisabled();
   const card = page
     .getByRole('region', { name: '지원 완료' })
     .getByRole('article');
@@ -52,7 +51,9 @@ test('API 목록을 회원 셸 안의 칸반에 표시', async ({ page }) => {
 test('목록이 비면 온보딩, 오류면 다시 시도', async ({ page }) => {
   await respond(page, { data: { applications: [] } });
   await page.goto('/applications');
-  await expect(page.getByRole('link', { name: '공고 탐색' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: '공고 탐색 (준비 중)' }),
+  ).toBeVisible();
 
   await page.unroute('**/graphql');
   await respond(page, {
