@@ -1,10 +1,9 @@
 # Zest API 및 스키마 계약서 (Agent SSOT — GraphQL SDL · SSE · Zod)
 
-- **문서 버전**: `v1.0`
-- **상위 기준**: [`docs/02_ERD.md`](./02_ERD.md) · [`docs/01_SPEC.md`](./01_SPEC.md) · 미결 항목 [`docs/04_DECISIONS.md`](./04_DECISIONS.md)
+- **상위 기준**: [`docs/02_ERD.md`](./02_ERD.md) · [`docs/01_SPEC.md`](./01_SPEC.md) · 화면 라우트/UX [`docs/06_UI_FLOW.md`](./06_UI_FLOW.md) · 미결 항목 [`docs/04_DECISIONS.md`](./04_DECISIONS.md)
 - **구현 기반**: `NestJS (Express 어댑터)` `GraphQL Code-First` + `apps/web` `GraphQL Code Generator` + `REST/SSE`
 - **SSOT 전환 원칙**: 2주차 백엔드 초기화 이후부터는 실제 NestJS Code-First GraphQL 스키마·Codegen 산출물과 `packages/shared/src/ai-schemas.ts`가 최우선 단일 소스(SSOT)입니다.
-- **미결 항목(`OPEN`) 주의**: `OPEN-01` ~ `OPEN-05`의 세부 임계값(질문 상한·타임아웃·수집 상한 등)은 서버 환경변수/설정 상수로 분리하며 스키마에 하드코딩하지 않습니다.
+- **미결 항목(`OPEN`) 주의**: `OPEN-01` ~ `OPEN-17`, `OPEN-20`의 세부 임계값·정책(질문 상한·타임아웃·수집 상한 등)은 서버 환경변수/설정 상수로 분리하며 스키마에 하드코딩하지 않습니다.
 - **컨텍스트 조회 팁**: 작업 시 담당 도메인 SDL과 `2장(가드·에러)`, `4장(HTTP/SSE)`, `6장(리졸버 불변 규칙)` 위주로 부분 참조하세요.
 
 ---
@@ -37,6 +36,16 @@
 
 > **기본 규칙 및 개발 전용 예외**: 데코레이터를 생략한 Resolver/Route는 전역 `AuthGuard`에서 기본 **`@requireUser`(`'user'`)** 로 처리합니다. 개발·테스트용 `devToken` 쿼리(`@public`, `HealthResolver`)는 `NODE_ENV !== 'production'`에서만 동작하며 운영 환경에서는 `NOT_FOUND`를 반환합니다(사용법은 루트 [`README.md`](../README.md) 참고).
 
+**지원 건 공통 접근 검증**: APP Service가 지원 건 상태와 접근 검증을 제공하고 JOB·CL·INT Service에서 재사용합니다. 지원 건 또는 하위 공고·이력·일정·갭 분석·자소서(출처 및 점검 결과 포함)·면접(메시지·리포트 포함)에 접근하는 모든 경로에 다음 규칙을 적용합니다.
+
+| 검증 구분 | 필수 검증 |
+| :--- | :--- |
+| 조회 | 대상 및 상위 지원 건 존재 여부, 삭제 여부, 소유권. 활성·종료 상태의 기존 기록 조회 허용 |
+| 일반 변경·AI 실행 | 조회 검증 + 지원 건 활성 상태 + 기능별 선행 조건 |
+| 종료 상태의 명시적 예외 | 조회 검증 + 해당 유스케이스의 조건(6장 상태 정정, 지원 건·개인 공고 삭제, 기존 면접 종료·중단 및 피드백 생성·실패 재시도) |
+
+직접 ID 요청, 목록·집계, `Application` 중첩 필드와 GraphQL·REST/SSE에 같은 기준을 적용합니다. 삭제된 지원 건의 하위 리소스에는 종료 상태 예외도 적용하지 않으며, 삭제된 지원 건을 명시한 요청은 `NOT_FOUND`로 처리합니다. 일반 목록·집계에서는 삭제된 지원 건의 자료를 제외합니다. 기존 역할 가드, 타인 리소스의 `FORBIDDEN` 및 허용된 AI 요청의 동의·쿼터 조건을 적용합니다. 종료 상태에서도 `deleteApplication` / `deleteJobPosting`은 허용합니다. P1 신규 환각·과장 점검 허용 범위는 `OPEN-11`에서 관리합니다. 구체적인 DB 조회·변경 규약은 6장을 따릅니다.
+
 ### 2.2 표준 에러 응답 구조 및 에러 코드 (`GraphQLError.extensions`)
 
 모든 비즈니스/검증 예외는 HTTP `200 OK`(GraphQL 표준) 내 `errors[].extensions`로 반환하며, SSE/REST 엔드포인트도 동일한 `code` 문자열을 사용합니다.
@@ -60,22 +69,22 @@
 }
 ```
 
-| 에러 코드 (`extensions.code`) | 발생 조건 | 필수 `extensions` 부가 필드 / 클라이언트 대응 |
-| :--- | :--- | :--- |
-| `UNAUTHENTICATED` | 미인증 또는 `accessToken` 만료/유효하지 않음 | `POST /auth/refresh` 1회 시도 → 실패 시 현재 경로 저장 후 로그인 유도 |
-| `FORBIDDEN` | 역할 불일치(`ADMIN`의 개인 워크스페이스 접근, `USER`의 관리자 접근, 타인 리소스 접근) | 권한 없음 안내 및 역할별 홈(`/dashboard` 또는 `/admin`) 리다이렉트 |
-| `NOT_FOUND` | 미존재 ID 또는 `deleted_at IS NOT NULL` 리소스 | 목록 복귀 또는 빈 상태 안내 |
-| `VALIDATION_ERROR` | Zod/DB `CHECK` 제약 위반(기간 역전, `scheduledAt` 없이 `endsAt` 단독 입력, 경험 0건 상태에서 갭 분석 요청 등) | `fieldErrors: Record<string, string>` 제공 → 필드별 인라인 오류 표시 |
-| `CONFLICT` | 중복 제약 위반(동일 면접 턴 이중 제출 `409`, 중복 태그명, 이미 담아온 공개 공고, 이미 처리된 신고 재처리) | `existingId?: string` 포함 → 최신 상태 재조회 |
-| `INVALID_STATE_TRANSITION` | 지원 현황 단방향 상태 머신 역행 또는 허용되지 않는 전이 요청 | 변경 불가 사유 토스트 표시 + 보드 상태 롤백 |
-| `APPLICATION_CLOSED` | `ACCEPTED` / `REJECTED` / `WITHDRAWN` 종료 상태 지원 건 및 하위 공고·자소서 수정 시도 | 종료 잠금 안내 배지 표시 |
-| `AI_CONSENT_REQUIRED` | `ai_consent_at IS NULL` 또는 약관 버전 불일치 상태에서 AI 기능 호출 | `requiredVersion: string` 제공 → 동의 모달 완료 후 원 요청 재실행 |
-| `AI_QUOTA_EXCEEDED` | 일일 AI 쿼터(기본 30회, KST 자정 초기화) 초과 | `quotaLimit`, `quotaUsed`, `quotaResetAt` 제공 → 초기화 시각 안내 + 수동 작성 폴백 |
-| `AI_UPSTREAM_ERROR` | 외부 LLM 타임아웃·429·Zod 구조화 파싱 실패 (쿼터 자동 복구 완료 상태) | 사용자 입력 보존 + 재시도 버튼 및 수동 입력 폴백 전환 |
-| `SSRF_BLOCKED` | 공고 URL 추출 시 비허용 프로토콜(`http`/`https` 외) 또는 사설/루프백/메타데이터 IP 차단 | 공고 본문 직접 붙여넣기 탭 전환 |
-| `URL_EXTRACTION_FAILED` | 외부 채용 사이트 403/404·타임아웃(`[OPEN-03]`)·CSR 빈 본문으로 텍스트 추출 실패 | 공고 본문 직접 붙여넣기 탭 전환 |
-| `GITHUB_ACCESS_DENIED` | 비공개·미존재 레포, 해당 GitHub ID의 PR·이슈 활동 부족, GitHub API Rate Limit | 사유 안내 + AI STAR 인터뷰 또는 직접 작성 전환 |
-| `DUPLICATE_REPORT` | 동일 게시글/댓글 중복 신고 또는 본인 작성 콘텐츠 신고 (`P2`) | 중복/본인 신고 불가 토스트 안내 |
+| 에러 코드 (`extensions.code`) | 발생 조건 | 필수 `extensions` 부가 필드 / 클라이언트 대응 | UI 패턴 |
+| :--- | :--- | :--- | :--- |
+| `UNAUTHENTICATED` | 미인증 또는 `accessToken` 만료/유효하지 않음 | `POST /auth/refresh` 1회 시도 → 실패 시 현재 경로 저장 후 로그인 유도 | 세션 갱신 → `/login?returnTo=` 리다이렉트 |
+| `FORBIDDEN` | 역할 불일치(`ADMIN`의 개인 워크스페이스 접근, `USER`의 관리자 접근, 타인 리소스 접근) | 권한 없음 안내 및 역할별 홈(`/applications` 또는 `/admin/ai-logs`, `06_UI_FLOW.md` 1장) 리다이렉트 | 권한 안내 토스트 + 역할별 홈 리다이렉트 |
+| `NOT_FOUND` | 미존재 ID 또는 `deleted_at IS NOT NULL` 리소스, 삭제된 상위 지원 건에 연결된 리소스의 직접 조회·변경·AI 요청 | 목록 복귀 또는 빈 상태 안내 | 빈 상태(Empty State) / 목록 복귀 CTA |
+| `VALIDATION_ERROR` | Zod/DB `CHECK` 제약 위반(기간 역전, `scheduledAt` 없이 `endsAt` 단독 입력, 경험 0건 상태에서 갭 분석 요청 등) | `fieldErrors: Record<string, string>` 제공 → 필드별 인라인 오류 표시 | 필드별 인라인 오류 메시지 |
+| `CONFLICT` | 중복 제약 위반(동일 면접 턴 이중 제출 `409`, 중복 태그명, 이미 담아온 공개 공고, 이미 처리된 신고 재처리) | `existingId?: string` 포함 → 최신 상태 재조회. 동일 공개 공고 중복 담기의 `existingId`는 요청 사용자 소유의 삭제되지 않은 기존 `applications.id`를 의미하며, 유효한 기존 건 확인 시 반환하여 해당 지원 건으로 이동할 수 있도록 합니다(6장) | 안내 토스트 + 최신 상태 재조회 / 기존 건 이동 CTA |
+| `INVALID_STATE_TRANSITION` | 진행 단계 역행·동일 상태 전이 또는 허용되지 않는 전이 요청. 종료 직전 활성 상태 정정은 6장에서 허용하는 예외 | 변경 불가 사유 토스트 표시 + 보드 상태 롤백 | 불가 사유 토스트 + 보드/UI 상태 롤백 |
+| `APPLICATION_CLOSED` | `ACCEPTED` / `REJECTED` / `WITHDRAWN` 종료 상태에서 제한된 일반 변경·신규 분석·생성·면접 진행 요청(명시된 상태 정정 및 기존 면접 종료·중단·피드백 생성/실패 재시도 예외는 6장) | 종료 잠금 안내 배지 표시 | 종료 잠금 안내 배지 (읽기 전용 유지) |
+| `AI_CONSENT_REQUIRED` | `ai_consent_at IS NULL` 또는 약관 버전 불일치 상태에서 AI 기능 호출 | `requiredVersion: string` 제공 → 동의 모달 완료 후 원 요청 재실행 | 현재 URL 인라인 동의 모달 → 원 요청 재개 |
+| `AI_QUOTA_EXCEEDED` | 일일 AI 쿼터(기본 30회, KST 자정 초기화) 초과 | `quotaLimit`, `quotaUsed`, `quotaResetAt` 제공 → 초기화 시각 안내 + 수동 작성 폴백 | 한도·초기화 시각 배너/모달 + 수동 작성 폴백 |
+| `AI_UPSTREAM_ERROR` | 외부 LLM 타임아웃·429·Zod 구조화 파싱 실패 (쿼터 자동 복구 완료 상태) | 사용자 입력 보존 + 재시도 버튼 및 수동 입력 폴백 전환 | 입력·청크 보존 오류 배너 + 재시도/수동 폴백 |
+| `SSRF_BLOCKED` | 공고 URL 추출 시 비허용 프로토콜(`http`/`https` 외) 또는 사설/루프백/메타데이터 IP 차단 | 공고 본문 직접 붙여넣기 탭 전환 | 오류 안내 + 공고 본문 직접 붙여넣기 탭 전환 |
+| `URL_EXTRACTION_FAILED` | 외부 채용 사이트 403/404·타임아웃(`[OPEN-03]`)·CSR 빈 본문으로 텍스트 추출 실패 | 공고 본문 직접 붙여넣기 탭 전환 | 오류 안내 + 공고 본문 직접 붙여넣기 탭 전환 |
+| `GITHUB_ACCESS_DENIED` | 비공개·미존재 레포, 해당 GitHub ID의 PR·이슈 활동 부족, GitHub API Rate Limit | 사유 안내 + AI STAR 인터뷰 또는 직접 작성 전환 | 사유 안내 배너 + STAR 인터뷰/직접 작성 전환 |
+| `DUPLICATE_REPORT` | 동일 게시글/댓글 중복 신고 또는 본인 작성 콘텐츠 신고 (`P2`) | 중복/본인 신고 불가 토스트 안내 | 중복/본인 신고 불가 토스트 |
 
 ---
 
@@ -273,7 +282,7 @@ type User {
   nickname: String!
   role: UserRole!
   preferredCategory: JobRoleCategory!
-  githubUsername: String
+  githubUsername: String           # Google 로그인 사용자의 저장값. GitHub 로그인 사용자의 ID는 oauthAccount.providerUsername으로 표시
   aiConsentAt: DateTime
   aiConsentVersion: String
   hasValidAiConsent: Boolean!      # 최신 약관 버전 동의 완료 여부
@@ -290,7 +299,7 @@ type User {
 input UpdateProfileInput {
   nickname: String
   preferredCategory: JobRoleCategory
-  githubUsername: String           # 빈 문자열("") 또는 null 전달 시 NULL 초기화 허용
+  githubUsername: String           # Google 로그인 전용. 빈 문자열("") 또는 null 전달 시 NULL 초기화 허용. GitHub 로그인 사용자가 전달하면 VALIDATION_ERROR
 }
 
 # ============================================================================
@@ -417,7 +426,7 @@ type StarInterviewChatPayload {
 
 input ExtractGithubExperienceInput {
   repoUrl: String!                 # PR·이슈 최대 수집 상한은 [OPEN-04]
-  githubUsername: String           # 미입력 시 users.github_username -> GitHub OAuth username 순 적용
+  githubUsername: String           # GitHub 로그인: 입력값과 무관하게 oauth_accounts.provider_username 고정 / Google 로그인: 입력값 -> users.github_username 순 적용, 둘 다 없으면 VALIDATION_ERROR
 }
 
 type ExtractGithubExperiencePayload {
@@ -504,7 +513,7 @@ type PublicJobPosting {
   originalUrl: String
   summaryText: String
   syncedAt: DateTime!
-  importedApplicationId: ID        # 로그인 USER가 이미 내 지원함에 담은 경우 해당 Application ID
+  importedApplicationId: ID        # 로그인 USER가 내 지원함에 담은 삭제되지 않은 Application ID
 }
 
 type PublicJobPostingConnection {
@@ -543,7 +552,7 @@ type ExtractJobPostingUrlPayload {
   url: String!
   extractedText: String!
   characterCount: Int!
-  isDuplicateUrl: Boolean!         # 활성 내 공고 중 동일 source_url 존재 여부
+  isDuplicateUrl: Boolean!         # 직접 등록 URL 일치 판정은 6장 9번 참조
   existingApplicationId: ID
 }
 
@@ -732,6 +741,7 @@ type ApplicationSchedule {
   dDay: Int                        # scheduledAt != null 일 때 KST 일자 차이 (0 = D-Day, 음수 = 지남)
   locationOrLink: String
   memo: String
+  isAutoGenerated: Boolean!       # 공고 마감일에 연동된 자동 일정 여부 (서버 관리)
   isCompleted: Boolean!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -888,7 +898,7 @@ type InterviewImprovementAction {
   targetId: ID!                    # contextSnapshot에 실제 포함된 experienceId / coverLetterId만 허용
   targetTitle: String!
   suggestion: String!
-  deepLinkPath: String!            # 예: "/experiences/<id>/edit" 또는 "/applications/<appId>/cover-letters/<clId>"
+  deepLinkPath: String!            # docs/06_UI_FLOW.md 기준 (예: "/experiences/<id>/edit", "/applications/<appId>/cover-letters/<clId>")
 }
 
 type MockInterviewFeedbackReport {
@@ -908,7 +918,7 @@ type MockInterviewSession {
   currentTurn: Int!                # 완료된 질문-답변 사이클 수 (0..maxTurns)
   maxTurns: Int!                   # 1..7 (기본 7)
   canFinish: Boolean!              # CANDIDATE 메시지 수 >= 1 여부
-  needsReportRecovery: Boolean!    # status == COMPLETED && feedbackReport == null 여부
+  needsReportRecovery: Boolean!    # COMPLETED, 리포트 없음, 생성 실패 확인, 진행 중인 생성 시도 없음일 때만 true (6장 11번)
   contextSnapshot: InterviewContextSnapshot!
   feedbackReport: MockInterviewFeedbackReport
   messages: [MockInterviewMessage!]!
@@ -1022,6 +1032,7 @@ input CreateTagInput {
   targetCategory: JobRoleCategory
   description: String
   displayOrder: Int = 0
+  isActive: Boolean = true
 }
 
 input UpdateTagInput {
@@ -1030,6 +1041,7 @@ input UpdateTagInput {
   targetCategory: JobRoleCategory
   description: String
   displayOrder: Int
+  isActive: Boolean
 }
 
 type AiFeatureUsageStat {
@@ -1083,7 +1095,7 @@ input AdminAiUsageLogFilterInput {
   from: DateTime
   to: DateTime
   featureType: AiFeatureType
-  status: AiCallStatus
+  statuses: [AiCallStatus!]
   userId: ID
   cursor: String
   limit: Int = 20
@@ -1253,9 +1265,10 @@ type Mutation {
 ### 4.1 OAuth 및 세션 토큰 Rotation (`/auth/*`)
 - **필요 환경변수** *(OAuth 착수 시 `apps/api/.env.example`에 추가)*: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` *(GitHub 공개 레포 수집 Rate Limit 완화용 `GITHUB_API_TOKEN` 선택)*
 - **OAuth 시작**: `GET /auth/{google|github}?returnTo=/jobs/123`
-  - `returnTo`는 `/`로 시작하고 `//`로 시작하지 않는 내부 상대 경로만 허용(Open Redirect 차단).
+  - `returnTo`는 [`docs/06_UI_FLOW.md`](./06_UI_FLOW.md) 기준의 `/`로 시작하고 `//`로 시작하지 않는 내부 상대 경로만 허용(Open Redirect 차단).
 - **OAuth 콜백**: `GET /auth/{google|github}/callback`
   - `oauth_accounts(provider, provider_account_id)` 조회 → 신규 시 `users` + `oauth_accounts` 생성 (`ADMIN_EMAILS` 일치 시 `role = 'ADMIN'`, 그 외 `'USER'`).
+  - GitHub 로그인은 콜백마다 GitHub `login`을 `provider_username`에 저장·갱신합니다. 회원 식별은 변하지 않는 `provider_account_id`로 하며, `users.github_username`에는 복사하지 않습니다.
   - `refresh_tokens`에 SHA-256 해시 저장 후 `Set-Cookie: zest_rt=<rawToken>; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=1209600` 발급 → 프론트 콜백/복귀 URL로 리다이렉트.
 - **`POST /auth/refresh`**:
   - `zest_rt` 쿠키 SHA-256 조회 → 존재하지 않거나 만료 시 `401`.
@@ -1265,7 +1278,7 @@ type Mutation {
   - 현재 `family_id` 전체 `revoked_at = now()` 폐기 + `zest_rt` 쿠키 삭제 → `204 No Content`.
 
 ### 4.2 자소서 초안 SSE 스트리밍 (`POST /api/stream/cover-letters/:id/draft`)
-- **가드 / 연결 관리**: `@requireAiConsent` + 소유권 검증 + 종료 지원 건(`APPLICATION_CLOSED`) 차단 + AI 쿼터 래퍼(`AiFeatureType = DRAFT`). NestJS Express 어댑터에서 클라이언트 연결 종료(`req.on('close')`) 감지 시 업스트림 LLM 스트림을 중단(`AbortController`)하고 미완성 본문 저장을 방지합니다.
+- **가드 / 연결 관리**: `@requireAiConsent` + 2.1의 일반 변경·AI 실행용 검증(대상 자소서 및 상위 지원 건). 삭제된 지원 건(`404 NOT_FOUND`), 종료 지원 건(`403 APPLICATION_CLOSED`)의 신규 초안 생성·재생성은 스트림 개시·AI 호출·쿼터 차감 전에 차단합니다(4.5). 허용된 요청은 AI 쿼터 래퍼(`AiFeatureType = DRAFT`)를 통과합니다. NestJS Express 어댑터에서 클라이언트 연결 종료(`req.on('close')`) 감지 시 업스트림 LLM 스트림을 중단(`AbortController`)하고 미완성 본문 저장을 방지합니다.
 - **Request JSON**:
   ```json
   { "experienceIds": ["uuid-1", "uuid-2"], "isFullRegeneration": false }
@@ -1289,7 +1302,7 @@ type Mutation {
      ```
 
 ### 4.3 모의면접 턴 SSE 스트리밍 (`POST /api/stream/mock-interviews/:sessionId/turn`)
-- **가드 / 연결 관리**: `@requireAiConsent` + 세션 소유권(`applications.deleted_at IS NULL`) + `status === 'IN_PROGRESS'` 검증. Express 연결 종료 감지 시 업스트림 스트림 중단 및 미완료 질문 저장 방지(`CANDIDATE` 답변은 Step A에서 이미 커밋 보존).
+- **가드 / 연결 관리**: `@requireAiConsent` + 2.1의 일반 변경·AI 실행용 검증(대상 면접 세션 및 상위 지원 건) + 세션 `status === 'IN_PROGRESS'` 검증. 일반 답변 제출 및 `retryNextQuestion: true` 요청 모두 지원 건의 삭제(`404 NOT_FOUND`)·종료(`403 APPLICATION_CLOSED`) 여부를 스트림 개시 및 답변·`current_turn` 저장(Step A)·AI 호출·쿼터 차감 전에 검증하고 실패 시 4.5의 HTTP 오류를 반환합니다. 마지막 턴에도 상태 검증을 적용합니다. Express 연결 종료 감지 시 업스트림 스트림 중단 및 미완료 질문 저장 방지(`CANDIDATE` 답변은 Step A에서 이미 커밋 보존).
 - **Request JSON**:
   - 일반 답변 제출: `{ "turnNumber": 1, "content": "답변 내용...", "inputMode": "TEXT" }`
   - 질문 생성 실패 후 재시도 폴백: `{ "retryNextQuestion": true }` (`CANDIDATE(currentTurn)`가 이미 저장되어 있고 `INTERVIEWER(currentTurn + 1)`만 누락된 경우 중복 저장 없이 질문만 재생성)
@@ -1317,7 +1330,8 @@ type Mutation {
 ### 4.4 전형 일정 `.ics` 내보내기 (`GET /api/schedules/export.ics`, P2)
 - **Query Params**: `?applicationId=<uuid>&from=<iso>&to=<iso>` *(전부 선택)*
 - **필수 필터**: `WHERE s.user_id = currentUser.id AND a.deleted_at IS NULL AND s.scheduled_at IS NOT NULL` (일시 미정 일정 절대 포함 금지).
-- **고정 `UID` 규약**: 각 `VEVENT`는 수정 후 재내보내기 시 외부 캘린더에서 중복 생성되지 않도록 일정 ID 기반 불변 `UID`(예: `<schedule.id>@zest`)를 유지합니다.
+- `applicationId`가 명시된 경우 2.1의 조회용 검증을 적용한 뒤 내보냅니다. 삭제된 지원 건은 `404 NOT_FOUND`로 처리합니다.
+- **고정 `UID` 규약**: 각 `VEVENT`는 수정 후 재내보내기 시 외부 캘린더에서 중복 생성되지 않도록 일정 ID 기반 불변 `UID`(예: `<schedule.id>@zest`)를 유지합니다. 공고 마감일 변경 시 기존 자동 일정의 ID와 UID를 유지합니다(6장 9번). 마감일 제거로 자동 일정을 물리 삭제한 뒤 마감일을 다시 지정하면 새로운 일정 ID에 대응하는 새로운 UID를 사용합니다.
 - **응답**: `Content-Type: text/calendar; charset=utf-8`, `Content-Disposition: attachment; filename="zest-schedules.ics"`.
 
 ### 4.5 스트림 시작 전 에러 HTTP 상태 매핑 (REST / SSE 공통)
@@ -1356,6 +1370,7 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
 ## 6. 리졸버 핵심 불변 규칙 (Resolver Invariants)
 
 1. **공통 AI 호출 파이프라인 (모든 `@requireAiConsent` 오퍼레이션 & SSE)**:
+   - 인증·역할 및 지원 건 연관 요청의 2.1 접근 검증과 기능별 선행 조건을 확인한 뒤, 기존 AI 동의 검증을 충족하고 AI 호출이 필요한 요청에만 쿼터 차감·LLM 호출을 수행합니다. 종료 상태에서 차단된 요청(`APPLICATION_CLOSED`) 또는 삭제 상태에서 차단된 요청(`NOT_FOUND`)은 쿼터 차감·LLM 호출 없이 반환합니다. 허용된 기존 면접 피드백 생성·실패 재시도에는 기존 AI 동의·쿼터 규칙을 적용합니다. 이미 진행 중인 AI/SSE 요청에서 지원 종료·삭제가 발생하는 경우의 후속 처리 및 쿼터 정산은 `OPEN-13`에서 관리합니다.
    - `todayKst = (now() AT TIME ZONE 'Asia/Seoul')::date` 기준 단일 원자적 UPDATE로 Lazy Reset 및 쿼터 차감:
      ```sql
      UPDATE users
@@ -1372,26 +1387,68 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
 2. **`extractionToken` 서명 검증 (`createExperience`)**:
    - AI 추출(`chatStarInterview`, `extractGithubExperience`, `extractPortfolioExperience`) 성공 시 서버 비밀키로 서명된 단기 토큰(TTL 1시간, payload: `{ sub: userId, sourceType, sourceUrl, sourceMetadata }`) 발급.
    - `createExperience`는 `extractionToken`이 없거나 `MANUAL` 입력이면 `source_type = 'MANUAL'`, `source_metadata = NULL`로 강제하고, 서명 또는 `sub` 불일치 토큰이 전달되면 `VALIDATION_ERROR` 반환.
-3. **지원 상태 단방향 전이 매트릭스 (`transitionApplicationStatus`)**:
+3. **지원 상태 전이·종료 정정 (`transitionApplicationStatus`)**:
    - 진행 순서 가중치: `INTERESTED(1) < APPLIED(2) < DOC_PASSED(3) < INTERVIEW(4)`.
    - 허용 전이:
-     - 현재 상태가 `ACCEPTED` / `REJECTED` / `WITHDRAWN`이면 모든 전이·편집을 `APPLICATION_CLOSED`로 차단.
      - 진행 단계 간 전이는 `order(toStatus) > order(fromStatus)`인 정방향 전이만 허용(역행 및 동일 상태 전이는 `INVALID_STATE_TRANSITION`).
      - 종료 전이: `WITHDRAWN`은 모든 진행 단계(`1..4`)에서 허용, `REJECTED`는 `APPLIED` 이상(`2..4`)에서 허용, `ACCEPTED`는 `DOC_PASSED` 이상(`3..4`)에서 허용.
-   - `APPLIED` 이상 최초 진입 시 `applied_at = COALESCE(applied_at, now())`, 종료 3상태 진입 시 `closed_at = now()` 설정 + `application_status_histories` INSERT.
+     - 현재 상태가 `ACCEPTED` / `REJECTED` / `WITHDRAWN`이면 종료 직전 활성 상태로의 정정만 전이 예외로 허용합니다. 기존 상태 변경 이력(현재 종료 상태로 진입한 이력의 `from_status`)을 기준으로 `toStatus`의 허용 여부를 서버에서 검증하며 시간 제한은 두지 않습니다. 직전 활성 상태가 아닌 정정 요청은 `INVALID_STATE_TRANSITION`으로 차단합니다. 종료 상태의 일반 변경은 `APPLICATION_CLOSED`로 차단하고 기능별 예외는 2.1을 따릅니다.
+   - 2.1의 조회 검증을 먼저 수행합니다. 삭제된 지원 건은 `NOT_FOUND`로 반환합니다. 9번에 따라 지원 건을 잠근 후 현재 상태를 다시 확인하고 상태 갱신과 이력 추가를 같은 트랜잭션에서 수행합니다.
+   - 최초 이력은 새 지원 건을 생성한 트랜잭션에서 `sequence_no = 1`로 기록합니다. 이후 전이·정정 시에는 지원 건을 잠근 뒤 마지막 이력(`WHERE application_id = :id ORDER BY sequence_no DESC LIMIT 1`)을 읽고, 전이가 허용되면 마지막 순번에 1을 더해 새 이력을 추가합니다. 제약은 `02_ERD.md` 3.3을 따릅니다.
+   - `Application.statusHistories`는 서버가 지원 건별로 `ORDER BY sequence_no DESC`를 적용해 최신 이력부터 반환합니다. `changedAt`(`changed_at`)은 시각 표시용입니다. 클라이언트는 서버가 반환한 순서를 유지합니다. GraphQL 응답에는 순번 필드를 추가하지 않습니다.
+   - 정정 시 마지막 이력의 `to_status`가 현재 종료 상태와 일치하고 `from_status`가 요청한 활성 상태일 때만 허용합니다. 일치하는 과거 이력을 찾아 대체하지 않습니다. 트랜잭션 시작 시각을 반영하는 `changed_at`이나 임의 UUID로 전이 순서를 판정하지 않습니다.
+   - 정상 전이는 `APPLIED` 이상 최초 진입 시 `applied_at = COALESCE(applied_at, now())`, 종료 3상태 진입 시 `closed_at = now()` 설정 + `application_status_histories` INSERT 규칙을 따릅니다.
+   - 종료 상태 정정 시 `current_status`를 검증된 직전 활성 상태로 갱신하고 `closed_at = NULL`로 초기화합니다. 현재 종료 상태를 `from_status`, 복구된 활성 상태를 `to_status`로 하는 새 이력을 추가합니다. 기존 이력은 수정·삭제하지 않으며 상태·시각·이력의 변경 중 하나라도 실패하면 전체 롤백합니다. 정정 이후 기존 활성 상태의 기능별 제한 해제 및 갭 분석 최신성 재검증·면접 진행 조건은 이 장의 5·11번을 따릅니다.
+   - `updateApplicationNotes`는 2.1 일반 변경 검증을 적용합니다.
+   - `transitionApplicationStatus`가 `INTERNAL_SERVER_ERROR`를 반환하면 클라이언트는 미반영으로 단정하지 않고 `application`을 다시 조회합니다.
 4. **자소서 출처 번호 단조 증가 (`updateCoverLetterExperiences` / `generateCoverLetterDraft`)**:
    - 부분 추가 시 기존 `(cover_letter_id, experience_id)`의 `citation_number`는 절대 변경하지 않으며, 신규 경험만 `UPDATE cover_letters SET next_citation_number = next_citation_number + $newCount WHERE id = $id RETURNING next_citation_number`로 원자적 번호 할당.
    - `isFullRegeneration = true`일 때만 `cover_letter_experiences`를 `1..N`으로 재구성하고 `next_citation_number = N + 1`로 재설정. 재번호는 기존 출처 매핑을 `DELETE`한 뒤 `1..N`으로 `INSERT`하며, `UPDATE`로 재번호하지 않습니다.
    - **문항 순서 변경 (`updateCoverLetter.questionOrder`)**: `UNIQUE(application_id, question_order)` 충돌을 피하기 위해 한 트랜잭션에서 대상 문항들을 임시값으로 1차 `UPDATE`한 뒤 최종값으로 2차 `UPDATE`합니다. 임시값은 `CHECK (question_order >= 1)`을 지키도록 양수 오프셋(예: 현재 최대값 + 1000)을 사용합니다.
 5. **갭 분석 Stale 해시 (`analysis_input_hash`)**:
-   - `SHA-256(JSON.stringify({ experiences: sortedActiveExpIdUpdatedAt, expTags: sortedUserExpTagIdAxis, certifications: sortedCertIdUpdatedAt, jobPostingUpdatedAt }))`.
-   - `updateExperience`에서 태그만 바뀌어도 `experiences.updated_at = now()`를 함께 갱신해 `isStale: true`가 즉시 반영되도록 보장.
+   - 분석 요청과 최신성 조회에 같은 해시 함수를 사용합니다. 입력은 `JSON.stringify({ experiences, expTags, certifications, jobPostingUpdatedAt })`의 UTF-8 바이트이며 SHA-256 결과를 소문자 16진수로 표현합니다.
+   - `experiences`는 본인의 미삭제 경험, `certifications`는 본인의 스펙을 각각 `[id, updated_at]` 배열로 만들고 ID 오름차순으로 정렬합니다. `expTags`는 위 경험에 연결된 `experience_tags JOIN tags`의 매핑당 `[tag_id, axis]` 한 쌍을 담고 태그 ID, 축 순으로 정렬합니다. 연결되지 않은 태그는 제외하고 빈 목록은 `[]`로 둡니다.
+   - `jobPostingUpdatedAt`은 해당 지원 건에 연결된 개인 공고의 `updated_at`입니다. 모든 시각은 같은 UTC 형식과 정밀도로 직렬화합니다. AI에 전달할 데이터와 해시를 같은 입력에서 만들고, 결과 저장 시점의 값으로 해시를 다시 만들지 않습니다. 조회 시 현재 입력과 저장된 해시가 다르면 `isStale = true`입니다. 분석 도중 지원 종료·삭제 시 처리는 `OPEN-13`을 따릅니다.
+   - 태그만 변경할 때의 경험 수정 시각 갱신은 `02_ERD.md` 3.2를 따릅니다. 조회 시 `recommendedExperiences`는 본인의 미삭제 경험과 연결되는 항목만 반환합니다. 연결이 끊긴 항목은 목록에서 제외해 `experience: Experience!`에 null이 전달되지 않도록 합니다.
+   - `jobGapAnalysis`는 2.1 조회용 검증을 적용하며 종료 상태의 기존 분석 결과도 조회할 수 있습니다. 유효한 지원 건의 미실행 결과는 `null`을 반환합니다. `runJobGapAnalysis`의 신규 분석·재분석에는 2.1 일반 변경·AI 실행용 검증을 적용하고 활성 경험 0건은 `VALIDATION_ERROR`로 처리합니다. 금지된 요청과 선행 조건 불충족은 AI 호출·쿼터 차감 전에 차단하며 성공 결과는 지원 건당 1건을 Upsert합니다.
+   - 직전 활성 상태로 정정한 뒤 기존 결과가 있으면 기존 해시와 현재 입력 해시를 비교해 `isStale`을 재검증합니다. 이 조회·판정에는 AI 호출이나 쿼터 차감이 발생하지 않습니다.
 6. **Soft Delete 유령 데이터 차단 & 커뮤니티 서버 마스킹**:
-   - `schedules`, `dashboardSummary`, `.ics`, `mockInterviewSessions`, `mockInterviewSession` 조회는 모두 `INNER JOIN applications a ON ... AND a.deleted_at IS NULL` 필수.
-   - `deleteJobPosting` / `deleteApplication`은 `job_postings`와 1:1 연결된 `applications`를 한 트랜잭션에서 함께 Soft Delete합니다.
+   - `applications`, `applicationStats` 및 `dashboardSummary`의 지원 건 집계는 `applications.deleted_at IS NULL`을 적용합니다. `application` 상세는 2.1 조회용 검증을 적용합니다.
+   - 하위 리소스의 목록·집계·직접 조회 및 `Application` 중첩 조회(`statusHistories`, `schedules`, `gapAnalysis`, `coverLetters`, `coverLetterCount`, `mockInterviewCount` 등)는 상위 지원 건과의 `INNER JOIN applications a ON ... AND a.deleted_at IS NULL` 조건 또는 동일 조건의 부모 검증을 적용합니다. 특히 대시보드 전형 일정·`.ics`를 포함한 모든 일정·면접 조회 경로(목록·상세·중첩·집계)에는 해당 조인을 강제합니다. 자소서 출처·점검 결과는 자소서, 면접 메시지·피드백은 세션을 통해 상위 지원 건을 검증하고 모든 개인 리소스 경로에 소유권 조건을 적용합니다.
+   - `deleteJobPosting` / `deleteApplication`의 연동 트랜잭션과 하위 데이터 보존·재등록 규칙은 `02_ERD.md` 핵심 설계 원칙 3을 따릅니다. 종료 상태의 지원 건도 삭제를 허용하며, 삭제된 지원 건에 대한 접근 차단은 동일하게 적용합니다.
    - P2 커뮤니티의 일반 조회(`posts`, `post`)는 `author_id`를 절대 직렬화하지 않으며, `visibility = 'HIDDEN'` 또는 댓글 `deleted_at IS NOT NULL`일 때 DB 원문 대신 마스킹 문자열을 반환.
 7. **SSRF 방어 (`extractJobPostingUrl`)**:
    - `http:`/`https:` 외 스킴 차단 → 호스트 DNS 해석 IP 전수 검사(`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.169.254/32`, `0.0.0.0/8`, `::1`, `fc00::/7`, `fe80::/10` 차단) → 리다이렉트 자동 추적 비활성(`redirect: 'manual'`) 후 매 홉마다 동일 DNS/IP 재검증(최대 3홉).
 8. **N+1 방지 (`DataLoader`) & 멱등 저장**:
    - `experiences.tags`, `applications.schedules`, `coverLetters.citedExperiences` 등 목록 조회 내 연관 필드 Resolver에는 요청 단위 `DataLoader`를 적용합니다.
-   - `importPublicJobPosting` 등 지원 건·서류 마감 일정 생성 트랜잭션은 동일 요청 재전송 시에도 지원 건과 `DOC_DEADLINE` 일정이 중복 생성되지 않도록 고유 제약·트랜잭션으로 멱등성을 보장합니다.
+   - 공개 공고 중복 저장 및 자동 마감 일정 중복 생성은 `02_ERD.md` 3.3의 고유 제약·트랜잭션으로 방지합니다(9번).
+9. **JOB–APP 공고·지원 건 연동 트랜잭션**:
+   - **트랜잭션 전달**: 요청을 시작한 Service가 Drizzle 트랜잭션을 열고 협력 Service와 Repository에 같은 `tx`를 인자로 전달합니다. 호출받은 쪽은 독립 트랜잭션을 열지 않습니다. 어느 단계에서든 실패하면 전체를 롤백합니다. 연동 삭제는 `02_ERD.md` 핵심 원칙 3을 따릅니다.
+   - **공개 공고 담기**: `importPublicJobPosting(externalJobId)`은 공급자 식별자 `external_id`가 아닌 `external_job_postings.id`로 원본을 조회합니다. 개인 공고의 `user_id`는 로그인 사용자, `external_job_id`는 원본 PK입니다. `company_name`·`role_category`·`deadline_at`은 그대로 복사하고 `title → position_title`, `summary_text → raw_content`, `original_url → source_url`로 매핑합니다.
+     - P0 시드를 준비할 때와 서버에서 담기를 처리할 때 같은 기준으로 검증합니다. 기업명과 제목은 각각 1~150자이며 직군은 유효한 `job_role_category` 값이어야 합니다. 본문은 `01_SPEC.md` 4.3을 따릅니다. 기업명·제목·본문이 없거나 공백뿐이면 거부합니다. 누락된 직군에 기본값 `DEV`를 넣거나 길이 제한을 넘는 값을 잘라 저장하지 않습니다.
+     - **P0 시드의 구조화 정보**는 공고 본문을 근거로 작성합니다. `source_api = 'SEED'`인 공고의 `raw_payload`에 아래 네 항목을 문자열 배열로 저장합니다. 본문에 없는 항목은 `[]`로 두고, 네 배열이 모두 비어 있는 시드는 배포 전에 보완합니다.
+       - 담을 때 `requiredSkills → required_skills`, `mainTasks → main_tasks`, `qualifications → qualifications`, `preferredQualifications → preferred_qualifications`로 각각 복사합니다. 이후 갭 분석·자소서 생성·새 면접 스냅샷에는 사용자의 수정 사항을 반영한 개인 공고 값을 사용합니다.
+       - 시드 준비와 담기 시 `InterviewContextSnapshotSchema`의 `jobPosting`에서 네 필드만 선택해 검증합니다. 기존 시드를 담을 때는 누락된 필드만 검증 전에 `[]`로 채웁니다. 외부 공급자의 원본 페이로드에는 시드 전용 매핑을 적용하지 않습니다.
+       - 개인 공고의 네 배열이 모두 비어 있으면 갭 분석·자소서 생성·모의 면접 시작 전에 공고 본문을 참고해 해당 정보를 보완하도록 안내합니다.
+     - `importPublicJobPosting`은 AI 파싱이나 LLM 호출을 수행하지 않으며 AI 동의와 쿼터 차감 없이 처리합니다.
+     - 원문 URL은 선택값입니다. 없으면 `source_url = NULL`로 저장하고, 있을 때만 500자 이하인지 확인합니다. 검증 실패 시 2.2의 `VALIDATION_ERROR`와 `fieldErrors`로 해당 항목을 알리고 개인 공고와 연관 데이터를 생성하지 않습니다.
+   - **신규 생성**: `createJobPosting`과 `importPublicJobPosting`은 JOB Service가 트랜잭션을 관리합니다. JOB이 개인 공고를 생성한 뒤 APP이 지원 건(`INTERESTED`)과 최초 이력(`NULL → INTERESTED`)을 생성하고, 유효한 `deadline_at`이 있으면 자동 `DOC_DEADLINE` 일정(`is_auto_generated = TRUE`)을 생성합니다.
+   - `publicJobPostings` / `publicJobPosting`의 `importedApplicationId`는 로그인 `USER`의 삭제되지 않은 개인 공고와 삭제되지 않은 연결 지원 건을 기준으로 계산합니다. `importPublicJobPosting`은 동일 사용자·동일 공개 원본의 삭제되지 않은 개인 공고를 서버에서 검증하고 DB 부분 UNIQUE로 최종 차단합니다. 사전 검증으로 중복을 발견한 경우와 중복 제약 위반으로 트랜잭션을 롤백한 경우 모두 해당 사용자의 삭제되지 않은 기존 지원 건을 조회하여 `CONFLICT`의 `existingId`로 반환합니다. 동시 삭제 등으로 조회 가능한 건이 없으면 유효하지 않은 ID를 반환하지 않고 공통 오류·재시도 규약을 적용합니다.
+   - **직접 등록 URL 안내**: `extractJobPostingUrl`의 필수 `url` 또는 `parseJobPosting`의 선택 입력 `sourceUrl`을 개인 공고의 `source_url`과 비교합니다. 개인 공고와 연결 지원 건이 모두 본인 소유이고 둘 다 삭제되지 않은 경우에만 비교 대상에 포함합니다.
+     - 파싱 요청에 `sourceUrl`이 없거나 일치하는 건이 없으면 `isDuplicateUrl = false`, `existingApplicationId = null`을 반환합니다. 일치하면 `isDuplicateUrl = true`와 해당 지원 건의 ID를 `existingApplicationId`로 반환합니다.
+     - 이 안내는 공개 공고 중복 담기의 `CONFLICT`와 구분합니다. URL 정규화 범위, 복수 일치 시 지원 건 선택 및 안내 이후 등록 절차는 `OPEN-10`에서 결정합니다.
+   - `updateJobPosting`은 2.1 일반 변경 검증을 적용하고 JOB Service의 동일 트랜잭션에서 개인 공고 수정과 APP Service의 자동 마감 일정 동기화를 수행합니다. 원본 `job_postings.deadline_at`이 `NULL`에서 유효 일시로 변경되면 자동 일정을 생성하고, 유효 일시가 변경되면 기존 자동 일정 ID를 유지하여 갱신하며, `NULL`로 제거되면 자동 일정만 물리 삭제합니다. 값이 동일하거나 `deadlineAt` 필드가 미전달된 경우 일정은 유지합니다. 제거 후 마감일을 다시 지정하면 새로운 ID로 자동 일정을 생성합니다. 수동 일정은 유지하며 `.ics`의 UID는 4.4의 고정 `UID` 규약을 따릅니다. 자동 일정의 `is_completed`는 항상 `false`입니다.
+   - **기존 지원 건 변경**: 공고 수정·삭제, 지원 건 변경·삭제, 일정 생성·수정·삭제 시 JOB·APP의 행 잠금 순서는 `applications` → `job_postings` → `application_schedules`입니다. 지원 건을 항상 먼저 잠그고 공고와 일정은 필요한 행만 잠급니다. 같은 트랜잭션에서 잠금 획득 후 소유권·삭제 여부·현재 상태와 작업별 허용 조건을 다시 검증한 뒤 변경합니다. 조회용 검증 인터페이스와 CL·INT 자체 데이터의 추가 잠금 대상·순서는 `OPEN-17`을 따릅니다.
+   - **모듈 의존과 Service 인터페이스**: 의존은 JOB → APP 한 방향입니다. `deleteJobPosting`은 JOB Service에, `deleteApplication`은 APP이 소유하는 조정 모듈에 두고 JOB·APP을 함께 호출합니다. APP의 `ApplicationService`는 같은 `tx`를 받는 `createApplication`·`lockApplicationByJobPostingId`·`syncDeadlineSchedule`·`softDeleteApplication`을 제공하고(`createApplication`은 자동 일정까지 생성하며, JOB은 공고 수정 뒤 `syncDeadlineSchedule`을 호출), JOB은 공고 삭제를 같은 `tx`를 받는 함수로 제공합니다. CL·INT는 지원 건을 먼저 잠근 뒤 자기 데이터를 잠급니다. 이때 일반 변경은 `lockActiveApplication`, 2.1의 종료 상태 예외는 `lockApplication`을 사용합니다.
+10. **APP 일정 응답·입력 및 변경 권한**:
+    - `schedules`와 `Application.schedules`는 2.1 조회 검증 및 6번 필터를 적용합니다. `ApplicationSchedule.isAutoGenerated`로 자동/수동 일정을 식별하며 `CreateScheduleInput` / `UpdateScheduleInput`에는 자동 생성 여부 입력을 제공하지 않습니다.
+    - 일시 미정 일정은 지원 건의 전형 일정 목록 또는 `schedules`의 `includeUndecided: true` 조회로 제공합니다. 기간 기반(`from` 또는 `to`) 조회에는 `scheduled_at IS NOT NULL` 조건을 적용하고 `dashboardSummary`는 확정 임박 일정과 미정 일정을 별도로 반환합니다. `scheduledAt`·`endsAt` 모두 `null`인 수동 일정을 허용하고, `scheduledAt` 없이 `endsAt`만 있거나 종료가 시작보다 이르면 `VALIDATION_ERROR`로 차단합니다. 시작·종료가 같은 값은 허용합니다. 수정 시에는 기존 값과 요청 입력을 반영한 최종 일시로 검증합니다(`02_ERD.md` 3.3의 날짜 CHECK와 일치).
+    - `createSchedule`은 수동 일정(`is_auto_generated = FALSE`)을 생성합니다. 자동 일정 생성은 9번 공고 연동에서만 허용합니다. `updateSchedule`은 완료 여부를 포함한 자동 일정의 모든 직접 변경을, `deleteSchedule`은 직접 삭제를 `VALIDATION_ERROR`와 `fieldErrors`로 차단하고 공고 수정 경로로 안내합니다. 종료·삭제된 지원 건의 검증(2.1)이 먼저 적용됩니다.
+    - `createSchedule` / `updateSchedule` / `deleteSchedule`에는 2.1 일반 변경 검증을 적용하며 종료 상태의 완료 여부 변경도 `APPLICATION_CLOSED`, 삭제된 지원 건의 요청은 `NOT_FOUND`로 처리합니다.
+11. **CL·INT 지원 상태별 접근 및 종료 상태 예외**:
+    - `coverLetters` / `coverLetter`는 2.1 조회용 검증을 적용합니다. `createCoverLetter` / `updateCoverLetter` / `updateCoverLetterExperiences` / `deleteCoverLetter` / `generateCoverLetterDraft`(비스트리밍)와 4.2 SSE에는 2.1 일반 변경·AI 실행용 검증을 적용합니다. `runCoverLetterFactCheck`(P1)는 삭제된 지원 건을 차단하고 종료 상태 신규 실행 여부는 `OPEN-11`에서 결정합니다. 저장된 점검 결과는 자소서 조회 규칙을 적용합니다.
+    - `mockInterviewSessions` / `mockInterviewSession`은 2.1 조회용 검증을 적용합니다. `startMockInterview` / `submitInterviewAnswer` / `retryInterviewQuestion` 및 4.3 SSE는 2.1 일반 변경·AI 실행용 검증을 적용하며, 기존 세션 진행·재시도에는 `IN_PROGRESS` 조건도 충족해야 합니다.
+    - `finishMockInterview`는 종료 상태에서도 기존 `IN_PROGRESS` 세션에 `CANDIDATE` 답변이 1건 이상 존재할 때 허용하며 세션 `COMPLETED` 상태를 커밋한 뒤 리포트를 생성합니다. 리포트 생성 실패 시에도 세션 완료 상태를 유지합니다. `abandonMockInterview`는 활성·종료 지원 건의 기존 `IN_PROGRESS` 세션을 `ABANDONED`로 변경하며 AI 쿼터를 차감하지 않습니다. `finishMockInterview` / `regenerateMockInterviewReport` / `abandonMockInterview`는 모두 2.1의 종료 상태 예외 검증을 적용하고 삭제된 지원 건에는 허용하지 않습니다.
+    - **리포트 복구 판정**: `needsReportRecovery`는 `COMPLETED` 세션에서 `feedbackReport == null`이고 리포트 생성 실패가 확인되었으며 진행 중인 생성 시도가 없을 때만 `true`를 반환합니다. 최초 생성 및 재시도 진행 중에는 `feedbackReport == null`이어도 `false`를 반환하고 생성 성공 후에도 `false`를 반환합니다. `regenerateMockInterviewReport`는 이 복구 조건을 실제 실행 시점에 서버에서 재검증하며 조건이 충족된 실패 리포트에만 허용합니다.
+    - **중복 생성 방지**: 동일 세션의 최초 리포트 생성과 실패 재시도는 진행 중인 생성 시도가 최대 하나임을 보장해야 하며 세션의 `COMPLETED` 상태 커밋 시점부터 최초 생성 진행 여부를 일관되게 판정해야 합니다. 생성 가능 여부 및 진행 중인 시도 유무를 검증하고 생성 실행 권한을 원자적으로 확보한 후 AI 쿼터 차감·LLM 호출을 수행합니다. 생성 진행 중 요청, 동시 재시도 중 실행 권한을 확보하지 못한 요청 및 이미 성공한 리포트의 재시도는 추가 AI 호출·쿼터 차감·리포트 덮어쓰기 전에 차단합니다. 정상 생성·실패 재시도에는 기존 동의·쿼터 및 실패 복구 규칙을 적용하며, 생성 상태 저장 구조·동시성 제어·중단된 생성 작업 복구 방식은 `OPEN-20`에서 결정합니다.
+    - 지원 상태 전이 자체는 기존 면접 세션 상태를 변경하지 않습니다. 활성 상태 정정 이후 기존 `IN_PROGRESS` 세션은 기존 진행 경로에서 재개 가능하며, `COMPLETED`·`ABANDONED` 세션은 재개할 수 없습니다. 정정 자체로 AI 호출이나 신규 자소서·면접 세션을 생성하지 않습니다.

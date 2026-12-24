@@ -1,0 +1,111 @@
+import { cn } from '@/lib/cn';
+import { buildMonthWeeks, WEEKDAYS } from './date';
+import type { DatedSchedule } from './schedule-selectors';
+
+const MAX_CHIPS = 2;
+
+export type MonthGridProps = {
+  monthKey: string;
+  todayKey: string;
+  selectedKey?: string;
+  schedules: readonly DatedSchedule[];
+  onSelect: (dateKey: string) => void;
+};
+
+export function MonthGrid({
+  monthKey,
+  todayKey,
+  selectedKey,
+  schedules,
+  onSelect,
+}: MonthGridProps) {
+  const [year, month] = monthKey.split('-').map(Number);
+
+  return (
+    <table className="w-full table-fixed border-collapse">
+      <caption className="sr-only">
+        {year}년 {month}월 일정
+      </caption>
+      <thead>
+        <tr>
+          {WEEKDAYS.map((weekday) => (
+            <th
+              key={weekday}
+              scope="col"
+              className="pb-2 text-caption text-content-secondary"
+            >
+              {weekday}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {buildMonthWeeks(monthKey).map((week) => (
+          <tr key={week[0]}>
+            {week.map((dateKey) => {
+              const items = schedules.filter(
+                (schedule) => schedule.dateKey === dateKey,
+              );
+              const [, cellMonth, cellDay] = dateKey.split('-').map(Number);
+              const outside = !dateKey.startsWith(monthKey);
+              const selected = dateKey === selectedKey;
+              const today = dateKey === todayKey;
+              return (
+                <td
+                  key={dateKey}
+                  className={cn(
+                    'h-20 border border-line p-0 align-top',
+                    selected && 'bg-selection-subtle',
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelect(dateKey)}
+                    aria-pressed={selected}
+                    aria-current={today ? 'date' : undefined}
+                    aria-label={`${cellMonth}월 ${cellDay}일${
+                      items.length
+                        ? `, 일정 ${items.length}개: ${items
+                            .map((item) => item.title)
+                            .join(', ')}`
+                        : ''
+                    }`}
+                    className="flex h-full w-full min-w-0 cursor-pointer flex-col items-start gap-1 p-1.5 text-left focus-visible:outline-offset-[-2px]"
+                  >
+                    <span
+                      className={cn(
+                        'flex size-5 items-center justify-center rounded-full text-caption',
+                        outside && 'text-content-secondary',
+                        today && 'border border-focus',
+                        selected && 'bg-selection',
+                      )}
+                    >
+                      {cellDay}
+                    </span>
+                    {items.slice(0, MAX_CHIPS).map((item) => (
+                      <span
+                        key={item.id}
+                        className={cn(
+                          'max-w-full truncate rounded-tight bg-surface-muted px-1.5 text-caption',
+                          item.isCompleted &&
+                            'text-content-secondary line-through',
+                        )}
+                      >
+                        {item.title}
+                      </span>
+                    ))}
+                    {items.length > MAX_CHIPS && (
+                      <span className="text-caption text-content-secondary">
+                        +{items.length - MAX_CHIPS}
+                      </span>
+                    )}
+                  </button>
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}

@@ -54,6 +54,10 @@ query {
 
 ## 개발 가이드
 
+### 공통 FE
+
+- [웹 공통 FE 사용 가이드](./apps/web/README.md#공통-fe-사용-가이드)에서 디자인 토큰, 공통 UI·레이아웃, 개발용 Preview와 UI 회귀 테스트 실행 방법을 확인하세요.
+
 ### DataLoader (목록 N+1 방지)
 
 - 목록의 연관 필드는 DataLoader로 조회해요.
@@ -72,10 +76,12 @@ query {
 3. [docs/02_ERD.md](./docs/02_ERD.md) — DB 테이블·컬럼·제약 명세, 삭제·탈퇴 트랜잭션
 4. [docs/03_API_CONTRACT.md](./docs/03_API_CONTRACT.md) — REST/SSE 규약, 에러 코드, 목표 GraphQL SDL 청사진, 리졸버 불변 규칙
 5. [docs/04_DECISIONS.md](./docs/04_DECISIONS.md) — 팀 회의에서 확정할 미결 항목(`OPEN`) 백로그
+6. [docs/05_OWNERS.md](./docs/05_OWNERS.md) — 도메인별 담당자, 실제 저장소 경로, 소유 테이블 및 공통 보호 경로
+7. [docs/06_UI_FLOW.md](./docs/06_UI_FLOW.md) — URL 라우트 맵, 역할별 리다이렉트, 인라인 화면 및 SSE·이탈 방지 UX 계약
 
 ### 현재 구현 현황 및 권장 구현 순서
 
-- **현재 완료**: `users` 스키마·시드, `@zest/shared` 에러 코드 14종(`src/errors.ts`) 및 AI 공유 Zod 스키마(`src/ai-schemas.ts`), JWT 전역 `AuthGuard`, 요청 단위 `DataLoader` 팩토리, `health`/`devToken`/`me`, `urql` + Codegen 파이프라인.
+- **현재 완료**: `users` 스키마·시드, `@zest/shared` 에러 코드 14종(`src/errors.ts`) 및 AI 공유 Zod 스키마(`src/ai-schemas.ts`), JWT 전역 `AuthGuard`, 요청 단위 `DataLoader` 팩토리, `health`/`devToken`/`me`, `TanStack Query` + `graphql-request` + Codegen 파이프라인.
 - **목표 일정**: 중간 발표 `2027.01.06` / 최종 `2027.01.26` (`P0` → `P1` → `P2` 전체 구현).
 - **Wave 0 (기반 정비)**: 문서·지침 정합화, 공통 설정·CI 정비.
 - **Wave 1 (공통 코어)**: OAuth(`/auth/*`), AI 동의 및 단일 AI 쿼터·로깅 서비스 래퍼, 표준 역량 태그(`tags`).
