@@ -134,7 +134,7 @@ export function DateField({
           setOpen((current) => !current);
         }}
         className={cn(
-          'flex h-11 w-full items-center justify-between rounded-control border border-control-boundary bg-surface-default px-3 text-left text-body-small text-content-primary',
+          'flex h-11 w-full items-center justify-between rounded-control border border-line-primary bg-surface-default px-3 text-left text-body-small text-content-primary',
           'focus:border-focus focus:outline-solid focus:outline-2 focus:outline-offset-[-2px] focus:outline-focus',
           'disabled:cursor-not-allowed disabled:border-control-border disabled:bg-control-disabled disabled:text-action-disabled-foreground',
           isInvalid &&

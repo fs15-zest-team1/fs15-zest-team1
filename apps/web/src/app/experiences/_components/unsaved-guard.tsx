@@ -130,12 +130,6 @@ export function UnsavedGuard({
     };
   }, [dirty]);
 
-  useEffect(() => {
-    if (dirty || allowLeaveRef.current) return;
-    if (!hasGuardState()) return;
-    window.history.back();
-  }, [dirty]);
-
   function closeDialog() {
     setPendingHref(null);
     setPendingBack(false);
