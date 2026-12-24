@@ -213,6 +213,6 @@ pnpm build # 최초 한 번, packages/shared 산출물 필요
 TEST_DATABASE_URL=postgres://zest:zest@127.0.0.1:5432/zst57_test pnpm --filter web test:e2e
 ```
 
-PowerShell에서는 `$env:TEST_DATABASE_URL = '...'`로 지정한 뒤 실행합니다. API(127.0.0.1:4105)와 웹(127.0.0.1:3106)은 [E2E 설정](./playwright.e2e.config.ts)이 띄웁니다. 로그인이 아직 없어 테스트 브라우저의 요청에만 임시 토큰을 붙이며, 배포 코드는 바꾸지 않습니다. 팀 공통 CI에는 아직 넣지 않았습니다.
+PowerShell에서는 `$env:TEST_DATABASE_URL = '...'`로 지정한 뒤 실행합니다. API(4105)와 웹(127.0.0.1:3106)은 [E2E 설정](./playwright.e2e.config.ts)이 띄웁니다. 로그인이 아직 없어 테스트 브라우저의 요청에만 임시 토큰을 붙이며, 배포 코드는 바꾸지 않습니다. 팀 공통 CI에는 아직 넣지 않았습니다.
 
 프로덕션 검증은 빌드 후 `pnpm --filter web start --port 3101`로 실행하고 `/ui-preview` 및 `/ui-preview/layouts?variant=member`의 HTTP 404와 `/`의 200을 확인합니다. 기존 GraphQL Health 검증은 루트 README의 환경 구성에 따라 API와 웹을 구동하고 [Health 화면](http://localhost:3000/health)에서 `health: ok` 응답을 확인합니다.

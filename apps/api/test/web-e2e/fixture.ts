@@ -61,9 +61,11 @@ async function create() {
 
 async function remove(userId: string) {
   // 지원 이력과 일정은 지원 건 삭제 시 함께 지워진다.
-  await db.delete(applications).where(eq(applications.userId, userId));
-  await db.delete(jobPostings).where(eq(jobPostings.userId, userId));
-  await db.delete(users).where(eq(users.id, userId));
+  await db.transaction(async (tx) => {
+    await tx.delete(applications).where(eq(applications.userId, userId));
+    await tx.delete(jobPostings).where(eq(jobPostings.userId, userId));
+    await tx.delete(users).where(eq(users.id, userId));
+  });
 }
 
 const [command, userId] = process.argv.slice(2);
