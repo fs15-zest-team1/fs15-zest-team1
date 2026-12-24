@@ -27,11 +27,13 @@ export function JobRegistration() {
     mutationFn: ({ text, url }: { text: string; url?: string }) =>
       parseExample(text, url),
     retry: false,
-    onSuccess: (result) => {
+    onSuccess: ({ draft: result, invalidDeadline }) => {
       setNotice(
-        !result.companyName && !result.positionTitle
-          ? '기업명과 포지션을 찾지 못했어요. 원문을 확인하고 직접 입력해 주세요.'
-          : '',
+        invalidDeadline
+          ? '원문에서 마감 일시를 확인하지 못해 비워 두었어요. 필요하면 직접 입력해 주세요.'
+          : !result.companyName && !result.positionTitle
+            ? '기업명과 포지션을 찾지 못했어요. 원문을 확인하고 직접 입력해 주세요.'
+            : '',
       );
       setDraft(result);
     },
@@ -130,6 +132,7 @@ export function JobRegistration() {
           <fieldset disabled={parsing.isPending} className="min-w-0">
             <JobContentInput
               key={version}
+              parsing={parsing.isPending}
               extractText={extractExample}
               onManual={(text, url) => {
                 setDraft(emptyDraft(text, url));

@@ -1,4 +1,4 @@
-import { emptyDraft, roles, type Draft, type Section } from './job-draft';
+import { emptyDraft, localDeadline, roles, type Section } from './job-draft';
 
 export const exampleUrl = 'https://jobs.example.com/zest/frontend';
 export const exampleText = `기업명: 오솔지도
@@ -43,11 +43,9 @@ function inferRole(value: string) {
 }
 
 // 공통 AI 연결 전 개발 화면에서만 사용하는 라벨 기반 모의 파서.
-export async function parseExample(
-  text: string,
-  sourceUrl?: string,
-): Promise<Draft> {
+export async function parseExample(text: string, sourceUrl?: string) {
   const draft = emptyDraft(text, sourceUrl);
+  let invalidDeadline = false;
   let section: Section | undefined;
   for (const row of text.split(/\r?\n/)) {
     const line = row.trim().replace(/^[-•*]\s*/, '');
@@ -56,7 +54,25 @@ export async function parseExample(
     const key = (match?.[1] ?? line).replace(/[\s[\]]/g, '');
     const value = match?.[2] ?? '';
     const heading = Object.hasOwn(aliases, key) ? aliases[key] : undefined;
-    if (heading || match) section = heading;
+    if (heading) section = heading;
+    else if (match && ['기업명', '회사명', '회사'].includes(key)) {
+      section = undefined;
+      draft.companyName = value;
+    } else if (
+      match &&
+      ['포지션', '직무', '채용직무', '공고명'].includes(key)
+    ) {
+      section = undefined;
+      draft.positionTitle = value;
+    } else if (match && key === '직군') {
+      section = undefined;
+      draft.roleCategory = inferRole(value);
+    } else if (match && ['마감일', '마감일시'].includes(key)) {
+      section = undefined;
+      const date = value.replace(' ', 'T');
+      draft.deadline = localDeadline(date) ? date : '';
+      invalidDeadline = Boolean(value && !draft.deadline);
+    }
     if (section) {
       const content = heading ? value : line;
       const items =
@@ -64,19 +80,8 @@ export async function parseExample(
           ? content.split(/[,，]/).map((s) => s.trim())
           : [content];
       draft[section] = [draft[section], ...items].filter(Boolean).join('\n');
-    } else if (['기업명', '회사명', '회사'].includes(key))
-      draft.companyName = value;
-    else if (['포지션', '직무', '채용직무', '공고명'].includes(key))
-      draft.positionTitle = value;
-    else if (key === '직군') draft.roleCategory = inferRole(value);
-    else if (
-      ['마감일', '마감일시'].includes(key) &&
-      /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}$/.test(value)
-    ) {
-      const date = value.replace(' ', 'T');
-      if (Number.isFinite(Date.parse(date))) draft.deadline = date;
     }
   }
   draft.roleCategory ||= inferRole(draft.positionTitle);
-  return draft;
+  return { draft, invalidDeadline };
 }

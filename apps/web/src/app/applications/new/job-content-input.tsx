@@ -14,6 +14,7 @@ type Props = {
   extractText: (url: string) => Promise<string>;
   onContinue: (text: string, sourceUrl?: string) => void;
   onManual: (text: string, url?: string) => void;
+  parsing: boolean;
   maxCharacters?: number;
 };
 
@@ -21,6 +22,7 @@ export function JobContentInput({
   extractText,
   onContinue,
   onManual,
+  parsing,
   maxCharacters,
 }: Props) {
   const [mode, setMode] = useState<'url' | 'paste'>('url');
@@ -30,7 +32,9 @@ export function JobContentInput({
   const [preview, setPreview] = useState<{ url: string; text: string }>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [includeUrl, setIncludeUrl] = useState(false);
   const fromUrl = mode === 'url';
+  const sourceUrl = fromUrl || (failed && includeUrl) ? url.trim() : undefined;
   const body = fromUrl ? (preview?.text ?? '') : pasted;
   const count = Array.from(body).length;
   const overLimit = maxCharacters != null && count > maxCharacters;
@@ -39,6 +43,7 @@ export function JobContentInput({
     if (busy || !url.trim()) return;
     setBusy(true);
     setFailed(false);
+    setIncludeUrl(false);
     try {
       const text = await extractText(url.trim());
       if (!text.trim()) throw new Error();
@@ -82,7 +87,7 @@ export function JobContentInput({
           onClick={() =>
             onManual(
               fromUrl && preview?.url !== url.trim() ? '' : body,
-              fromUrl ? url.trim() : undefined,
+              sourceUrl,
             )
           }
         >
@@ -109,11 +114,16 @@ export function JobContentInput({
         </Button>
       </div>
       {failed && (
-        <div role="alert">
+        <div className="space-y-3 wrap-anywhere" role="alert">
           <InlineFeedback
             variant="warning"
             title="공고를 불러오지 못했습니다."
             description="채용 사이트에서 공고 본문을 복사해 아래에 붙여넣어 주세요."
+          />
+          <Checkbox
+            label={`입력한 URL을 원문 주소로 사용 (${url.trim()})`}
+            checked={includeUrl}
+            onChange={(event) => setIncludeUrl(event.target.checked)}
           />
         </div>
       )}
@@ -182,6 +192,8 @@ export function JobContentInput({
             </span>
             <Button
               type="button"
+              loading={parsing}
+              loadingLabel="공고 분석 중…"
               disabled={
                 busy ||
                 !consent ||
@@ -189,9 +201,7 @@ export function JobContentInput({
                 !body.trim() ||
                 (fromUrl && preview?.url !== url.trim())
               }
-              onClick={() =>
-                onContinue(body, fromUrl ? preview?.url : undefined)
-              }
+              onClick={() => onContinue(body, sourceUrl)}
             >
               <Sparkles aria-hidden size={17} /> AI 분석하기
             </Button>

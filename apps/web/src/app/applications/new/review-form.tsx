@@ -75,7 +75,7 @@ export function ReviewForm({ draft, onChange, onSave, onBack }: Props) {
             label="공고 본문"
             required
             error={errors.rawContent}
-            description="원문을 수정해도 검수 중인 공고 정보은 유지됩니다."
+            description="원문을 수정해도 검수 중인 공고 정보는 유지됩니다."
           >
             <Textarea
               rows={16}

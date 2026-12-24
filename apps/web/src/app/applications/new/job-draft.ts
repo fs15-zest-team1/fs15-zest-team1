@@ -38,6 +38,23 @@ export function emptyDraft(rawContent = '', sourceUrl = '') {
 }
 export type Draft = ReturnType<typeof emptyDraft>;
 
+// Date가 2월 30일 같은 입력을 다음 달로 자동 보정해도 원문과 다르면 거절한다.
+export function localDeadline(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+  const [year, month, day, hour, minute] = value.split(/[-T:]/).map(Number);
+  const date = new Date(value);
+  if (
+    year < 1 ||
+    date.getFullYear() !== year ||
+    date.getMonth() + 1 !== month ||
+    date.getDate() !== day ||
+    date.getHours() !== hour ||
+    date.getMinutes() !== minute
+  )
+    return null;
+  return date;
+}
+
 export function validate(draft: Draft) {
   const errors: Partial<Record<keyof Draft, string>> = {};
   for (const field of ['companyName', 'positionTitle'] as const) {
@@ -58,12 +75,15 @@ export function validate(draft: Draft) {
       !URL.canParse(url))
   )
     errors.sourceUrl = '500자 이내의 HTTP 또는 HTTPS 주소를 입력해 주세요.';
-  if (draft.deadline && !Number.isFinite(Date.parse(draft.deadline)))
+  if (draft.deadline && !localDeadline(draft.deadline))
     errors.deadline = '마감 일시를 확인해 주세요.';
   return errors;
 }
 
 export function reviewedJob(draft: Draft) {
+  const deadline = localDeadline(draft.deadline);
+  if (draft.deadline && !deadline)
+    throw new Error('유효하지 않은 마감 일시입니다.');
   const arrays = Object.fromEntries(
     sectionKeys.map((key) => [
       key,
@@ -83,6 +103,6 @@ export function reviewedJob(draft: Draft) {
     ...job,
     rawContent: draft.rawContent,
     sourceUrl: draft.sourceUrl.trim() || null,
-    deadlineAt: draft.deadline ? new Date(draft.deadline).toISOString() : null,
+    deadlineAt: deadline?.toISOString() ?? null,
   };
 }

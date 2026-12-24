@@ -12,7 +12,7 @@ test('예시 공고 분석은 동의 후 진행하고 검수한 값만 모의 �
   await page.getByRole('button', { name: '공고 불러오기' }).click();
   const parse = page.getByRole('button', { name: 'AI 분석하기' });
   await expect(parse).toBeDisabled();
-  await page.getByRole('checkbox').check();
+  await page.getByRole('checkbox', { name: /AI 분석에 동의/ }).check();
   await parse.click();
   const company = page.getByRole('textbox', { name: '기업명' });
   await expect(company).toHaveValue('오솔지도');
@@ -51,8 +51,9 @@ test('URL 실패 후 본문을 유지하며 누락된 직군을 임의로 지정
   await button('공고 불러오기').click();
   const body = page.getByRole('textbox', { name: '공고 본문' });
   await body.fill('직접 입력한 원문');
-  await page.getByRole('checkbox').check();
+  await page.getByRole('checkbox', { name: /AI 분석에 동의/ }).check();
   await button('AI 분석하기').click();
+  await expect(page.getByRole('textbox', { name: '원문 URL' })).toHaveValue('');
   await button('검수 완료 및 모의 저장').click();
   await expect(page.getByText('직군을 선택해 주세요.')).toBeVisible();
   await button('입력으로 돌아가기').click();
@@ -65,6 +66,75 @@ test('URL 실패 후 본문을 유지하며 누락된 직군을 임의로 지정
   await page.getByRole('option', { name: '기획 · PM' }).click();
   await button('검수 완료 및 모의 저장').click();
   await expect(page.getByRole('heading', { name: /새 회사/ })).toBeVisible();
+});
+
+test('URL 실패 후 선택한 주소와 콜론이 포함된 업무를 보존하고 잘못된 날짜를 저장하지 않는다', async ({
+  page,
+}) => {
+  const url = 'https://jobs.example/7';
+  const body = [
+    '기업명: 예시회사',
+    '포지션: 개발자',
+    '주요 업무',
+    '- 지도 개발',
+    '- 백엔드: 주소 관리',
+    '- 새 기능 개발',
+    '자격 요건: 협업 경험',
+    '마감일: 2027-02-30 18:00',
+  ].join('\n');
+  await page.getByRole('textbox', { name: '채용 공고 URL' }).fill(url);
+  await page.getByRole('button', { name: '공고 불러오기' }).click();
+  await page.getByRole('checkbox', { name: /입력한 URL/ }).check();
+  await page.getByRole('textbox', { name: '공고 본문' }).fill(body);
+  await page.getByRole('checkbox', { name: /AI 분석에 동의/ }).check();
+  await page.getByRole('button', { name: 'AI 분석하기' }).click();
+  await expect(page.getByRole('textbox', { name: '원문 URL' })).toHaveValue(
+    url,
+  );
+  await expect(page.getByRole('textbox', { name: '주요 업무' })).toHaveValue(
+    '지도 개발\n백엔드: 주소 관리\n새 기능 개발',
+  );
+  await expect(page.getByRole('textbox', { name: '자격 요건' })).toHaveValue(
+    '협업 경험',
+  );
+  await expect(page.getByText(/마감 일시를 확인하지 못해/)).toBeVisible();
+  await expect(page.getByLabel('마감 일시 (선택)')).toHaveValue('');
+  await page.getByRole('button', { name: '검수 완료 및 모의 저장' }).click();
+  await expect(page.getByRole('heading', { name: '검수 완료' })).toBeVisible();
+  const jobs = await page.evaluate(() =>
+    Object.keys(sessionStorage)
+      .filter((k) => k.startsWith('zest:dev:review:'))
+      .map((k) => JSON.parse(sessionStorage.getItem(k)!)),
+  );
+  expect(jobs).toMatchObject([
+    { rawContent: body, sourceUrl: url, deadlineAt: null },
+  ]);
+});
+
+test('윤년 마감 일시는 기기 시간대 기준으로 검수하고 저장한다', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: '본문 붙여넣기' }).click();
+  await page
+    .getByRole('textbox', { name: '공고 본문' })
+    .fill('기업명: 예시회사\n포지션: 개발자\n마감일: 2028-02-29 18:00');
+  await page.getByRole('checkbox', { name: /AI 분석에 동의/ }).check();
+  await page.getByRole('button', { name: 'AI 분석하기' }).click();
+  await expect(page.getByLabel('마감 일시 (선택)')).toHaveValue(
+    '2028-02-29T18:00',
+  );
+  await page.getByRole('button', { name: '검수 완료 및 모의 저장' }).click();
+  await expect(page.getByRole('heading', { name: '검수 완료' })).toBeVisible();
+  const data = await page.evaluate(() => {
+    const key = Object.keys(sessionStorage).find((key) =>
+      key.startsWith('zest:dev:review:'),
+    )!;
+    return {
+      deadlineAt: JSON.parse(sessionStorage.getItem(key)!).deadlineAt,
+      expected: new Date(2028, 1, 29, 18).toISOString(),
+    };
+  });
+  expect(data.deadlineAt).toBe(data.expected);
 });
 
 test('작은 화면에서 공고 검수 입력란이 잘리지 않는다', async ({ page }) => {
