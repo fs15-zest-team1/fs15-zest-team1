@@ -33,8 +33,10 @@ export function CalendarView({ schedules, today }: CalendarViewProps) {
   const [pickedKey, setPickedKey] = useState<string>();
   const [pickedId, setPickedId] = useState<string>();
 
+  // 날짜를 직접 고른 동안에는 다른 날짜의 일정을 대신 선택하지 않는다.
   const selected =
-    upcoming.find((schedule) => schedule.id === pickedId) ?? upcoming[0];
+    upcoming.find((schedule) => schedule.id === pickedId) ??
+    (pickedKey ? undefined : upcoming[0]);
   const selectedKey = pickedKey ?? selected?.dateKey;
   const pickedDay = dated.filter((schedule) => schedule.dateKey === pickedKey);
   const [year, month] = monthKey.split('-').map(Number);
@@ -103,6 +105,7 @@ export function CalendarView({ schedules, today }: CalendarViewProps) {
       <div className="min-w-0 space-y-3">
         <UpcomingSchedules
           schedules={upcoming}
+          todayKey={todayKey}
           selectedId={selected?.id}
           onSelect={(schedule) => {
             setPickedId(schedule.id);

@@ -20,7 +20,6 @@ const schedule = (id: string, title: string, scheduledAt: string | null) => ({
   companyName: '모노랩',
   title,
   scheduledAt,
-  dDay: scheduledAt ? 4 : null,
   isCompleted: false,
 });
 
@@ -61,6 +60,8 @@ test('API 일정을 현재 날짜 기준의 회원 셸 화면에 표시', async 
   const upcoming = page.getByRole('region', { name: '다가오는 일정' });
   await expect(upcoming.getByRole('listitem')).toHaveCount(1);
   await expect(upcoming).toContainText('직무 면접');
+  // D-day는 화면의 오늘(01.05) 기준이다.
+  await expect(upcoming).toContainText('D-4');
   await expect(page.getByRole('region', { name: '일시 미정' })).toContainText(
     '결과 발표',
   );
@@ -70,8 +71,8 @@ test('조회 오류면 다시 시도', async ({ page }) => {
   await respond(page, {
     errors: [
       {
-        message: '로그인이 필요합니다',
-        extensions: { code: 'UNAUTHENTICATED' },
+        message: '서버 오류',
+        extensions: { code: 'INTERNAL_SERVER_ERROR' },
       },
     ],
   });

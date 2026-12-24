@@ -1,5 +1,10 @@
 import { cn } from '@/lib/cn';
-import { formatKstMonthDay, formatKstTime, weekdayOf } from './date';
+import {
+  daysBetween,
+  formatKstMonthDay,
+  formatKstTime,
+  weekdayOf,
+} from './date';
 import { type DatedSchedule, formatDDay } from './schedule-selectors';
 import type { ScheduleData } from './types';
 
@@ -8,10 +13,12 @@ const pendingClasses = 'text-caption text-content-secondary';
 
 export function UpcomingSchedules({
   schedules,
+  todayKey,
   selectedId,
   onSelect,
 }: {
   schedules: readonly DatedSchedule[];
+  todayKey: string;
   selectedId?: string;
   onSelect: (schedule: DatedSchedule) => void;
 }) {
@@ -49,11 +56,9 @@ export function UpcomingSchedules({
                 <span className="text-caption text-content-secondary">
                   {schedule.companyName}
                 </span>
-                {schedule.dDay != null && (
-                  <span className="text-caption text-growth-foreground">
-                    {formatDDay(schedule.dDay)}
-                  </span>
-                )}
+                <span className="text-caption text-growth-foreground">
+                  {formatDDay(daysBetween(todayKey, schedule.dateKey))}
+                </span>
               </button>
               {selected && (
                 <p className={pendingClasses}>

@@ -23,7 +23,6 @@ export const CalendarScheduleFragment = graphql(`
     companyName
     title
     scheduledAt
-    dDay
     isCompleted
   }
 `);

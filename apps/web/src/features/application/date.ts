@@ -10,6 +10,11 @@ export function toKstDateKey(value: string | Date): string {
   return kstDate.format(new Date(value));
 }
 
+/** 두 날짜 키(YYYY-MM-DD)의 일수 차이. */
+export function daysBetween(fromKey: string, toKey: string): number {
+  return (Date.parse(toKey) - Date.parse(fromKey)) / 86_400_000;
+}
+
 /** KST 기준 MM.DD. */
 export function formatKstMonthDay(value: string | Date): string {
   return toKstDateKey(value).slice(5).replace('-', '.');

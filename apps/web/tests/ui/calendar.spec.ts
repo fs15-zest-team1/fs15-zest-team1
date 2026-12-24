@@ -37,6 +37,10 @@ test('다가오는 3건, 일시 미정, 지난 일정과 월 이동', async ({ p
     page.getByRole('region', { name: '12월 18일 금요일 · 일정 1개' }),
   ).toContainText('플로우스텝');
 
+  // 예정 일정이 없는 날짜를 고르면 오른쪽 선택을 해제한다.
+  await page.getByRole('button', { name: /^12월 8일/ }).click();
+  await expect(upcoming.getByRole('button', { pressed: true })).toHaveCount(0);
+
   await page.getByRole('button', { name: '다음 달' }).click();
   await expect(page.getByRole('heading', { name: '2027년 1월' })).toBeVisible();
 });
