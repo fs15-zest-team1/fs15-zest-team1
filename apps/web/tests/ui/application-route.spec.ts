@@ -151,3 +151,138 @@ test('저장 중에는 입력을 잠근다', async ({ page }) => {
   await expect(memo).toBeDisabled();
   release();
 });
+
+/** 저장하는 사이 다른 곳에서 지원 건이 종료된 상황. */
+async function mockClosedWhileSaving(page: Page) {
+  let closed = false;
+  await mock(page, (operation) => {
+    if (operation !== 'ApplicationDetailPage') {
+      closed = true;
+      return {
+        errors: [
+          {
+            message: '종료된 지원 건은 변경할 수 없습니다.',
+            extensions: { code: 'APPLICATION_CLOSED' },
+          },
+        ],
+      };
+    }
+    return {
+      data: {
+        application: application({
+          currentStatus: closed ? 'REJECTED' : 'INTERVIEW',
+          isClosed: closed,
+        }),
+      },
+    };
+  });
+}
+
+const closedCases = [
+  {
+    name: '지원 메모',
+    path: `/applications/${id}`,
+    open: '지원 메모',
+    field: (page: Page) => page.getByRole('dialog').getByRole('textbox'),
+  },
+  {
+    name: '일정 편집',
+    path: `/applications/${id}/schedules`,
+    open: '직무 면접 편집',
+    field: (page: Page) => page.getByRole('dialog').getByLabel('일정 이름'),
+  },
+];
+
+for (const { name, path, open, field } of closedCases) {
+  test(`저장 중 종료된 지원 건이면 ${name} 창에 사유와 입력을 남긴다`, async ({
+    page,
+  }) => {
+    await mockClosedWhileSaving(page);
+    await page.goto(path);
+    await page.getByRole('button', { name: open }).click();
+    await field(page).fill('남아야 하는 입력');
+    await page.getByRole('button', { name: '저장' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(page.getByText('종료된 지원 건이에요.')).toBeAttached();
+    await expect(dialog.getByRole('alert')).toContainText(
+      '종료된 지원 건은 변경할 수 없습니다.',
+    );
+    await expect(field(page)).toHaveValue('남아야 하는 입력');
+    await expect(dialog.getByRole('button', { name: '저장' })).toBeDisabled();
+
+    // 닫은 뒤에는 종료 건이므로 다시 여는 버튼이 없다.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: open })).toHaveCount(0);
+  });
+}
+
+test('일정 등록 중 종료되면 창을 유지하고 사유를 보여 준다', async ({
+  page,
+}) => {
+  await mockClosedWhileSaving(page);
+  await page.goto(`/applications/${id}/schedules`);
+  await page.getByRole('button', { name: '일정 등록' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox').click();
+  await page.getByRole('option', { name: '기타' }).click();
+  await dialog.getByLabel('일정 이름').fill('새 일정');
+  await dialog.getByRole('button', { name: '저장' }).click();
+
+  await expect(dialog.getByRole('alert')).toContainText(
+    '종료된 지원 건은 변경할 수 없습니다.',
+  );
+  await expect(dialog.getByLabel('일정 이름')).toHaveValue('새 일정');
+});
+
+test('상태가 먼저 바뀌어 거절되면 고를 수 없게 된 선택을 비운다', async ({
+  page,
+}) => {
+  let status = 'INTERVIEW';
+  await mock(page, (operation) => {
+    if (operation === 'TransitionApplicationStatus') {
+      status = 'ACCEPTED';
+      return {
+        errors: [
+          {
+            message: '허용되지 않는 지원 상태 변경입니다.',
+            extensions: { code: 'INVALID_STATE_TRANSITION' },
+          },
+        ],
+      };
+    }
+    return {
+      data: {
+        application: application({
+          currentStatus: status,
+          isClosed: status === 'ACCEPTED',
+          statusHistories: [
+            {
+              __typename: 'ApplicationStatusHistory',
+              id: status,
+              fromStatus: 'DOC_PASSED',
+              toStatus: status,
+              memo: null,
+              changedAt: '2027-01-02T10:00:00+09:00',
+            },
+          ],
+        }),
+      },
+    };
+  });
+  await page.goto(`/applications/${id}`);
+  await page.getByRole('button', { name: '상태 변경' }).click();
+  await page.getByRole('combobox').click();
+  await page.getByRole('option', { name: '지원 철회' }).click();
+  await page.getByRole('button', { name: '변경', exact: true }).click();
+  await page.getByRole('button', { name: '종료 상태로 변경' }).click();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('alert')).toContainText(
+    '허용되지 않는 지원 상태 변경입니다.',
+  );
+  await expect(
+    dialog.getByRole('button', { name: '정정', exact: true }),
+  ).toBeDisabled();
+});

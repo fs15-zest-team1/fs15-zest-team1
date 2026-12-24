@@ -48,7 +48,8 @@ export function StatusChangeDialog({
   const [pending, setPending] = useState(false);
   // 종료 상태에서는 직전 상태로의 정정만 가능하다.
   const correcting = isClosedStatus(currentStatus);
-  const target = toStatus as ApplicationStatus | '';
+  // 열어 둔 사이 상태가 바뀌면 고를 수 없게 된 선택은 비운 것으로 본다.
+  const target = nextStatuses.find((status) => status === toStatus) ?? '';
 
   const confirmLabel = correcting ? '정정' : '변경';
 
@@ -136,7 +137,7 @@ export function StatusChangeDialog({
                 value: status,
                 label: APPLICATION_STATUS_LABEL[status],
               }))}
-              value={toStatus}
+              value={target}
               onValueChange={setToStatus}
             />
           </FormField>
