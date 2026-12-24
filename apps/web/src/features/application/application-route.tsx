@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClientError } from 'graphql-request';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { useFragment as readFragment } from '@/gql/fragment-masking';
 import { graphqlClient } from '@/lib/graphql-client';
 import { queryKeys } from '@/lib/query-keys';
@@ -161,6 +162,23 @@ export function ApplicationRoute({
     onDelete: (id) =>
       run(() => graphqlClient.request(DeleteScheduleMutation, { id })),
   };
+  // 저장 뒤 다시 읽기에 실패하면 화면이 이전 내용이므로 알린다.
+  const notice = error ? (
+    <InlineFeedback
+      variant="error"
+      title="최신 내용을 불러오지 못했어요."
+      description="지금 보이는 내용은 이전 상태일 수 있어요."
+      actions={
+        <Button
+          variant="secondary"
+          loading={isFetching}
+          onClick={() => void refetch()}
+        >
+          다시 시도
+        </Button>
+      }
+    />
+  ) : undefined;
   // 데이터를 받은 뒤(브라우저)에만 현재 시각을 읽는다.
   const today = new Date().toISOString();
 
@@ -168,6 +186,7 @@ export function ApplicationRoute({
     return (
       <ApplicationSchedules
         {...actions}
+        notice={notice}
         pendingLinks
         application={application}
         job={job}
@@ -178,6 +197,7 @@ export function ApplicationRoute({
   return (
     <ApplicationDetail
       {...actions}
+      notice={notice}
       pendingLinks
       application={application}
       job={job}

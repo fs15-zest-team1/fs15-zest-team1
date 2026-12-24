@@ -138,3 +138,60 @@ test('리스트 보기로 바꾸고 검색·필터하면 API 조건으로 다시
   await expect(page.getByRole('searchbox')).toHaveValue('');
   await expect(page.getByRole('region', { name: '지원 완료' })).toBeVisible();
 });
+
+test('결과 없는 검색을 오래 둔 뒤 지워도 빈 지원함으로 보이지 않는다', async ({
+  page,
+}) => {
+  let release = () => {};
+  let held = Promise.resolve();
+  await page.route('**/graphql', async (route) => {
+    const headers = {
+      'access-control-allow-origin': 'http://127.0.0.1:3105',
+      'access-control-allow-credentials': 'true',
+      'access-control-allow-headers': 'content-type',
+    };
+    if (route.request().method() !== 'POST') {
+      return route.fulfill({ status: 204, headers });
+    }
+    const filter = route.request().postDataJSON().variables?.filter;
+    await held;
+    await route.fulfill({
+      headers,
+      json: {
+        data: {
+          applications: filter
+            ? []
+            : [
+                {
+                  __typename: 'Application',
+                  id: '1',
+                  currentStatus: 'APPLIED',
+                  appliedAt: null,
+                  closedAt: null,
+                  schedules: [],
+                },
+              ],
+          applicationStats: { byStatus: [{ status: 'APPLIED', count: 1 }] },
+        },
+      },
+    });
+  });
+  await page.clock.install();
+  await page.goto('/applications');
+  const search = page.getByRole('searchbox');
+  await search.fill('없는 회사');
+  await page.clock.runFor(500);
+  await expect(page.getByText('조건에 맞는 지원 건이 없어요')).toBeVisible();
+
+  // 조건 없는 목록의 캐시가 지워지는 시간(5분)을 넘긴다.
+  await page.clock.fastForward('06:00');
+  held = new Promise<void>((resolve) => (release = resolve));
+  await search.fill('');
+  await page.clock.runFor(500);
+  await expect(page.getByRole('heading', { name: '전체 지원' })).toBeVisible();
+  await expect(page.getByText('첫 지원을 준비해 볼까요?')).toHaveCount(0);
+  await expect(search).toBeFocused();
+
+  release();
+  await expect(page.getByRole('region', { name: '지원 완료' })).toBeVisible();
+});

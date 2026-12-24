@@ -42,7 +42,7 @@ export function ApplicationList() {
   }, [filters.query]);
 
   const filter = toFilterInput({ ...filters, query: search }, view);
-  const { data, isPending, isFetching, refetch } = useQuery({
+  const { data, isPending, isPlaceholderData, isFetching, refetch } = useQuery({
     queryKey: [...queryKeys.applications, 'list', filter ?? {}],
     queryFn: ({ signal }) =>
       graphqlClient.request({
@@ -63,22 +63,29 @@ export function ApplicationList() {
     </Button>
   );
 
+  // 조건을 바꾼 직후에는 직전 조건의 결과가 남아 있다. 직전이 0건이었다면
+  // 빈 지원함이나 결과 없음으로 판단하지 않고 새 응답을 기다린다.
+  const waiting = isPlaceholderData && data?.applications.length === 0;
+
   if (!filter) {
     if (isPending) return <ApplicationBoardLoading />;
     // 다시 불러오기에 실패해도 이미 받은 목록은 그대로 보여 준다.
     if (!data) return <ApplicationBoardError action={retry} />;
-    if (data.applications.length === 0) return <ApplicationBoardEmpty />;
+    if (data.applications.length === 0 && !waiting) {
+      return <ApplicationBoardEmpty />;
+    }
   }
 
   const applications =
-    data &&
-    readFragment(ApplicationCardFragment, data.applications).map(
-      (application) => ({ ...application, ...PENDING_JOB_POSTING }),
-    );
+    data && !waiting
+      ? readFragment(ApplicationCardFragment, data.applications).map(
+          (application) => ({ ...application, ...PENDING_JOB_POSTING }),
+        )
+      : undefined;
 
   function renderResult() {
     if (!applications) {
-      return isPending ? (
+      return isPending || waiting ? (
         <ApplicationBoardLoading />
       ) : (
         <ApplicationBoardError action={retry} />
