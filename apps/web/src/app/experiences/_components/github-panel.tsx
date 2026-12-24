@@ -32,7 +32,12 @@ export function GithubPanel() {
   const [status, setStatus] = useState(preview);
   const [duplicateOpen, setDuplicateOpen] = useState(preview === 'duplicate');
   const [keptDuplicate, setKeptDuplicate] = useState(false);
-  const existing = findBySourceUrl(url);
+  const [extractedUrl, setExtractedUrl] = useState(
+    preview === 'success' || preview === 'duplicate' || preview === 'error'
+      ? MOCK_GITHUB_URL
+      : null,
+  );
+  const existingResult = findBySourceUrl(extractedUrl ?? url);
 
   const githubReadOnly = loginMode === 'github';
 
@@ -65,26 +70,36 @@ export function GithubPanel() {
       return;
     }
     setDraft(null);
-    if (value.includes('duplicate') || existing) {
+    const nextUrl = url.trim();
+    if (value.includes('duplicate') || findBySourceUrl(nextUrl)) {
+      setExtractedUrl(nextUrl);
       setStatus('duplicate');
       setDuplicateOpen(true);
       return;
     }
+    setExtractedUrl(nextUrl);
+    setKeptDuplicate(false);
     setStatus('success');
   }
 
   function continueReview(duplicate: boolean) {
+    // A remaining draft means no new extraction happened on this screen.
+    const reviewUrl = (
+      (draft?.sourceType === 'GITHUB' && draft.sourceUrl) ||
+      extractedUrl ||
+      MOCK_GITHUB_URL
+    ).trim();
     setDraft(
       draft?.sourceType === 'GITHUB'
         ? {
             ...draft,
             githubDuplicate: duplicate,
-            sourceUrl: url,
+            sourceUrl: reviewUrl,
           }
         : {
             ...GITHUB_REVIEW_DRAFT,
             githubDuplicate: duplicate,
-            sourceUrl: url,
+            sourceUrl: reviewUrl,
           },
     );
     router.push(
@@ -243,11 +258,11 @@ export function GithubPanel() {
                 <InlineFeedback
                   title="이미 저장한 경험이 있어요."
                   actions={
-                    existing ? (
+                    existingResult ? (
                       <Button
                         variant="secondary"
                         onClick={() =>
-                          router.push(`/experiences/${existing.id}/edit`)
+                          router.push(`/experiences/${existingResult.id}/edit`)
                         }
                       >
                         기존 경험 보기
@@ -303,12 +318,12 @@ export function GithubPanel() {
         description="이 저장소로 저장한 경험을 확인하거나, 추출한 내용을 이어서 검수할 수 있어요."
         actions={
           <>
-            {existing && (
+            {existingResult && (
               <Button
                 variant="secondary"
                 onClick={() => {
                   setDuplicateOpen(false);
-                  router.push(`/experiences/${existing.id}/edit`);
+                  router.push(`/experiences/${existingResult.id}/edit`);
                 }}
               >
                 기존 경험 보기

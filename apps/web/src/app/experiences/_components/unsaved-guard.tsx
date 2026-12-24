@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -15,6 +16,40 @@ import { Button } from '@/components/ui/button';
 const UnsavedLeaveContext = createContext<((href: string) => void) | null>(
   null,
 );
+
+const UNSAVED_GUARD_KEY = 'expUnsavedGuard';
+
+function currentHref() {
+  return `${window.location.pathname}${window.location.search}${window.location.hash}`;
+}
+
+function hasGuardState() {
+  return Boolean(
+    window.history.state &&
+    typeof window.history.state === 'object' &&
+    UNSAVED_GUARD_KEY in window.history.state,
+  );
+}
+
+function pushGuardState() {
+  const state =
+    window.history.state && typeof window.history.state === 'object'
+      ? { ...window.history.state, [UNSAVED_GUARD_KEY]: true }
+      : { [UNSAVED_GUARD_KEY]: true };
+  window.history.pushState(state, '', currentHref());
+}
+
+// Replaces the guard entry on intentional leave so it does not linger in history.
+export function useLeave() {
+  const router = useRouter();
+  return useCallback(
+    (href: string) => {
+      if (hasGuardState()) router.replace(href);
+      else router.push(href);
+    },
+    [router],
+  );
+}
 
 export function useRequestLeave() {
   const requestLeave = useContext(UnsavedLeaveContext);
@@ -31,22 +66,32 @@ export function UnsavedGuard({
   dirty: boolean;
   children?: ReactNode;
 }) {
-  const router = useRouter();
+  const leave = useLeave();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const [pendingBack, setPendingBack] = useState(false);
+  const allowLeaveRef = useRef(false);
+  const dirtyRef = useRef(dirty);
+
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
 
   const requestLeave = useCallback(
     (href: string) => {
       if (!dirty) {
-        router.push(href);
+        leave(href);
         return;
       }
       setPendingHref(href);
     },
-    [dirty, router],
+    [dirty, leave],
   );
 
   useEffect(() => {
     if (!dirty) return;
+
+    allowLeaveRef.current = false;
+    if (!hasGuardState()) pushGuardState();
 
     function handleBeforeUnload(event: BeforeUnloadEvent) {
       event.preventDefault();
@@ -54,6 +99,9 @@ export function UnsavedGuard({
     }
 
     function handleClick(event: MouseEvent) {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+        return;
+      }
       const target = event.target;
       if (!(target instanceof Element)) return;
       const anchor = target.closest('a');
@@ -66,35 +114,56 @@ export function UnsavedGuard({
       setPendingHref(href);
     }
 
+    function handlePopState() {
+      if (allowLeaveRef.current || !dirtyRef.current) return;
+      pushGuardState();
+      setPendingBack(true);
+    }
+
     window.addEventListener('beforeunload', handleBeforeUnload);
     document.addEventListener('click', handleClick, true);
+    window.addEventListener('popstate', handlePopState);
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
       document.removeEventListener('click', handleClick, true);
+      window.removeEventListener('popstate', handlePopState);
     };
   }, [dirty]);
+
+  function closeDialog() {
+    setPendingHref(null);
+    setPendingBack(false);
+  }
+
+  function confirmLeave() {
+    const href = pendingHref;
+    const goBack = pendingBack;
+    closeDialog();
+    if (href) {
+      allowLeaveRef.current = true;
+      leave(href);
+      return;
+    }
+    if (goBack) {
+      allowLeaveRef.current = true;
+      window.history.go(-2);
+    }
+  }
 
   return (
     <UnsavedLeaveContext.Provider value={requestLeave}>
       {children}
       <AlertDialog
-        open={pendingHref != null}
+        open={pendingHref != null || pendingBack}
         onOpenChange={(open) => {
-          if (!open) setPendingHref(null);
+          if (!open) closeDialog();
         }}
         trigger={<span className="hidden" />}
         title="저장하지 않은 변경이 있어요"
         description="이 페이지를 나가면 작성 중인 내용이 사라질 수 있어요."
         actions={
           <AlertDialogAction asChild>
-            <Button
-              onClick={() => {
-                if (pendingHref) router.push(pendingHref);
-                setPendingHref(null);
-              }}
-            >
-              나가기
-            </Button>
+            <Button onClick={confirmLeave}>나가기</Button>
           </AlertDialogAction>
         }
       />

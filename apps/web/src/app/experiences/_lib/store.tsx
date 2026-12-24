@@ -51,7 +51,7 @@ export function ExperienceStoreProvider({ children }: { children: ReactNode }) {
         result: nextDraft.result.trim(),
         listSummary: `${nextDraft.situation.trim()}\n${nextDraft.result.trim()}`,
         sourceType: nextDraft.sourceType,
-        sourceUrl: nextDraft.sourceUrl,
+        sourceUrl: nextDraft.sourceUrl?.trim() || null,
         projectKind: nextDraft.projectKind,
         tagIds: [...nextDraft.tagIds],
         connectedMaterials: id
@@ -81,10 +81,12 @@ export function ExperienceStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const findBySourceUrl = useCallback(
-    (url: string) =>
-      experiences.find(
-        (item) => item.sourceUrl && item.sourceUrl === url.trim(),
-      ),
+    (url: string) => {
+      const normalized = url.trim();
+      return experiences.find(
+        (item) => item.sourceUrl && item.sourceUrl.trim() === normalized,
+      );
+    },
     [experiences],
   );
 

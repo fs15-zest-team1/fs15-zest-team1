@@ -19,13 +19,20 @@ import type {
   CreateMethod,
   ExperienceDraft,
   ExperienceFormErrors,
+  ExperienceSourceType,
 } from '../_lib/types';
 import { hasFormErrors, validateExperienceDraft } from '../_lib/validation';
 import { ExperienceForm } from './experience-form';
 import { GithubPanel } from './github-panel';
 import { InterviewPanel } from './interview-panel';
 import { TagPanel } from './tag-panel';
-import { UnsavedGuard } from './unsaved-guard';
+import { UnsavedGuard, useLeave } from './unsaved-guard';
+
+const METHOD_SOURCE: Record<CreateMethod, ExperienceSourceType> = {
+  manual: 'MANUAL',
+  interview: 'INTERVIEW_CHAT',
+  github: 'GITHUB',
+};
 
 const METHODS: {
   id: CreateMethod;
@@ -55,6 +62,7 @@ const METHODS: {
 
 export function CreateExperienceView() {
   const router = useRouter();
+  const leave = useLeave();
   const searchParams = useSearchParams();
   const method = parseMethod(searchParams.get('method'));
   const reviewing = searchParams.get('review') === '1';
@@ -76,7 +84,7 @@ export function CreateExperienceView() {
         tagIds: ['tag-api', 'tag-error'],
       };
     }
-    if (reviewing && draft) return draft;
+    if (reviewing && draft?.sourceType === METHOD_SOURCE[method]) return draft;
     if (reviewing && method === 'github') {
       return {
         ...GITHUB_REVIEW_DRAFT,
@@ -142,10 +150,10 @@ export function CreateExperienceView() {
     saveExperience(form);
     setDraft(null);
     if (isInternalPath(returnTo)) {
-      router.push(returnTo);
+      leave(returnTo);
       return;
     }
-    router.push('/experiences');
+    leave('/experiences');
   }
 
   if (showInterview) return <InterviewPanel />;
@@ -160,7 +168,7 @@ export function CreateExperienceView() {
           title="경험 등록·검수"
           description={
             connectCoverLetterId
-              ? '저장하면 현재 자기소개서 문항에 이 경험이 연결됩니다. 저장 후 작성 중이던 문항으로 돌아갑니다.'
+              ? '저장하면 내 경험에 추가되고, 작성 중이던 문항으로 돌아갑니다. 자기소개서 문항 연결은 이후 연동에서 처리합니다.'
               : '추출한 STAR 초안을 확인하고 내 경험에 저장하세요.'
           }
           descriptionSize="small"

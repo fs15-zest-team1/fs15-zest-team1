@@ -15,11 +15,12 @@ import type { ExperienceDraft, ExperienceFormErrors } from '../_lib/types';
 import { hasFormErrors, validateExperienceDraft } from '../_lib/validation';
 import { ExperienceForm } from './experience-form';
 import { TagPanel } from './tag-panel';
-import { UnsavedGuard } from './unsaved-guard';
+import { UnsavedGuard, useLeave } from './unsaved-guard';
 
 export function EditExperienceView() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const leave = useLeave();
   const searchParams = useSearchParams();
   const { getExperience, saveExperience, deleteExperience } =
     useExperienceStore();
@@ -61,7 +62,7 @@ export function EditExperienceView() {
   );
   const [recommendFailed, setRecommendFailed] = useState(tagRecommendFail);
   const [deleting, setDeleting] = useState(false);
-  const [baseline] = useState(form);
+  const [baseline, setBaseline] = useState(form);
 
   const dirty = useMemo(() => {
     if (!form || !baseline) return false;
@@ -93,7 +94,8 @@ export function EditExperienceView() {
     setErrors(nextErrors);
     if (hasFormErrors(nextErrors)) return;
     saveExperience(form, experienceId);
-    router.push('/experiences');
+    setBaseline(form);
+    leave('/experiences');
   }
 
   return (

@@ -108,9 +108,12 @@ export function DateField({
         {...props}
         id={fieldId}
         type="button"
+        role="combobox"
         disabled={disabled}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-controls={open ? `${fieldId}-dialog` : undefined}
+        aria-invalid={isInvalid || undefined}
         onClick={() => {
           if (disabled) return;
           if (selected) setCursor(selected);
@@ -135,6 +138,7 @@ export function DateField({
       </button>
       {open && !disabled && (
         <div
+          id={`${fieldId}-dialog`}
           role="dialog"
           aria-label="날짜 선택"
           className="absolute z-20 mt-2 w-[280px] rounded-card border border-line bg-surface-default p-3 shadow-lg"
