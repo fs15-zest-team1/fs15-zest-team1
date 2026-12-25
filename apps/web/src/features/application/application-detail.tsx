@@ -57,6 +57,8 @@ export type ApplicationDetailProps = ScheduleActions & {
   onDeleteApplication?: () => void;
   /** 공고·자소서·갭 분석·면접 화면이 아직 없는 실제 경로에서 켠다. */
   pendingLinks?: boolean;
+  /** 화면 제목 아래에 붙이는 알림. */
+  notice?: ReactNode;
 };
 
 const linkClasses =
@@ -141,6 +143,7 @@ export function ApplicationDetail({
   onSaveNotes,
   onDeleteApplication,
   pendingLinks = false,
+  notice,
   ...scheduleActions
 }: ApplicationDetailProps) {
   const { id, currentStatus, isClosed, notes, statusHistories } = application;
@@ -216,6 +219,7 @@ export function ApplicationDetail({
             </div>
           }
         />
+        {notice}
         {isClosed && (
           <InlineFeedback
             title="종료된 지원 건이에요."
@@ -304,23 +308,22 @@ export function ApplicationDetail({
                 id="schedules"
                 title="전형 일정"
                 action={
-                  !isClosed && (
-                    <ScheduleFormDialog
-                      {...scheduleActions}
-                      subtitle={subtitle}
-                      todayKey={todayKey}
-                      trigger={
-                        <Button
-                          variant="tertiary"
-                          size="compact"
-                          className="-my-1 -mr-3.5 [&>span]:gap-1.5"
-                          trailingIcon={<Plus />}
-                        >
-                          일정 등록
-                        </Button>
-                      }
-                    />
-                  )
+                  <ScheduleFormDialog
+                    closed={isClosed}
+                    {...scheduleActions}
+                    subtitle={subtitle}
+                    todayKey={todayKey}
+                    trigger={
+                      <Button
+                        variant="tertiary"
+                        size="compact"
+                        className="-my-1 -mr-3.5 [&>span]:gap-1.5"
+                        trailingIcon={<Plus />}
+                      >
+                        일정 등록
+                      </Button>
+                    }
+                  />
                 }
               />
               {next ? (
@@ -360,23 +363,22 @@ export function ApplicationDetail({
                 id="history"
                 title="상태 이력"
                 action={
-                  !isClosed && (
-                    <NotesDialog
-                      subtitle={subtitle}
-                      notes={notes ?? ''}
-                      onSave={onSaveNotes}
-                      trigger={
-                        <Button
-                          variant="tertiary"
-                          size="compact"
-                          className="-my-1 -mr-3.5 [&>span]:gap-1.5"
-                          trailingIcon={<Plus />}
-                        >
-                          지원 메모
-                        </Button>
-                      }
-                    />
-                  )
+                  <NotesDialog
+                    closed={isClosed}
+                    subtitle={subtitle}
+                    notes={notes ?? ''}
+                    onSave={onSaveNotes}
+                    trigger={
+                      <Button
+                        variant="tertiary"
+                        size="compact"
+                        className="-my-1 -mr-3.5 [&>span]:gap-1.5"
+                        trailingIcon={<Plus />}
+                      >
+                        지원 메모
+                      </Button>
+                    }
+                  />
                 }
               />
               {notes && (

@@ -2,7 +2,7 @@
 
 - **디자인 정본**: Figma `Zest — Design Handoff` (`IA v1.1` · `UI Flow v1.1` · 대표 화면 42개 `SCR-*`, 미채택 `SCR-AUTH-005` 제외)
 - **단일 책임**: `apps/web` URL 경로 체계, 역할별 내비게이션·리다이렉트, URL을 유지하는 오버레이(Drawer/Modal)·인라인 화면 규칙, 공통 로딩·SSE·이탈 방지 UX의 유일한 정본입니다. (`returnTo`, 면접 피드백 `deepLinkPath`의 경로 기준)
-- **비고**: 비즈니스 상태 규칙(종료 잠금·삭제된 경험·Stale)은 [`docs/01_SPEC.md`](./01_SPEC.md) 4장, 에러 코드별 UI 패턴은 [`docs/03_API_CONTRACT.md`](./03_API_CONTRACT.md) 2.2절을 따릅니다. (`dashboardSummary` 등 API 표현 세부 정합성은 [`docs/04_DECISIONS.md`](./04_DECISIONS.md) `OPEN-15` 참조)
+- **비고**: 비즈니스 상태 규칙(종료 잠금·삭제된 경험·Stale)은 [`docs/01_SPEC.md`](./01_SPEC.md) 4장, 에러 코드별 UI 패턴은 [`docs/03_API_CONTRACT.md`](./03_API_CONTRACT.md) 2.2절을 따릅니다. 별도 대시보드 화면은 두지 않고 지원 현황은 지원함에서, 다가오는 일정은 내 일정에서 표시합니다(대상 기준은 `01_SPEC.md` 4.5).
 
 ---
 

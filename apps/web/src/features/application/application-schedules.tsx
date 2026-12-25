@@ -2,6 +2,7 @@
 
 import { CalendarDays, ChevronRight, Clock } from 'lucide-react';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Breadcrumb } from '@/components/layout/breadcrumb';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -34,6 +35,8 @@ export type ApplicationSchedulesProps = ScheduleActions & {
   today: string;
   /** 개인 공고 화면이 아직 없는 실제 경로에서 켠다. */
   pendingLinks?: boolean;
+  /** 화면 제목 아래에 붙이는 알림. */
+  notice?: ReactNode;
 };
 
 const linkClasses =
@@ -50,6 +53,7 @@ export function ApplicationSchedules({
   job,
   today,
   pendingLinks = false,
+  notice,
   ...actions
 }: ApplicationSchedulesProps) {
   const { id, isClosed } = application;
@@ -98,14 +102,14 @@ export function ApplicationSchedules({
           description={subtitle}
           descriptionSize="small"
           actions={
-            !isClosed && (
-              <ScheduleFormDialog
-                {...form}
-                trigger={<Button>일정 등록</Button>}
-              />
-            )
+            <ScheduleFormDialog
+              closed={isClosed}
+              {...form}
+              trigger={<Button>일정 등록</Button>}
+            />
           }
         />
+        {notice}
         {isClosed && (
           <InlineFeedback
             title="종료된 지원 건이에요."
@@ -177,23 +181,22 @@ export function ApplicationSchedules({
                                 ? schedule.locationOrLink
                                 : '확정된 일시가 없어요.'}
                             </span>
-                            {!isClosed && (
-                              <ScheduleFormDialog
-                                {...form}
-                                schedule={schedule}
-                                trigger={
-                                  <Button
-                                    variant="tertiary"
-                                    size="compact"
-                                    aria-label={`${schedule.title} 편집`}
-                                    className="-mr-3.5 [&>span]:gap-[5px]"
-                                    trailingIcon={<ChevronRight />}
-                                  >
-                                    편집
-                                  </Button>
-                                }
-                              />
-                            )}
+                            <ScheduleFormDialog
+                              closed={isClosed}
+                              {...form}
+                              schedule={schedule}
+                              trigger={
+                                <Button
+                                  variant="tertiary"
+                                  size="compact"
+                                  aria-label={`${schedule.title} 편집`}
+                                  className="-mr-3.5 [&>span]:gap-[5px]"
+                                  trailingIcon={<ChevronRight />}
+                                >
+                                  편집
+                                </Button>
+                              }
+                            />
                           </div>
                         )}
                       </li>

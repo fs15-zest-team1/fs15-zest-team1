@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 test('공개 및 회원 공고에서 동일한 콘텐츠를 Shell로 조합', async ({ page }) => {
   await page.goto('/ui-preview/layouts?variant=public');
@@ -149,4 +149,65 @@ test('회원 셸의 서비스 메뉴 경로와 현재 위치', async ({ page }) 
   await expect(
     sidebar.getByRole('button', { name: '서지안 내 계정' }),
   ).toBeVisible();
+});
+
+async function openMenu(page: Page) {
+  await page.getByRole('button', { name: '메뉴 열기' }).click();
+  return page.getByRole('dialog', { name: '메뉴' });
+}
+
+test('좁은 화면에서는 사이드바 대신 메뉴 서랍으로 이동', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/experiences');
+  await expect(
+    page.getByRole('complementary', { name: '회원 작업 공간' }),
+  ).toBeHidden();
+
+  // 같은 화면에 머무는 링크여도 서랍은 닫힌다.
+  let drawer = await openMenu(page);
+  const current = drawer.getByRole('link', { name: '내 경험' });
+  await expect(current).toHaveAttribute('aria-current', 'page');
+  await current.click();
+  await expect(drawer).toBeHidden();
+
+  drawer = await openMenu(page);
+  await drawer.getByRole('link', { name: '지원함' }).click();
+  await expect(page).toHaveURL(/\/applications$/);
+});
+
+test('메뉴를 연 채 화면을 넓히면 서랍을 닫는다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/experiences');
+  const drawer = await openMenu(page);
+  await expect(drawer).toBeVisible();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(drawer).toBeHidden();
+  await expect(
+    page.getByRole('complementary', { name: '회원 작업 공간' }),
+  ).toBeVisible();
+});
+
+test('저장하지 않은 편집 중 메뉴를 고르면 서랍을 닫고 확인창만 보인다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/experiences/exp-1/edit');
+  const title = page.getByRole('textbox', { name: /제목/ });
+  await title.fill('고친 제목');
+
+  const drawer = await openMenu(page);
+  await drawer.getByRole('link', { name: '지원함' }).click();
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm).toBeVisible();
+  // 확인창이 뒤를 가려 역할로는 서랍이 늘 안 보이므로 DOM에서 확인한다.
+  await expect(page.locator('[data-mobile-menu]')).toHaveCount(0);
+
+  await confirm.getByRole('button', { name: '취소' }).click();
+  await expect(title).toHaveValue('고친 제목');
+
+  await openMenu(page);
+  await drawer.getByRole('link', { name: '지원함' }).click();
+  await confirm.getByRole('button', { name: '나가기' }).click();
+  await expect(page).toHaveURL(/\/applications$/);
 });

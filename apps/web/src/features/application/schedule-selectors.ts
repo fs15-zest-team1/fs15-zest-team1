@@ -1,7 +1,7 @@
 import { toKstDateKey } from './date';
 import type { ScheduleData } from './types';
 
-// 팀 답변 전(OPEN-15) 협의안이다. 확정되면 이 값을 바꾼다.
+// 다가오는 일정 기준 (docs/01_SPEC.md 4.5).
 export const UPCOMING_SCHEDULE_LIMIT = 3;
 export const UPCOMING_EXCLUDES_CLOSED = true;
 

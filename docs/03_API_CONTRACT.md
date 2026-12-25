@@ -812,7 +812,7 @@ input UpdateScheduleInput {
 
 type DashboardSummary {
   applicationStats: ApplicationStats!
-  upcomingSchedules: [ApplicationSchedule!]!  # scheduled_at IS NOT NULL 확정 임박 일정
+  upcomingSchedules: [ApplicationSchedule!]!  # 확정 임박 일정 (대상 기준: 01_SPEC 4.5)
   undecidedSchedules: [ApplicationSchedule!]! # scheduled_at IS NULL 일시 미정 일정 별도 분리
   expiringCertifications: [Certification!]!   # P1: 만료 30일 이내 스펙 (해당 항목 없으면 [])
 }
