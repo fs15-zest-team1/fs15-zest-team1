@@ -137,6 +137,64 @@ test('윤년 마감 일시는 기기 시간대 기준으로 검수하고 저장�
   expect(data.deadlineAt).toBe(data.expected);
 });
 
+for (const method of ['URL', '붙여넣기']) {
+  test(`${method} 본문은 자르지 않고 15,000자로 줄이면 분석할 수 있다`, async ({
+    page,
+  }) => {
+    if (method === 'URL') {
+      await page.getByRole('button', { name: '예시 채우기' }).click();
+      await page.getByRole('button', { name: '공고 불러오기' }).click();
+    } else {
+      await page.getByRole('button', { name: '본문 붙여넣기' }).click();
+    }
+    const body = page.getByRole('textbox', { name: '공고 본문' });
+    const parse = page.getByRole('button', { name: 'AI 분석하기' });
+    const limit = '가'.repeat(14999) + '🍋';
+    await body.fill(limit + '끝');
+    await page.getByRole('checkbox', { name: /AI 분석에 동의/ }).check();
+    await expect(body).toHaveValue(limit + '끝');
+    await expect(page.getByText(/본문을 15,000자 이내로/)).toBeVisible();
+    await expect(parse).toBeDisabled();
+    await body.fill(limit);
+    await expect(parse).toBeEnabled();
+    await parse.click();
+    await expect(
+      page.getByRole('heading', { name: '공고 검수' }),
+    ).toBeVisible();
+    await expect(body).toHaveValue(limit);
+  });
+}
+
+test('같은 저장을 연속 요청해도 한 번 저장하고 별도 등록은 허용한다', async ({
+  page,
+}) => {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    await page.getByRole('button', { name: '예시 채우기' }).click();
+    await page.getByRole('button', { name: '공고 불러오기' }).click();
+    await page.getByRole('checkbox', { name: /AI 분석에 동의/ }).check();
+    await page.getByRole('button', { name: 'AI 분석하기' }).click();
+    await page
+      .getByRole('button', { name: '검수 완료 및 모의 저장' })
+      .evaluate((button) => {
+        const form = button.closest('form')!;
+        form.requestSubmit();
+        form.requestSubmit();
+      });
+    await expect(
+      page.getByRole('heading', { name: '검수 완료' }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () =>
+          Object.keys(sessionStorage).filter((key) =>
+            key.startsWith('zest:dev:review:'),
+          ).length,
+      ),
+    ).toBe(attempt);
+    await page.getByRole('button', { name: '다른 공고 등록' }).click();
+  }
+});
+
 test('작은 화면에서 공고 검수 입력란이 잘리지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: '수동 등록' }).click();

@@ -15,7 +15,7 @@ type Props = {
   onContinue: (text: string, sourceUrl?: string) => void;
   onManual: (text: string, url?: string) => void;
   parsing: boolean;
-  maxCharacters?: number;
+  maxCharacters: number;
 };
 
 export function JobContentInput({
@@ -37,7 +37,8 @@ export function JobContentInput({
   const sourceUrl = fromUrl || (failed && includeUrl) ? url.trim() : undefined;
   const body = fromUrl ? (preview?.text ?? '') : pasted;
   const count = Array.from(body).length;
-  const overLimit = maxCharacters != null && count > maxCharacters;
+  const overLimit = count > maxCharacters;
+  const limit = maxCharacters.toLocaleString('ko-KR');
 
   async function extract() {
     if (busy || !url.trim()) return;
@@ -168,14 +169,19 @@ export function JobContentInput({
                 : '담당 업무, 자격 요건, 우대 사항이 포함된 내용을 입력해 주세요.'
             }
             error={
-              overLimit ? '입력 가능한 글자 수를 초과했습니다.' : undefined
+              overLimit
+                ? `본문을 ${limit}자 이내로 줄인 뒤 AI 분석을 요청해 주세요.`
+                : undefined
             }
           >
             <Textarea
               rows={10}
-              readOnly={fromUrl}
               value={body}
-              onChange={(event) => setPasted(event.target.value)}
+              onChange={(event) => {
+                const text = event.target.value;
+                if (fromUrl && preview) setPreview({ ...preview, text });
+                else setPasted(text);
+              }}
             />
           </FormField>
           <Checkbox
@@ -185,10 +191,7 @@ export function JobContentInput({
           />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-body-small text-content-secondary">
-              {count.toLocaleString('ko-KR')}
-              {maxCharacters != null &&
-                ' / ' + maxCharacters.toLocaleString('ko-KR')}
-              자
+              {count.toLocaleString('ko-KR')} / {limit}자
             </span>
             <Button
               type="button"

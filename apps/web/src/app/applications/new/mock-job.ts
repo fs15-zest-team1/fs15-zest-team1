@@ -1,5 +1,6 @@
 import { emptyDraft, localDeadline, roles, type Section } from './job-draft';
 
+export const mockParseMaxCharacters = 15_000;
 export const exampleUrl = 'https://jobs.example.com/zest/frontend';
 export const exampleText = `기업명: 오솔지도
 포지션: 프론트엔드 개발자

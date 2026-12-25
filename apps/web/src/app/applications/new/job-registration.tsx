@@ -11,7 +11,11 @@ import { AlertDialog, AlertDialogAction } from '@/components/ui/dialog';
 import { JobContentInput } from './job-content-input';
 import { ReviewForm } from './review-form';
 import { emptyDraft, reviewedJob, roles, type Draft } from './job-draft';
-import { extractExample, parseExample } from './mock-job';
+import {
+  extractExample,
+  mockParseMaxCharacters,
+  parseExample,
+} from './mock-job';
 
 type Exit = { back: true } | { href: string };
 
@@ -22,6 +26,7 @@ export function JobRegistration() {
   const [exit, setExit] = useState<Exit>();
   const [saved, setSaved] = useState<ReturnType<typeof reviewedJob>>();
   const [version, setVersion] = useState(0);
+  const saveStarted = useRef(false);
   const heading = useRef<HTMLDivElement>(null);
   const parsing = useMutation({
     mutationFn: ({ text, url }: { text: string; url?: string }) =>
@@ -82,7 +87,8 @@ export function JobRegistration() {
     });
   }
   function save() {
-    if (!draft) return;
+    if (!draft || saveStarted.current) return;
+    saveStarted.current = true;
     try {
       const job = reviewedJob(draft);
       sessionStorage.setItem(
@@ -94,6 +100,7 @@ export function JobRegistration() {
       setNotice('');
       top();
     } catch {
+      saveStarted.current = false;
       setNotice(
         '저장할 수 없어요. 입력 내용과 브라우저 저장 권한을 확인해 주세요.',
       );
@@ -132,6 +139,7 @@ export function JobRegistration() {
           <fieldset disabled={parsing.isPending} className="min-w-0">
             <JobContentInput
               key={version}
+              maxCharacters={mockParseMaxCharacters}
               parsing={parsing.isPending}
               extractText={extractExample}
               onManual={(text, url) => {
@@ -177,6 +185,7 @@ export function JobRegistration() {
           <Button
             trailingIcon={<ArrowRight />}
             onClick={() => {
+              saveStarted.current = false;
               setSaved(undefined);
               setVersion((v) => v + 1);
               top();
