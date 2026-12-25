@@ -1,0 +1,120 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { env } from '../env.js';
+import type { UserRow } from '../user/user.repository.js';
+import { AuthRepository, type AuthTransaction } from './auth.repository.js';
+import type { OAuthProfile } from './oauth-providers.js';
+
+export const ACCESS_TOKEN_SECONDS = 15 * 60;
+export const REFRESH_TOKEN_MS = 14 * 24 * 60 * 60 * 1000;
+
+const adminEmails = env.ADMIN_EMAILS.split(',')
+  .map((email) => email.trim().toLowerCase())
+  .filter(Boolean);
+
+const hashToken = (token: string) =>
+  createHash('sha256').update(token).digest('hex');
+
+export class EmailInUseError extends Error {}
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly repo: AuthRepository,
+    private readonly jwt: JwtService,
+  ) {}
+
+  login(
+    profile: OAuthProfile,
+    userAgent?: string,
+  ): Promise<{ user: UserRow; refreshToken: string }> {
+    return this.repo.transaction(async (tx) => {
+      const user = await this.findOrCreateUser(tx, {
+        ...profile,
+        email: profile.email.toLowerCase(),
+      });
+      const { refreshToken } = await this.issueRefreshToken(
+        tx,
+        user.id,
+        randomUUID(),
+        userAgent,
+      );
+      return { user, refreshToken };
+    });
+  }
+
+  refresh(
+    token: string,
+    userAgent?: string,
+  ): Promise<{ accessToken: string; refreshToken: string } | null> {
+    return this.repo.transaction(async (tx) => {
+      const current = await this.repo.lockRefreshToken(tx, hashToken(token));
+      if (!current) return null;
+      if (current.revokedAt) {
+        await this.repo.revokeFamily(tx, current.familyId);
+        return null;
+      }
+      if (current.expiresAt <= new Date()) return null;
+      const user = await this.repo.findActiveUser(tx, current.userId);
+      if (!user) return null;
+
+      const next = await this.issueRefreshToken(
+        tx,
+        user.id,
+        current.familyId,
+        userAgent,
+      );
+      await this.repo.replaceRefreshToken(tx, current.id, next.id);
+      const accessToken = await this.jwt.signAsync({
+        sub: user.id,
+        role: user.role,
+      });
+      return { accessToken, refreshToken: next.refreshToken };
+    });
+  }
+
+  logout(token: string): Promise<void> {
+    return this.repo.transaction(async (tx) => {
+      const current = await this.repo.lockRefreshToken(tx, hashToken(token));
+      if (current) await this.repo.revokeFamily(tx, current.familyId);
+    });
+  }
+
+  private async findOrCreateUser(
+    tx: AuthTransaction,
+    profile: OAuthProfile,
+  ): Promise<UserRow> {
+    const existing = await this.repo.findUserByAccount(tx, profile);
+    if (existing) {
+      if (profile.providerUsername)
+        await this.repo.updateProviderUsername(
+          tx,
+          existing.id,
+          profile.providerUsername,
+        );
+      return existing;
+    }
+    if (await this.repo.existsActiveEmail(tx, profile.email))
+      throw new EmailInUseError();
+    const role = adminEmails.includes(profile.email) ? 'ADMIN' : 'USER';
+    return this.repo.createUser(tx, profile, role);
+  }
+
+  private async issueRefreshToken(
+    tx: AuthTransaction,
+    userId: string,
+    familyId: string,
+    userAgent?: string,
+  ): Promise<{ id: string; refreshToken: string }> {
+    const refreshToken = randomBytes(32).toString('base64url');
+    const id = await this.repo.insertRefreshToken(tx, {
+      userId,
+      familyId,
+      tokenHash: hashToken(refreshToken),
+      expiresAt: new Date(Date.now() + REFRESH_TOKEN_MS),
+      userAgent: userAgent?.slice(0, 255),
+    });
+    return { id, refreshToken };
+  }
+}
