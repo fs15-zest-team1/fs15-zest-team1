@@ -63,6 +63,42 @@ export class ScheduleService {
     });
   }
 
+  // 확정 일정만 내보낸다(03_API_CONTRACT 4.4).
+  async getExportSchedules(
+    userId: string,
+    filter: {
+      scheduleId?: string;
+      applicationId?: string;
+      from?: Date;
+      to?: Date;
+    },
+  ): Promise<ScheduleWithJob[]> {
+    if (filter.applicationId) {
+      await this.applications.getApplication(userId, filter.applicationId);
+    }
+    const rows = await this.repo.findOwned(userId, {
+      ...filter,
+      dated: true,
+      undated: false,
+      completed: true,
+      closedApplications: true,
+    });
+    // 일정 하나를 지정했는데 없으면 빈 파일 대신 사유를 알린다.
+    if (filter.scheduleId && rows.length === 0) {
+      if (
+        !(await this.repo.findOwnedById(userId, filter.scheduleId)) &&
+        (await this.repo.existsUndeletedById(filter.scheduleId))
+      ) {
+        throw new AppError(ErrorCode.FORBIDDEN, '일정에 접근할 수 없습니다.');
+      }
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        '내보낼 일정을 찾을 수 없습니다.',
+      );
+    }
+    return rows;
+  }
+
   async getDashboardSummary(userId: string, now = new Date()) {
     const [applicationStats, upcomingSchedules, undecidedSchedules] =
       await Promise.all([

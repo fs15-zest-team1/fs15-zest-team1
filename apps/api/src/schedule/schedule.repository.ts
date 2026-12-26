@@ -30,6 +30,7 @@ export type ScheduleWithJob = ScheduleRow & {
   positionTitle: string;
 };
 export type ScheduleListFilter = {
+  scheduleId?: string;
   applicationId?: string;
   from?: Date;
   to?: Date;
@@ -100,9 +101,9 @@ export class ScheduleRepository {
   // Existence probe only, to tell FORBIDDEN from NOT_FOUND.
   async existsUndeletedById(
     scheduleId: string,
-    tx: ApplicationTransaction,
+    tx?: ApplicationTransaction,
   ): Promise<boolean> {
-    const [row] = await tx
+    const [row] = await (tx ?? this.db)
       .select({ present: sql<number>`1` })
       .from(applicationSchedules)
       .innerJoin(applications, undeletedParent)
@@ -121,6 +122,9 @@ export class ScheduleRepository {
       .where(
         and(
           eq(applicationSchedules.userId, userId),
+          filter.scheduleId
+            ? eq(applicationSchedules.id, filter.scheduleId)
+            : undefined,
           filter.applicationId
             ? eq(applicationSchedules.applicationId, filter.applicationId)
             : undefined,

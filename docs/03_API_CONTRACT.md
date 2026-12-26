@@ -1328,7 +1328,8 @@ type Mutation {
     ```
 
 ### 4.4 전형 일정 `.ics` 내보내기 (`GET /api/schedules/export.ics`, P2)
-- **Query Params**: `?applicationId=<uuid>&from=<iso>&to=<iso>` *(전부 선택)*
+- **Query Params**: `?scheduleId=<uuid>&applicationId=<uuid>&from=<iso>&to=<iso>` *(전부 선택)*
+- `scheduleId`는 화면에서 고른 일정 하나를 내보낼 때 씁니다. 타인 일정은 `403 FORBIDDEN`, 없거나 일시 미정이거나 삭제된 지원 건의 일정은 `404 NOT_FOUND`입니다.
 - **필수 필터**: `WHERE s.user_id = currentUser.id AND a.deleted_at IS NULL AND s.scheduled_at IS NOT NULL` (일시 미정 일정 절대 포함 금지).
 - `applicationId`가 명시된 경우 2.1의 조회용 검증을 적용한 뒤 내보냅니다. 삭제된 지원 건은 `404 NOT_FOUND`로 처리합니다.
 - **고정 `UID` 규약**: 각 `VEVENT`는 수정 후 재내보내기 시 외부 캘린더에서 중복 생성되지 않도록 일정 ID 기반 불변 `UID`(예: `<schedule.id>@zest`)를 유지합니다. 공고 마감일 변경 시 기존 자동 일정의 ID와 UID를 유지합니다(6장 9번). 마감일 제거로 자동 일정을 물리 삭제한 뒤 마감일을 다시 지정하면 새로운 일정 ID에 대응하는 새로운 UID를 사용합니다.

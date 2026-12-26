@@ -262,4 +262,80 @@ describe.skipIf(!connectionString)('Schedule list and dashboard API', () => {
       expect(errorCode(await gql(query, {}, adminToken))).toBe('FORBIDDEN');
     }
   });
+
+  it('exports only own dated schedules as a calendar file', async () => {
+    const mine = await seedApplication();
+    const other = await seedApplication({ status: 'REJECTED' });
+    const at = new Date('2026-03-01T00:00:00Z');
+    await seedSchedule(mine, 'mine', at);
+    await seedSchedule(other, 'closed', new Date('2026-04-01T00:00:00Z'));
+    await seedSchedule(mine, 'undecided', null);
+    await seedSchedule(await seedApplication({ deleted: true }), 'gone', at);
+    const foreign = await seedApplication({ owner: 'stranger' });
+    await seedSchedule(foreign, 'foreign', at);
+
+    const all = await download();
+
+    expect(all.status).toBe(200);
+    expect(all.headers['content-type']).toBe('text/calendar; charset=utf-8');
+    expect(all.headers['content-disposition']).toBe(
+      'attachment; filename="zest-schedules.ics"',
+    );
+    expect(summaries(all.text)).toEqual(['mine', 'closed']);
+    expect(
+      summaries((await download({ applicationId: mine.id })).text),
+    ).toEqual(['mine']);
+    expect(
+      summaries((await download({ from: '2026-03-15T00:00:00Z' })).text),
+    ).toEqual(['closed']);
+
+    const scheduleId = await idOf('mine');
+    expect(summaries((await download({ scheduleId })).text)).toEqual(['mine']);
+  });
+
+  it('answers export failures with a status and an error code', async () => {
+    const mine = await seedApplication();
+    await seedSchedule(mine, 'undecided', null);
+    const foreign = await seedApplication({ owner: 'stranger' });
+    await seedSchedule(foreign, 'foreign', new Date('2026-03-01T00:00:00Z'));
+    const deleted = await seedApplication({ deleted: true });
+
+    for (const [query, bearer, status, code] of [
+      [{}, null, 401, 'UNAUTHENTICATED'],
+      [{}, adminToken, 403, 'FORBIDDEN'],
+      [{ scheduleId: await idOf('foreign') }, token, 403, 'FORBIDDEN'],
+      [{ scheduleId: await idOf('undecided') }, token, 404, 'NOT_FOUND'],
+      [{ scheduleId: randomUUID() }, token, 404, 'NOT_FOUND'],
+      [{ scheduleId: 'nope' }, token, 404, 'NOT_FOUND'],
+      [{ applicationId: deleted.id }, token, 404, 'NOT_FOUND'],
+      [{ from: 'yesterday' }, token, 400, 'VALIDATION_ERROR'],
+    ] as const) {
+      const res = await download(query, bearer);
+      expect([res.status, res.body.code]).toEqual([status, code]);
+    }
+  });
+
+  function download(
+    query: Record<string, string> = {},
+    bearer: string | null = token,
+  ) {
+    const req = request(app.getHttpServer())
+      .get('/api/schedules/export.ics')
+      .query(query);
+    if (bearer) req.set('Authorization', `Bearer ${bearer}`);
+    return req;
+  }
+
+  const summaries = (ics: string) =>
+    [...ics.matchAll(/^SUMMARY:\[Alpha\] (.+)\r$/gm)].map((match) => match[1]);
+
+  async function idOf(title: string) {
+    const rows = await db
+      .select()
+      .from(applicationSchedules)
+      .where(inArray(applicationSchedules.userId, [ownerId, strangerId]));
+    const found = rows.find((row) => row.title === title);
+    if (!found) throw new Error(`no schedule: ${title}`);
+    return found.id;
+  }
 });
