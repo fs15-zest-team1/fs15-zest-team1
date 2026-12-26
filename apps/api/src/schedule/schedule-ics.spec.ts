@@ -49,6 +49,22 @@ describe('toIcsCalendar', () => {
     );
   });
 
+  it('omits DTEND when both times fall in the same second', () => {
+    const ics = toIcsCalendar(
+      [
+        schedule({
+          scheduledAt: new Date('2026-12-16T05:00:00.100Z'),
+          endsAt: new Date('2026-12-16T05:00:00.900Z'),
+        }),
+      ],
+      NOW,
+    );
+
+    expect(ics).not.toContain('DTEND');
+    // METHOD를 적으면 ORGANIZER가 필수가 된다(RFC 5546).
+    expect(ics).not.toContain('METHOD');
+  });
+
   it('escapes text so that input cannot add properties', () => {
     const ics = toIcsCalendar(
       [schedule({ locationOrLink: '3층, A; \\ B\r\nATTENDEE:x' })],

@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -28,18 +28,31 @@ export function ScheduleExportDialog({
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const request = useRef<AbortController>(null);
+  // 일정 목록이 바뀌어 창이 사라지면 받던 요청도 멈춘다.
+  useEffect(() => () => request.current?.abort(), []);
   const { id, title, companyName, scheduledAt, locationOrLink } = schedule;
   const when = `${formatKstDate(scheduledAt)} (${weekdayOf(toKstDateKey(scheduledAt))}) ${formatKstTime(scheduledAt)}`;
 
+  function changeOpen(next: boolean) {
+    // 닫으면 받던 요청을 멈춘다. 늦게 온 결과는 화면에 반영하지 않는다.
+    request.current?.abort();
+    setPending(false);
+    setFailed(false);
+    setOpen(next);
+  }
+
   async function download() {
+    const controller = new AbortController();
+    request.current = controller;
     setPending(true);
     setFailed(false);
     try {
-      await downloadScheduleFile(id);
-      setOpen(false);
+      await downloadScheduleFile(id, controller.signal);
+      if (!controller.signal.aborted) changeOpen(false);
     } catch {
+      if (controller.signal.aborted) return;
       setFailed(true);
-    } finally {
       setPending(false);
     }
   }
@@ -51,18 +64,10 @@ export function ScheduleExportDialog({
       description="선택한 일정을 .ics 파일로 다운로드해 개인 캘린더에서 열 수 있어요."
       className="w-[560px] [&_header>div]:space-y-1 [&_header>div]:py-0 [&>header>button]:mt-0"
       open={open}
-      onOpenChange={(next) => {
-        if (pending) return;
-        if (next) setFailed(false);
-        setOpen(next);
-      }}
+      onOpenChange={changeOpen}
       actions={
         <>
-          <Button
-            variant="secondary"
-            disabled={pending}
-            onClick={() => setOpen(false)}
-          >
+          <Button variant="secondary" onClick={() => changeOpen(false)}>
             {failed ? '일정으로 돌아가기' : '취소'}
           </Button>
           <Button loading={pending} onClick={() => void download()}>

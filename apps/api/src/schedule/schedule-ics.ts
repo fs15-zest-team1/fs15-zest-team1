@@ -43,7 +43,10 @@ function toEvent(schedule: ScheduleWithJob, now: Date): string[] {
     `LAST-MODIFIED:${utc(schedule.updatedAt)}`,
     `DTSTART:${utc(scheduledAt)}`,
     // DTEND는 시작보다 뒤여야 하므로 같으면 생략한다.
-    ...(endsAt && endsAt > scheduledAt ? [`DTEND:${utc(endsAt)}`] : []),
+    // 파일에는 초 단위로 적으므로 적힌 값끼리 비교한다.
+    ...(endsAt && utc(endsAt) > utc(scheduledAt)
+      ? [`DTEND:${utc(endsAt)}`]
+      : []),
     `SUMMARY:${escapeText(`[${schedule.companyName}] ${schedule.title}`)}`,
     `DESCRIPTION:${escapeText(schedule.positionTitle)}`,
     ...(locationOrLink ? [`LOCATION:${escapeText(locationOrLink)}`] : []),
@@ -60,7 +63,6 @@ export function toIcsCalendar(
     'VERSION:2.0',
     'PRODID:-//Zest//Schedules//KO',
     'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
     ...schedules.flatMap((schedule) => toEvent(schedule, now)),
     'END:VCALENDAR',
   ];

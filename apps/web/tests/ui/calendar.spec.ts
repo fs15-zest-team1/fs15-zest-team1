@@ -89,3 +89,39 @@ test('선택한 일정을 파일로 내려받고, 실패하면 다시 시도한�
   expect((await download).suggestedFilename()).toBe('zest-schedules.ics');
   await expect(dialog).toBeHidden();
 });
+
+test('내려받는 중에 취소하면 파일을 저장하지 않는다', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/schedules/export.ics*', async (route) => {
+    await held;
+    await route
+      .fulfill({
+        contentType: 'text/calendar',
+        body: 'BEGIN:VCALENDAR',
+        headers: { 'access-control-allow-origin': '*' },
+      })
+      .catch(() => {});
+  });
+  let downloads = 0;
+  page.on('download', () => (downloads += 1));
+  await page.goto(preview);
+  const trigger = page.getByRole('button', { name: '직무 면접 일정 내보내기' });
+  await trigger.click();
+
+  const dialog = page.getByRole('dialog', { name: '일정 내보내기' });
+  await dialog.getByRole('button', { name: '.ics 다운로드' }).click();
+  const aborted = page.waitForEvent('requestfailed');
+  await dialog.getByRole('button', { name: '취소' }).click();
+  await expect(dialog).toBeHidden();
+  await aborted;
+  release();
+
+  // 다시 열면 처음 상태에서 시작한다.
+  await trigger.click();
+  await expect(
+    dialog.getByRole('button', { name: '.ics 다운로드' }),
+  ).toBeEnabled();
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  expect(downloads).toBe(0);
+});
