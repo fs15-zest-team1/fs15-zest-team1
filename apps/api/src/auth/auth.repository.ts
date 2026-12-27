@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { DB, type Db } from '../db/db.module.js';
 import { oauthAccounts, refreshTokens, users } from '../db/schema/index.js';
 import type { UserRow } from '../user/user.repository.js';
@@ -93,11 +93,20 @@ export class AuthRepository {
     tx: AuthTransaction,
     tokenHash: string,
   ): Promise<RefreshTokenRow | undefined> {
+    const [found] = await tx
+      .select({ familyId: refreshTokens.familyId })
+      .from(refreshTokens)
+      .where(eq(refreshTokens.tokenHash, tokenHash));
+    if (!found) return undefined;
+
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${found.familyId}, 0))`,
+    );
+
     const [row] = await tx
       .select()
       .from(refreshTokens)
-      .where(eq(refreshTokens.tokenHash, tokenHash))
-      .for('update');
+      .where(eq(refreshTokens.tokenHash, tokenHash));
     return row;
   }
 
