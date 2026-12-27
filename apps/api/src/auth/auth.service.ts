@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { DrizzleQueryError } from 'drizzle-orm';
 import { env } from '../env.js';
 import type { UserRow } from '../user/user.repository.js';
 import {
@@ -24,6 +25,10 @@ const hashToken = (token: string) =>
 
 export class EmailInUseError extends Error {}
 
+const isUniqueViolation = (error: unknown) =>
+  error instanceof DrizzleQueryError &&
+  (error.cause as { code?: string } | undefined)?.code === '23505';
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -31,7 +36,20 @@ export class AuthService {
     private readonly jwt: JwtService,
   ) {}
 
-  login(
+  async login(
+    profile: OAuthProfile,
+    userAgent?: string,
+  ): Promise<{ user: UserRow; refreshToken: string }> {
+    try {
+      return await this.tryLogin(profile, userAgent);
+    } catch (error) {
+      // 동시에 처음 로그인한 다른 요청이 먼저 회원을 만들었으면 다시 조회해 이어 간다.
+      if (!isUniqueViolation(error)) throw error;
+      return this.tryLogin(profile, userAgent);
+    }
+  }
+
+  private tryLogin(
     profile: OAuthProfile,
     userAgent?: string,
   ): Promise<{ user: UserRow; refreshToken: string }> {
