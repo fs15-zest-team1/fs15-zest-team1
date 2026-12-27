@@ -7,6 +7,10 @@ export const corsHeaders = {
   'access-control-allow-credentials': 'true',
 };
 
+/** 갱신 때 계정을 비교하므로 실제 토큰처럼 sub를 담는다. */
+export const accessTokenFor = (sub: string, version = 1) =>
+  `h.${Buffer.from(JSON.stringify({ sub, version })).toString('base64url')}.s`;
+
 export const me = {
   id: 'u1',
   email: 'jian.seo@example.com',

@@ -1272,7 +1272,7 @@ type Mutation {
   - `refresh_tokens`에 SHA-256 해시 저장 후 `Set-Cookie: zest_rt=<rawToken>; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=1209600` 발급 → 프론트 콜백/복귀 URL로 리다이렉트.
 - **`POST /auth/refresh`**:
   - `zest_rt` 쿠키 SHA-256 조회 → 존재하지 않거나 만료 시 `401`.
-  - **재사용 탐지**: 이미 `revoked_at IS NOT NULL`인 토큰이 제시되면 탈취로 간주하고 동일 `family_id`의 모든 토큰을 `revoked_at = now()`로 즉시 폐기 + 쿠키 삭제 + `401`.
+  - **재사용 탐지**: 이미 `revoked_at IS NOT NULL`인 토큰이 제시되면 탈취로 간주하고 동일 `family_id`의 모든 토큰을 `revoked_at = now()`로 즉시 폐기 + 쿠키 삭제 + `401`. 단, 새 토큰으로 교체된 지 10초 이내이고 같은 `family_id`에 유효한 토큰이 남아 있으면 새로고침·동시 요청으로 보고 새 토큰을 발급합니다.
   - 정상 시 기존 토큰 `revoked_at = now()` + 신규 토큰 레코드 발급(`replaced_by_id` 연결) + 신규 `zest_rt` 쿠키 세팅 + `{ "accessToken": "<jwt>", "expiresIn": 900 }` 반환.
 - **`POST /auth/logout`**:
   - 현재 `family_id` 전체 `revoked_at = now()` 폐기 + `zest_rt` 쿠키 삭제 → `204 No Content`.

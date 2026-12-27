@@ -1,4 +1,11 @@
-import { corsHeaders, expect, isMeRequest, test, type Page } from './test';
+import {
+  accessTokenFor,
+  corsHeaders,
+  expect,
+  isMeRequest,
+  test,
+  type Page,
+} from './test';
 
 const unauthenticated = {
   errors: [
@@ -94,12 +101,13 @@ for (const [code, title] of [
 test('Access Token을 붙이고, 만료되면 한 번 갱신해 다시 요청한다', async ({
   page,
 }) => {
-  const calls = await mockRefresh(page, ['old', 'new']);
-  const received = await mockGraphql(page, 'new');
+  const [old, renewed] = [accessTokenFor('u1', 1), accessTokenFor('u1', 2)];
+  const calls = await mockRefresh(page, [old, renewed]);
+  const received = await mockGraphql(page, renewed);
   await page.goto('/applications');
 
   await expect(emptyBoard(page)).toBeVisible();
-  expect(received).toEqual(['Bearer old', 'Bearer new']);
+  expect(received).toEqual([`Bearer ${old}`, `Bearer ${renewed}`]);
   expect(calls).toHaveLength(2);
 });
 
@@ -125,6 +133,21 @@ test('서버 오류는 로그아웃으로 보지 않고 다시 시도하게 한�
   await mockRefresh(page, ['member-token']);
   await retry.click();
   await expect(emptyBoard(page)).toBeVisible();
+});
+
+test('로그인 확인에 실패하면 안내하고 다시 시도하게 한다', async ({ page }) => {
+  await page.route('**/auth/refresh', (route) =>
+    route.fulfill({ status: 500, headers: corsHeaders }),
+  );
+  await page.goto('/login?returnTo=/experiences');
+  const alert = page.getByText('로그인 상태를 확인하지 못했어요');
+  await expect(alert).toBeVisible();
+  await page.getByRole('button', { name: '다시 시도' }).click();
+  await expect(alert).toBeVisible();
+
+  await mockRefresh(page, ['member-token']);
+  await page.getByRole('button', { name: '다시 시도' }).click();
+  await expect(page).toHaveURL('/experiences');
 });
 
 test('여러 탭이 동시에 열려도 갱신 요청이 겹치지 않는다', async ({

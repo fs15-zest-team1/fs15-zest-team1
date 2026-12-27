@@ -1,4 +1,11 @@
-import { corsHeaders, expect, me, test, type Page } from './test';
+import {
+  accessTokenFor,
+  corsHeaders,
+  expect,
+  me,
+  test,
+  type Page,
+} from './test';
 
 /** 저장하면 바뀐 내용으로 다시 응답하고, 보낸 입력을 기록한다. */
 async function mockAccount(
@@ -115,6 +122,47 @@ test('저장이 거절되면 입력을 유지하고 사유를 보여 준다', as
     'GitHub 사용자 ID를 확인해 주세요.',
   );
   await expect(github).toHaveValue('잘못된 값');
+});
+
+test('다른 탭에서 계정이 바뀌었으면 저장하지 않고 새 계정으로 다시 연다', async ({
+  page,
+}) => {
+  const [first, second] = [accessTokenFor('u1'), accessTokenFor('u2')];
+  let current = first;
+  let expired = false;
+  const updatedWith: (string | null)[] = [];
+  await page.route('**/auth/refresh', (route) =>
+    route.fulfill({ headers: corsHeaders, json: { accessToken: current } }),
+  );
+  await page.route('**/graphql', async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    const authorization = await route.request().headerValue('authorization');
+    if (route.request().postData()?.includes('updateProfile'))
+      updatedWith.push(authorization);
+    const isFirst = authorization === `Bearer ${first}`;
+    await route.fulfill({
+      headers: corsHeaders,
+      json:
+        isFirst && expired
+          ? { errors: [{ extensions: { code: 'UNAUTHENTICATED' } }] }
+          : {
+              data: {
+                me: isFirst ? me : { ...me, id: 'u2', nickname: '다른 회원' },
+                updateProfile: { id: 'u' },
+              },
+            },
+    });
+  });
+  await page.goto('/experiences');
+  const dialog = await openSettings(page);
+  await dialog.getByRole('textbox', { name: '닉네임' }).fill('첫 계정 이름');
+
+  expired = true;
+  current = second;
+  await dialog.getByRole('button', { name: '저장' }).click();
+
+  await expect(accountButton(page, '다른 회원 내 계정')).toBeVisible();
+  expect(updatedWith).toEqual([`Bearer ${first}`]);
 });
 
 test('로그아웃하면 로그인 화면으로 가고, 실패하면 알린다', async ({ page }) => {

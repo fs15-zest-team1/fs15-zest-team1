@@ -18,11 +18,22 @@ async function requestRefresh() {
   return body.accessToken;
 }
 
+const accountOf = (token: string): string => {
+  const payload = token.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/');
+  return JSON.parse(atob(payload)).sub;
+};
+
 function refresh() {
   // 같은 Refresh Token을 두 번 보내면 서버가 로그인을 끊으므로 탭끼리도 차례로 보낸다.
   refreshing ??= navigator.locks
     .request('zest-refresh', requestRefresh)
     .then((token) => {
+      if (accessToken && token && accountOf(accessToken) !== accountOf(token)) {
+        // 다른 탭에서 계정을 바꿨다. 화면의 내용과 입력은 이전 계정의 것이므로
+        // 새 계정으로 보내지 않고 화면을 새로 연다.
+        window.location.reload();
+        throw new Error('다른 계정으로 로그인되어 있습니다.');
+      }
       accessToken = token;
       listeners.forEach((notify) => notify());
       return token;

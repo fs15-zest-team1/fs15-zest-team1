@@ -139,6 +139,7 @@ describe.skipIf(!connectionString)('Account (e2e)', () => {
       ['nickname', '가'.repeat(51)],
       ['githubUsername', 'https://github.com/octocat'],
       ['githubUsername', 'a'.repeat(40)],
+      ['githubUsername', `a${'-a'.repeat(20)}`],
     ])('잘못된 %s(%s)는 거절한다', async (field, value) => {
       const { errors } = await graphql(UPDATE, { input: { [field]: value } });
       expect(errors[0].extensions.fieldErrors).toHaveProperty(field);

@@ -2,7 +2,8 @@
 
 import { ChevronRight } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { getAccessToken, useSessionStatus } from '@/lib/session';
 import { safeReturnTo } from '../_lib/return-to';
@@ -31,10 +32,19 @@ export function LoginPanel() {
   const error = searchParams.get('error');
   const returnTo = safeReturnTo(searchParams.get('returnTo'));
 
+  const [failed, setFailed] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+
   useEffect(() => {
-    if (status === 'unknown') getAccessToken().catch(() => {});
+    if (status === 'unknown') getAccessToken().catch(() => setFailed(true));
     if (status === 'member') router.replace(returnTo ?? '/applications');
   }, [returnTo, router, status]);
+
+  async function retry() {
+    setRetrying(true);
+    await getAccessToken().catch(() => {});
+    setRetrying(false);
+  }
 
   const query = returnTo ? `?${new URLSearchParams({ returnTo })}` : '';
 
@@ -45,6 +55,24 @@ export function LoginPanel() {
           variant="error"
           className="mt-[18px]"
           {...errorMessage(error)}
+        />
+      )}
+      {failed && status === 'unknown' && (
+        <InlineFeedback
+          variant="error"
+          className="mt-[18px]"
+          title="로그인 상태를 확인하지 못했어요"
+          description="이미 로그인했다면 다시 시도해 주세요."
+          actions={
+            <Button
+              variant="secondary"
+              loading={retrying}
+              loadingLabel="확인 중…"
+              onClick={() => void retry()}
+            >
+              다시 시도
+            </Button>
+          }
         />
       )}
       <ul className="mt-[18px] space-y-[18px] border-b border-line pb-[18px]">

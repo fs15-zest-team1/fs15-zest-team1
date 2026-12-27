@@ -18,6 +18,7 @@ export const updateProfileSchema = z.object({
   githubUsername: z
     .string()
     .trim()
+    .max(39, 'GitHub 사용자 ID는 39자 이하로 입력해 주세요.')
     .regex(
       /^(?:[a-z\d](?:-?[a-z\d]){0,38})?$/i,
       'GitHub 사용자 ID를 확인해 주세요.',
