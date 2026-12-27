@@ -12,7 +12,7 @@ export type OAuthProfile = {
 };
 
 const redirectUri = (name: ProviderName) =>
-  `${env.API_URL}/auth/${name}/callback`;
+  new URL(`/auth/${name}/callback`, env.API_URL).href;
 
 async function requestJson<T>(
   schema: z.ZodType<T>,
