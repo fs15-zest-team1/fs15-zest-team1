@@ -82,21 +82,40 @@ describe.skipIf(!connectionString)('Auth 동시 요청 (e2e)', () => {
     await db.delete(users).where(eq(users.email, google.email));
   });
 
-  /** 교체를 마친 갱신이 커밋하기 전에 다른 요청이 끼어드는 순서를 만든다. */
+  /**
+   * 교체를 마친 갱신이 커밋하기 전에 다른 요청이 끼어드는 순서를 만든다.
+   * 끼어든 요청이 갱신의 잠금을 실제로 기다리는 것을 확인한 뒤에 커밋한다.
+   */
   async function duringRefresh(
     token: string,
     interrupt: () => Promise<unknown>,
   ) {
     const replace = repo.replaceRefreshToken.bind(repo);
-    let interrupted!: Promise<unknown>;
+    let interrupted: Promise<unknown> | undefined;
     vi.spyOn(repo, 'replaceRefreshToken').mockImplementationOnce(
-      async (...args) => {
-        await replace(...args);
+      async (tx, ...args) => {
+        await replace(tx, ...args);
+        const { rows } = await tx.execute<{ pid: number }>(
+          sql`select pg_backend_pid() as pid`,
+        );
         interrupted = interrupt();
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await vi.waitFor(
+          async () => {
+            const waiting = await pool.query(
+              'SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))',
+              [rows[0].pid],
+            );
+            expect(waiting.rowCount).toBe(1);
+          },
+          { timeout: 5000, interval: 25 },
+        );
       },
     );
-    await auth.refresh(token);
+    try {
+      await auth.refresh(token);
+    } finally {
+      await interrupted;
+    }
     return interrupted;
   }
 
