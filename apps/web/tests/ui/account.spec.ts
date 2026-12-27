@@ -1,0 +1,154 @@
+import { corsHeaders, expect, me, test, type Page } from './test';
+
+/** 저장하면 바뀐 내용으로 다시 응답하고, 보낸 입력을 기록한다. */
+async function mockAccount(
+  page: Page,
+  initial: object = me,
+  updateErrors?: object[],
+) {
+  let current = initial;
+  const inputs: object[] = [];
+  await page.route('**/graphql', async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    const { query, variables } = route.request().postDataJSON();
+    if (!query.includes('updateProfile'))
+      return route.fulfill({
+        headers: corsHeaders,
+        json: { data: { me: current } },
+      });
+    inputs.push(variables.input);
+    if (!updateErrors) current = { ...current, ...variables.input };
+    await route.fulfill({
+      headers: corsHeaders,
+      json: updateErrors
+        ? { errors: updateErrors }
+        : { data: { updateProfile: { id: 'u1' } } },
+    });
+  });
+  return inputs;
+}
+
+const accountButton = (page: Page, name = '서지안 내 계정') =>
+  page
+    .getByRole('complementary', { name: '회원 작업 공간' })
+    .getByRole('button', { name });
+
+async function openSettings(page: Page) {
+  await accountButton(page).click();
+  await page.getByRole('button', { name: '계정 설정' }).click();
+  return page.getByRole('dialog', { name: '계정 설정' });
+}
+
+test('계정 버튼 위에 메뉴를 열고 바깥 클릭·Escape로 닫는다', async ({
+  page,
+}) => {
+  await mockAccount(page);
+  await page.goto('/experiences');
+  const account = accountButton(page);
+  const settings = page.getByRole('button', { name: '계정 설정' });
+
+  await account.click();
+  await expect(account).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText('jian.seo@example.com')).toBeVisible();
+  await expect(settings).toBeInViewport({ ratio: 1 });
+
+  await page.getByRole('heading', { level: 1 }).click();
+  await expect(settings).toBeHidden();
+
+  await account.click();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+});
+
+test('프로필을 저장하면 창을 닫고 사이드바 이름을 바꾼다', async ({ page }) => {
+  const inputs = await mockAccount(page);
+  await page.goto('/experiences');
+  const dialog = await openSettings(page);
+
+  await dialog.getByRole('textbox', { name: '닉네임' }).fill('새 이름');
+  await dialog.getByRole('textbox', { name: 'GitHub 사용자 ID' }).fill('octo');
+  await dialog.getByRole('combobox', { name: '희망 직군' }).click();
+  await page.getByRole('option', { name: '데이터' }).click();
+  await dialog.getByRole('button', { name: '저장' }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(accountButton(page, '새 이름 내 계정')).toBeFocused();
+  expect(inputs).toEqual([
+    { nickname: '새 이름', preferredCategory: 'DATA', githubUsername: 'octo' },
+  ]);
+});
+
+test('GitHub 로그인 회원의 GitHub ID는 읽기 전용이고 보내지 않는다', async ({
+  page,
+}) => {
+  const inputs = await mockAccount(page, {
+    ...me,
+    oauthAccount: { provider: 'GITHUB', providerUsername: 'octocat' },
+  });
+  await page.goto('/experiences');
+  const dialog = await openSettings(page);
+  const github = dialog.getByRole('textbox', { name: 'GitHub 사용자 ID' });
+  await expect(github).toHaveValue('octocat');
+  await expect(github).not.toBeEditable();
+
+  await dialog.getByRole('button', { name: '저장' }).click();
+  await expect(dialog).toBeHidden();
+  expect(inputs).toEqual([{ nickname: '서지안', preferredCategory: 'DEV' }]);
+});
+
+test('저장이 거절되면 입력을 유지하고 사유를 보여 준다', async ({ page }) => {
+  await mockAccount(page, me, [
+    {
+      message: '입력값을 확인해 주세요.',
+      extensions: {
+        code: 'VALIDATION_ERROR',
+        fieldErrors: { githubUsername: 'GitHub 사용자 ID를 확인해 주세요.' },
+      },
+    },
+  ]);
+  await page.goto('/experiences');
+  const dialog = await openSettings(page);
+  const github = dialog.getByRole('textbox', { name: 'GitHub 사용자 ID' });
+  await github.fill('잘못된 값');
+  await dialog.getByRole('button', { name: '저장' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'GitHub 사용자 ID를 확인해 주세요.',
+  );
+  await expect(github).toHaveValue('잘못된 값');
+});
+
+test('로그아웃하면 로그인 화면으로 가고, 실패하면 알린다', async ({ page }) => {
+  await mockAccount(page);
+  let status = 500;
+  await page.route('**/auth/logout', (route) =>
+    route.fulfill({ status, headers: corsHeaders }),
+  );
+  await page.goto('/experiences');
+  await accountButton(page).click();
+  const logout = page.getByRole('button', { name: '로그아웃' });
+  await logout.click();
+  await expect(page.getByText('로그아웃하지 못했어요')).toBeVisible();
+
+  status = 204;
+  await page.route('**/auth/refresh', (route) =>
+    route.fulfill({ status: 401, headers: corsHeaders, json: {} }),
+  );
+  await logout.click();
+  await expect(page).toHaveURL('/login');
+});
+
+test('좁은 화면에서는 메뉴 서랍 안에서 계정 설정을 연다', async ({ page }) => {
+  await mockAccount(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/experiences');
+  await page.getByRole('button', { name: '메뉴 열기' }).click();
+  const drawer = page.getByRole('dialog', { name: '메뉴' });
+  // 개발 서버의 도구 버튼이 이 자리를 덮어 키보드로 연다.
+  await drawer.getByRole('button', { name: '서지안 내 계정' }).press('Enter');
+  await drawer.getByRole('button', { name: '계정 설정' }).click();
+  const dialog = page.getByRole('dialog', { name: '계정 설정' });
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await dialog.getByRole('button', { name: '닫기' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(drawer).toBeVisible();
+});

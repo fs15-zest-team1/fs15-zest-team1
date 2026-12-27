@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { AccountMenu } from '@/features/account/account-menu';
 import { AppShell } from './app-shell';
 import {
   memberNavigationItems,
@@ -16,7 +17,7 @@ export type MemberShellProps = {
 
 export function MemberShell({
   activeItemId,
-  account,
+  account = <AccountMenu />,
   breadcrumb,
   children,
   contentClassName,

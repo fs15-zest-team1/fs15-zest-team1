@@ -104,7 +104,19 @@ type Mutation {
   deleteSchedule(id: ID!): Boolean!
   transitionApplicationStatus(id: ID!, memo: String, toStatus: ApplicationStatus!): Application!
   updateApplicationNotes(id: ID!, notes: String): Application!
+  updateProfile(input: UpdateProfileInput!): User!
   updateSchedule(id: ID!, input: UpdateScheduleInput!): ApplicationSchedule!
+}
+
+type OAuthAccount {
+  createdAt: DateTime!
+  provider: OAuthProvider!
+  providerUsername: String
+}
+
+enum OAuthProvider {
+  GITHUB
+  GOOGLE
 }
 
 type Query {
@@ -137,6 +149,12 @@ enum ScheduleType {
   SECOND_INTERVIEW
 }
 
+input UpdateProfileInput {
+  githubUsername: String
+  nickname: String
+  preferredCategory: JobRoleCategory
+}
+
 input UpdateScheduleInput {
   endsAt: DateTime
   isCompleted: Boolean
@@ -149,8 +167,10 @@ input UpdateScheduleInput {
 
 type User {
   email: String!
+  githubUsername: String
   id: ID!
   nickname: String!
-  preferredCategory: String!
+  oauthAccount: OAuthAccount
+  preferredCategory: JobRoleCategory!
   role: String!
 }

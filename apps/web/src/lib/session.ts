@@ -1,0 +1,72 @@
+import { useSyncExternalStore } from 'react';
+
+// undefined는 아직 확인 전, null은 로그인하지 않은 상태다.
+let accessToken: string | null | undefined;
+let refreshing: Promise<string | null> | undefined;
+const listeners = new Set<() => void>();
+
+async function requestRefresh() {
+  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/refresh`, {
+    method: 'POST',
+    credentials: 'include',
+    // 화면을 떠나도 교체된 쿠키는 받아야 한다. 놓치면 옛 토큰을 다시 써서 로그인이 끊긴다.
+    keepalive: true,
+  });
+  if (res.status === 401) return null;
+  if (!res.ok) throw new Error(`로그인 갱신 실패: ${res.status}`);
+  const body: { accessToken: string } = await res.json();
+  return body.accessToken;
+}
+
+function refresh() {
+  // 같은 Refresh Token을 두 번 보내면 서버가 로그인을 끊으므로 탭끼리도 차례로 보낸다.
+  refreshing ??= navigator.locks
+    .request('zest-refresh', requestRefresh)
+    .then((token) => {
+      accessToken = token;
+      listeners.forEach((notify) => notify());
+      return token;
+    })
+    .finally(() => {
+      refreshing = undefined;
+    });
+  return refreshing;
+}
+
+export async function getAccessToken() {
+  return accessToken === undefined ? refresh() : accessToken;
+}
+
+export async function renewAccessToken(rejected: string) {
+  return accessToken === rejected ? refresh() : getAccessToken();
+}
+
+export async function logout() {
+  // 갱신 중에 로그아웃하면 새 쿠키가 다시 심어지므로 갱신과 차례를 맞춘다.
+  await navigator.locks.request('zest-refresh', async () => {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/logout`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+    if (!res.ok) throw new Error(`로그아웃 실패: ${res.status}`);
+  });
+  // 메모리의 토큰과 조회 캐시까지 지우려고 화면을 새로 연다.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.href = '/login';
+}
+
+function subscribe(notify: () => void) {
+  listeners.add(notify);
+  return () => {
+    listeners.delete(notify);
+  };
+}
+
+function getStatus() {
+  if (accessToken === undefined) return 'unknown';
+  return accessToken === null ? 'guest' : 'member';
+}
+
+export function useSessionStatus() {
+  return useSyncExternalStore(subscribe, getStatus, () => 'unknown' as const);
+}
