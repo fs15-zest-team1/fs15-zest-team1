@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 async function respond(page: Page, body: object) {
   await page.route('**/graphql', (route) =>

@@ -39,6 +39,7 @@ export type AlertDialogProps = Omit<
   | 'dismissOnOutside'
   | 'dismissOnEscape'
   | 'closeLabel'
+  | 'onCloseAutoFocus'
   | 'actions'
 > & {
   description: string;

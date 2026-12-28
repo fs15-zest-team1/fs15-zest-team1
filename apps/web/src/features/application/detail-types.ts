@@ -1,6 +1,6 @@
 import type { ApplicationDetailFragment } from '@/gql/graphql';
 
-// JOB의 JobPosting 타입이 공개되기 전까지 쓰는 화면 전용 타입이다.
+// 회사명·직무 외의 공고 정보는 아직 연결 전이라 화면 전용 타입을 쓴다.
 export type JobSummary = {
   companyName: string;
   positionTitle: string;

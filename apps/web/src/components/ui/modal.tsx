@@ -28,6 +28,7 @@ export type ModalProps = Pick<
   dismissOnOutside?: boolean;
   dismissOnEscape?: boolean;
   closeLabel?: string;
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 type ModalSurfaceProps = ModalProps & {
@@ -47,6 +48,7 @@ export function Modal({
   dismissOnOutside = true,
   dismissOnEscape = true,
   closeLabel = '닫기',
+  onCloseAutoFocus,
   ...rootProps
 }: ModalSurfaceProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -69,6 +71,7 @@ export function Modal({
             event.preventDefault();
             closeRef.current?.focus({ preventScroll: true });
           }}
+          onCloseAutoFocus={onCloseAutoFocus}
           onPointerDownOutside={(event) => {
             if (!dismissOnOutside) event.preventDefault();
           }}

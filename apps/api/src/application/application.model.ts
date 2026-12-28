@@ -33,8 +33,8 @@ export class ApplicationStatusHistory {
   @Field(() => GraphQLISODateTime) changedAt!: Date;
 }
 
-// Cross-domain fields (jobPosting, gapAnalysis, coverLetters, interviews) are
-// added when their GraphQL types exist. schedules is resolved in schedule/.
+// Cross-domain fields (gapAnalysis, coverLetters, interviews) are added when
+// their GraphQL types exist. schedules is resolved in schedule/.
 @ObjectType()
 export class Application {
   @Field(() => ID) id!: string;

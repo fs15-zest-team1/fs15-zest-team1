@@ -9,6 +9,7 @@ type Application {
   currentStatus: ApplicationStatus!
   id: ID!
   isClosed: Boolean!
+  jobPosting: JobPosting!
   notes: String
   schedules: [ApplicationSchedule!]!
   statusHistories: [ApplicationStatusHistory!]!
@@ -90,6 +91,23 @@ A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date
 """
 scalar DateTime
 
+type JobPosting {
+  companyName: String!
+  createdAt: DateTime!
+  deadlineAt: DateTime
+  externalJobId: ID
+  id: ID!
+  mainTasks: [String!]!
+  positionTitle: String!
+  preferredQualifications: [String!]!
+  qualifications: [String!]!
+  rawContent: String!
+  requiredSkills: [String!]!
+  roleCategory: JobRoleCategory!
+  sourceUrl: String
+  updatedAt: DateTime!
+}
+
 enum JobRoleCategory {
   DATA
   DESIGN
@@ -104,7 +122,19 @@ type Mutation {
   deleteSchedule(id: ID!): Boolean!
   transitionApplicationStatus(id: ID!, memo: String, toStatus: ApplicationStatus!): Application!
   updateApplicationNotes(id: ID!, notes: String): Application!
+  updateProfile(input: UpdateProfileInput!): User!
   updateSchedule(id: ID!, input: UpdateScheduleInput!): ApplicationSchedule!
+}
+
+type OAuthAccount {
+  createdAt: DateTime!
+  provider: OAuthProvider!
+  providerUsername: String
+}
+
+enum OAuthProvider {
+  GITHUB
+  GOOGLE
 }
 
 type Query {
@@ -137,6 +167,12 @@ enum ScheduleType {
   SECOND_INTERVIEW
 }
 
+input UpdateProfileInput {
+  githubUsername: String
+  nickname: String
+  preferredCategory: JobRoleCategory
+}
+
 input UpdateScheduleInput {
   endsAt: DateTime
   isCompleted: Boolean
@@ -149,8 +185,10 @@ input UpdateScheduleInput {
 
 type User {
   email: String!
+  githubUsername: String
   id: ID!
   nickname: String!
-  preferredCategory: String!
+  oauthAccount: OAuthAccount
+  preferredCategory: JobRoleCategory!
   role: String!
 }

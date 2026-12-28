@@ -12,10 +12,12 @@ import { ScheduleModule } from './schedule/schedule.module.js';
 import { DbModule } from './db/db.module.js';
 import { UserModule } from './user/user.module.js';
 import { env } from './env.js';
+import { OAuthModule } from './auth/oauth.module.js';
 
 @Module({
   imports: [
     AuthModule,
+    OAuthModule,
     DbModule,
     UserModule,
     ApplicationModule,
