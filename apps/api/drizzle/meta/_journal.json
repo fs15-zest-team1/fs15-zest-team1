@@ -43,6 +43,13 @@
       "when": 1798432731674,
       "tag": "0005_violet_domino",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798443112549,
+      "tag": "0006_cover_letters",
+      "breakpoints": true
     }
   ]
 }
