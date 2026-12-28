@@ -5,10 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogClose } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { AXIS_LABEL, AXIS_ORDER, MOCK_TAGS } from '../_lib/mock-data';
+import { AXIS_LABEL, AXIS_ORDER } from '../_lib/axes';
+import type { ExperienceTag } from '../_lib/types';
 
 export function TagSelectDialog({
   trigger,
+  tags,
   selectedIds,
   recommendFailed = false,
   open,
@@ -16,6 +18,7 @@ export function TagSelectDialog({
   onConfirm,
 }: {
   trigger: ReactElement;
+  tags: ExperienceTag[];
   selectedIds: string[];
   recommendFailed?: boolean;
   open?: boolean;
@@ -37,11 +40,12 @@ export function TagSelectDialog({
 
   const visibleTags = useMemo(() => {
     const keyword = query.trim();
-    return MOCK_TAGS.filter((tag) => {
+    return tags.filter((tag) => {
+      if (!tag.isActive && !selectedIds.includes(tag.id)) return false;
       if (!keyword) return true;
       return tag.name.includes(keyword);
     });
-  }, [query]);
+  }, [query, selectedIds, tags]);
 
   return (
     <Dialog
@@ -81,14 +85,19 @@ export function TagSelectDialog({
           placeholder="역량 태그 검색"
           aria-label="역량 태그 검색"
         />
+        {visibleTags.length === 0 && (
+          <p className="text-body-small text-content-secondary">
+            선택할 수 있는 표준 태그가 없어요.
+          </p>
+        )}
         {AXIS_ORDER.map((axis) => {
-          const tags = visibleTags.filter((tag) => tag.axis === axis);
-          if (tags.length === 0) return null;
+          const axisTags = visibleTags.filter((tag) => tag.axis === axis);
+          if (axisTags.length === 0) return null;
           return (
             <section key={axis} className="space-y-2">
               <h3 className="text-heading-3">{AXIS_LABEL[axis]}</h3>
               <div className="flex flex-wrap gap-x-4 gap-y-2">
-                {tags.map((tag) => (
+                {axisTags.map((tag) => (
                   <Checkbox
                     key={tag.id}
                     checked={draftIds.includes(tag.id)}
@@ -108,8 +117,7 @@ export function TagSelectDialog({
                 <p className="text-body-small text-content-secondary">
                   기존에 연결된 비활성 태그는 유지돼요.
                   <br />
-                  태그 목록은 예시이며, 등록된 활성 표준 목록과 역할 축에 따라
-                  표시돼요.
+                  태그 목록은 등록된 활성 표준 목록과 역할 축에 따라 표시돼요.
                 </p>
               )}
             </section>

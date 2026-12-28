@@ -28,6 +28,15 @@ export const ExperienceSourceMetadataSchema = z.object({
   analyzedIssueCount: z.number().int().nonnegative().optional(),
 });
 
+export type ExperienceSourceMetadata = z.infer<
+  typeof ExperienceSourceMetadataSchema
+>;
+
+// suggestExperienceTags LLM output. Tag IDs are filtered to active standard tags.
+export const TagSuggestionResultSchema = z.object({
+  tagIds: z.array(z.string().uuid()),
+});
+
 // 2. job_gap_analyses (radar_scores, requirement_checks, recommended_experiences)
 export const RadarAxisScoreSchema = z.object({
   axis: CompetencyAxisSchema,

@@ -1,18 +1,26 @@
 'use client';
 
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronRight, FileText, Folder, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { useFragment as readFragment } from '@/gql/fragment-masking';
+import { TagFieldsFragment } from '@/features/experience/fragments';
+import { ExperiencesQuery, TagsQuery } from '@/features/experience/queries';
+import { graphqlClient } from '@/lib/graphql-client';
+import { queryKeys } from '@/lib/query-keys';
 import { sourceSummary, starSummary } from '../_lib/format';
-import { MOCK_TAGS, tagNameById } from '../_lib/mock-data';
-import { useExperienceStore } from '../_lib/store';
+import { readExperience } from '../_lib/map';
+
+const SEARCH_DELAY_MS = 300;
 
 const METHOD_CARDS = [
   {
@@ -38,31 +46,84 @@ const METHOD_CARDS = [
 export function ExperienceListView() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { experiences } = useExperienceStore();
   const forceEmpty = searchParams.get('empty') === '1';
   const [query, setQuery] = useState(searchParams.get('q') ?? '');
   const [tagId, setTagId] = useState(searchParams.get('tag') ?? 'all');
+  const [search, setSearch] = useState(query);
 
-  const source = useMemo(
-    () => (forceEmpty ? [] : experiences),
-    [experiences, forceEmpty],
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(query), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const filter = useMemo(() => {
+    const keyword = search.trim();
+    if (!keyword && tagId === 'all') return undefined;
+    return {
+      query: keyword || undefined,
+      tagIds: tagId === 'all' ? undefined : [tagId],
+    };
+  }, [search, tagId]);
+
+  const listQuery = useQuery({
+    queryKey: [...queryKeys.experiences, 'list', filter ?? {}],
+    queryFn: ({ signal }) =>
+      graphqlClient.request({
+        document: ExperiencesQuery,
+        variables: { filter },
+        signal,
+      }),
+    placeholderData: keepPreviousData,
+  });
+  const allQuery = useQuery({
+    queryKey: [...queryKeys.experiences, 'list', {}],
+    queryFn: ({ signal }) =>
+      graphqlClient.request({
+        document: ExperiencesQuery,
+        variables: {},
+        signal,
+      }),
+    enabled: Boolean(filter),
+  });
+  const tagsQuery = useQuery({
+    queryKey: [...queryKeys.tags, { onlyActive: true }],
+    queryFn: ({ signal }) =>
+      graphqlClient.request({
+        document: TagsQuery,
+        variables: { onlyActive: true },
+        signal,
+      }),
+  });
+
+  const filtered = forceEmpty
+    ? []
+    : (listQuery.data?.experiences.map(readExperience) ?? []);
+  const totalCount = forceEmpty
+    ? 0
+    : filter
+      ? (allQuery.data?.experiences.length ?? filtered.length)
+      : filtered.length;
+  const tags = (tagsQuery.data?.tags ?? []).map((tag) =>
+    readFragment(TagFieldsFragment, tag),
   );
-  const filtered = useMemo(() => {
-    const keyword = query.trim();
-    return source.filter((experience) => {
-      const matchesQuery =
-        !keyword ||
-        experience.title.includes(keyword) ||
-        experience.situation.includes(keyword) ||
-        experience.result.includes(keyword) ||
-        experience.tagIds.some((id) => tagNameById(id).includes(keyword));
-      const matchesTag = tagId === 'all' || experience.tagIds.includes(tagId);
-      return matchesQuery && matchesTag;
-    });
-  }, [query, source, tagId]);
-
-  const hasExperiences = source.length > 0;
+  const hasExperiences = totalCount > 0;
   const showSearchEmpty = hasExperiences && filtered.length === 0;
+  const loading =
+    listQuery.isPending || (Boolean(filter) && allQuery.isPending);
+  const failed = listQuery.isError || allQuery.isError;
+
+  const retry = (
+    <Button
+      variant="secondary"
+      loading={listQuery.isFetching}
+      onClick={() => {
+        void listQuery.refetch();
+        void allQuery.refetch();
+      }}
+    >
+      다시 시도
+    </Button>
+  );
 
   return (
     <div className="space-y-4">
@@ -95,7 +156,7 @@ export function ExperienceListView() {
               onValueChange={setTagId}
               options={[
                 { value: 'all', label: '역량 태그' },
-                ...MOCK_TAGS.filter((tag) => tag.isActive).map((tag) => ({
+                ...tags.map((tag) => ({
                   value: tag.id,
                   label: tag.name,
                 })),
@@ -108,7 +169,21 @@ export function ExperienceListView() {
         </p>
       </div>
 
-      {!hasExperiences && (
+      {loading && (
+        <p role="status" className="text-body-small text-content-secondary">
+          경험 목록을 불러오는 중
+        </p>
+      )}
+
+      {!loading && failed && (
+        <ErrorState
+          title="경험 목록을 불러오지 못했어요"
+          description="잠시 후 다시 시도해 주세요."
+          actions={retry}
+        />
+      )}
+
+      {!loading && !failed && !hasExperiences && (
         <EmptyState
           title="첫 STAR 경험을 등록해 보세요"
           description="프로젝트의 활동을 STAR로 정리하면 자기소개서와 면접 준비에서 다시 활용할 수 있어요."
@@ -120,7 +195,7 @@ export function ExperienceListView() {
         />
       )}
 
-      {!hasExperiences && (
+      {!loading && !failed && !hasExperiences && (
         <div className="grid gap-3 md:grid-cols-3">
           {METHOD_CARDS.map((card) => (
             <Link
@@ -143,7 +218,7 @@ export function ExperienceListView() {
         </div>
       )}
 
-      {showSearchEmpty && (
+      {!loading && !failed && showSearchEmpty && (
         <EmptyState
           title="조건에 맞는 경험이 없어요"
           description="검색어를 바꾸거나 역량 태그 필터를 초기화해 주세요."
@@ -152,6 +227,7 @@ export function ExperienceListView() {
               variant="secondary"
               onClick={() => {
                 setQuery('');
+                setSearch('');
                 setTagId('all');
               }}
             >
@@ -161,7 +237,7 @@ export function ExperienceListView() {
         />
       )}
 
-      {filtered.length > 0 && (
+      {!loading && !failed && filtered.length > 0 && (
         <div className="grid gap-6 md:grid-cols-2">
           {filtered.map((experience) => (
             <Link
@@ -183,8 +259,8 @@ export function ExperienceListView() {
                 {starSummary(experience)}
               </span>
               <span className="mt-auto flex flex-wrap gap-2">
-                {experience.tagIds.slice(0, 2).map((id) => (
-                  <Badge key={id}>{tagNameById(id)}</Badge>
+                {experience.tags.slice(0, 2).map((tag) => (
+                  <Badge key={tag.id}>{tag.name}</Badge>
                 ))}
               </span>
             </Link>
@@ -192,7 +268,7 @@ export function ExperienceListView() {
         </div>
       )}
 
-      {hasExperiences && !showSearchEmpty && (
+      {!loading && !failed && hasExperiences && !showSearchEmpty && (
         <div className="flex flex-wrap items-center gap-3 rounded-control bg-surface-page px-4 py-4">
           <p className="text-label">경험 등록 방식</p>
           <p className="text-body-small text-content-secondary">

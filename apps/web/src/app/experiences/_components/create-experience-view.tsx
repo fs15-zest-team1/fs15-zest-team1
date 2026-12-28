@@ -1,5 +1,6 @@
 'use client';
 
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, FileText, Folder, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -7,7 +8,15 @@ import { useMemo, useState } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
+import { CreateExperienceMutation } from '@/features/experience/mutations';
+import {
+  failureMessage,
+  fieldErrors,
+} from '@/features/experience/graphql-error';
+import { graphqlClient } from '@/lib/graphql-client';
+import { queryKeys } from '@/lib/query-keys';
 import { buildNewExperienceHref, isInternalPath } from '../_lib/format';
+import { draftToWriteInput } from '../_lib/map';
 import {
   EMPTY_DRAFT,
   GITHUB_REVIEW_DRAFT,
@@ -21,6 +30,7 @@ import type {
   ExperienceFormErrors,
   ExperienceSourceType,
 } from '../_lib/types';
+import { useTagRecommend } from '../_lib/use-tag-recommend';
 import { hasFormErrors, validateExperienceDraft } from '../_lib/validation';
 import { ExperienceForm } from './experience-form';
 import { GithubPanel } from './github-panel';
@@ -63,6 +73,7 @@ const METHODS: {
 export function CreateExperienceView() {
   const router = useRouter();
   const leave = useLeave();
+  const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const method = parseMethod(searchParams.get('method'));
   const reviewing = searchParams.get('review') === '1';
@@ -81,7 +92,6 @@ export function CreateExperienceView() {
         toolsAndSkillsText: 'React, TypeScript',
         sourceType: 'GITHUB',
         sourceUrl: GITHUB_REVIEW_DRAFT.sourceUrl,
-        tagIds: ['tag-api', 'tag-error'],
       };
     }
     if (reviewing && draft?.sourceType === METHOD_SOURCE[method]) return draft;
@@ -106,10 +116,31 @@ export function CreateExperienceView() {
         }
       : {},
   );
-  const [recommendFailed, setRecommendFailed] = useState(tagRecommendFail);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const createMutation = useMutation({
+    mutationFn: (next: ExperienceDraft) =>
+      graphqlClient.request(CreateExperienceMutation, {
+        input: draftToWriteInput(next),
+      }),
+  });
+  const { recommendFailed, recommending, recommend } = useTagRecommend({
+    form,
+    forceFail: tagRecommendFail,
+    onInvalid: setErrors,
+    onSuggested: (suggestedIds) => {
+      setForm((current) => ({
+        ...current,
+        tagIds: Array.from(new Set([...current.tagIds, ...suggestedIds])),
+        aiSuggestedTagIds: Array.from(
+          new Set([...current.aiSuggestedTagIds, ...suggestedIds]),
+        ),
+      }));
+    },
+  });
 
   const showInterview = method === 'interview' && !reviewing;
   const showGithub = method === 'github' && !reviewing;
+  const persistToApi = form.sourceType === 'MANUAL';
   const dirty = useMemo(
     () =>
       Boolean(
@@ -143,17 +174,44 @@ export function CreateExperienceView() {
     });
   }
 
-  function handleSave() {
+  async function handleSave() {
     const nextErrors = validateExperienceDraft(form);
     setErrors(nextErrors);
     if (hasFormErrors(nextErrors)) return;
-    saveExperience(form);
-    setDraft(null);
-    if (isInternalPath(returnTo)) {
-      leave(returnTo);
+    setSaveError(null);
+
+    if (!persistToApi) {
+      saveExperience(form);
+      setDraft(null);
+      if (isInternalPath(returnTo)) {
+        leave(returnTo);
+        return;
+      }
+      leave('/experiences');
       return;
     }
-    leave('/experiences');
+
+    try {
+      await createMutation.mutateAsync(form);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.experiences });
+      setDraft(null);
+      if (isInternalPath(returnTo)) {
+        leave(returnTo);
+        return;
+      }
+      leave('/experiences');
+    } catch (error) {
+      const details = fieldErrors(error);
+      setErrors({
+        title: details.title,
+        periodEnd: details.periodEnd,
+        situation: details.situation,
+        task: details.task,
+        action: details.action,
+        result: details.result,
+      });
+      setSaveError(failureMessage(error));
+    }
   }
 
   if (showInterview) return <InterviewPanel />;
@@ -173,7 +231,11 @@ export function CreateExperienceView() {
           }
           descriptionSize="small"
           actions={
-            <Button onClick={handleSave} disabled={hasFormErrors(errors)}>
+            <Button
+              onClick={() => void handleSave()}
+              disabled={hasFormErrors(errors)}
+              loading={createMutation.isPending}
+            >
               저장
             </Button>
           }
@@ -213,6 +275,7 @@ export function CreateExperienceView() {
         {form.githubDuplicate && (
           <InlineFeedback title="이미 저장한 경험이 있어요. 추출한 내용을 검수한 뒤 저장할 수 있어요." />
         )}
+        {saveError && <InlineFeedback title={saveError} />}
         <div className="h-px bg-line" />
         <div className="flex flex-col gap-6 lg:flex-row">
           <ExperienceForm draft={form} errors={errors} onChange={updateForm} />
@@ -263,18 +326,16 @@ export function CreateExperienceView() {
             <TagPanel
               tagIds={form.tagIds}
               recommendFailed={recommendFailed}
-              onChange={(tagIds) => updateForm({ tagIds })}
-              onRecommend={() => {
-                if (tagRecommendFail) {
-                  setRecommendFailed(true);
-                  return;
-                }
+              recommending={recommending}
+              onChange={(tagIds) =>
                 updateForm({
-                  tagIds: Array.from(
-                    new Set([...form.tagIds, 'tag-api', 'tag-error']),
+                  tagIds,
+                  aiSuggestedTagIds: form.aiSuggestedTagIds.filter((id) =>
+                    tagIds.includes(id),
                   ),
-                });
-              }}
+                })
+              }
+              onRecommend={() => void recommend()}
             />
             <p className="text-body-small text-content-secondary">
               {connectCoverLetterId

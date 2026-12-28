@@ -25,6 +25,15 @@ type Documents = {
     "\n  query Applications($filter: ApplicationFilterInput) {\n    applications(filter: $filter) {\n      ...ApplicationCard\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n    applicationStats {\n      byStatus {\n        status\n        count\n      }\n    }\n  }\n": typeof types.ApplicationsDocument,
     "\n  query ApplicationDetailPage($id: ID!) {\n    application(id: $id) {\n      ...ApplicationDetail\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n  }\n": typeof types.ApplicationDetailPageDocument,
     "\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n": typeof types.CalendarSchedulesDocument,
+    "\n  fragment TagFields on Tag {\n    id\n    name\n    axis\n    isActive\n    description\n    displayOrder\n    targetCategory\n  }\n": typeof types.TagFieldsFragmentDoc,
+    "\n  fragment ExperienceFields on Experience {\n    id\n    title\n    roleTitle\n    periodStart\n    periodEnd\n    isOngoing\n    toolsAndSkills\n    situation\n    task\n    action\n    result\n    sourceType\n    sourceUrl\n    citedCoverLetterCount\n    tags {\n      isAiSuggested\n      tag {\n        ...TagFields\n      }\n    }\n  }\n": typeof types.ExperienceFieldsFragmentDoc,
+    "\n  mutation CreateExperience($input: CreateExperienceInput!) {\n    createExperience(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateExperienceDocument,
+    "\n  mutation UpdateExperience($id: ID!, $input: UpdateExperienceInput!) {\n    updateExperience(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateExperienceDocument,
+    "\n  mutation DeleteExperience($id: ID!) {\n    deleteExperience(id: $id)\n  }\n": typeof types.DeleteExperienceDocument,
+    "\n  mutation SuggestExperienceTags($input: SuggestExperienceTagsInput!) {\n    suggestExperienceTags(input: $input) {\n      remainingAiQuota\n      suggestedTags {\n        ...TagFields\n      }\n    }\n  }\n": typeof types.SuggestExperienceTagsDocument,
+    "\n  query Experiences($filter: ExperienceFilterInput) {\n    experiences(filter: $filter) {\n      ...ExperienceFields\n    }\n  }\n": typeof types.ExperiencesDocument,
+    "\n  query Experience($id: ID!) {\n    experience(id: $id) {\n      ...ExperienceFields\n    }\n  }\n": typeof types.ExperienceDocument,
+    "\n  query Tags($onlyActive: Boolean) {\n    tags(onlyActive: $onlyActive) {\n      ...TagFields\n    }\n  }\n": typeof types.TagsDocument,
     "\n  query Health {\n    health\n  }\n": typeof types.HealthDocument,
 };
 const documents: Documents = {
@@ -39,6 +48,15 @@ const documents: Documents = {
     "\n  query Applications($filter: ApplicationFilterInput) {\n    applications(filter: $filter) {\n      ...ApplicationCard\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n    applicationStats {\n      byStatus {\n        status\n        count\n      }\n    }\n  }\n": types.ApplicationsDocument,
     "\n  query ApplicationDetailPage($id: ID!) {\n    application(id: $id) {\n      ...ApplicationDetail\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n  }\n": types.ApplicationDetailPageDocument,
     "\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n": types.CalendarSchedulesDocument,
+    "\n  fragment TagFields on Tag {\n    id\n    name\n    axis\n    isActive\n    description\n    displayOrder\n    targetCategory\n  }\n": types.TagFieldsFragmentDoc,
+    "\n  fragment ExperienceFields on Experience {\n    id\n    title\n    roleTitle\n    periodStart\n    periodEnd\n    isOngoing\n    toolsAndSkills\n    situation\n    task\n    action\n    result\n    sourceType\n    sourceUrl\n    citedCoverLetterCount\n    tags {\n      isAiSuggested\n      tag {\n        ...TagFields\n      }\n    }\n  }\n": types.ExperienceFieldsFragmentDoc,
+    "\n  mutation CreateExperience($input: CreateExperienceInput!) {\n    createExperience(input: $input) {\n      id\n    }\n  }\n": types.CreateExperienceDocument,
+    "\n  mutation UpdateExperience($id: ID!, $input: UpdateExperienceInput!) {\n    updateExperience(id: $id, input: $input) {\n      id\n    }\n  }\n": types.UpdateExperienceDocument,
+    "\n  mutation DeleteExperience($id: ID!) {\n    deleteExperience(id: $id)\n  }\n": types.DeleteExperienceDocument,
+    "\n  mutation SuggestExperienceTags($input: SuggestExperienceTagsInput!) {\n    suggestExperienceTags(input: $input) {\n      remainingAiQuota\n      suggestedTags {\n        ...TagFields\n      }\n    }\n  }\n": types.SuggestExperienceTagsDocument,
+    "\n  query Experiences($filter: ExperienceFilterInput) {\n    experiences(filter: $filter) {\n      ...ExperienceFields\n    }\n  }\n": types.ExperiencesDocument,
+    "\n  query Experience($id: ID!) {\n    experience(id: $id) {\n      ...ExperienceFields\n    }\n  }\n": types.ExperienceDocument,
+    "\n  query Tags($onlyActive: Boolean) {\n    tags(onlyActive: $onlyActive) {\n      ...TagFields\n    }\n  }\n": types.TagsDocument,
     "\n  query Health {\n    health\n  }\n": types.HealthDocument,
 };
 
@@ -100,6 +118,42 @@ export function graphql(source: "\n  query ApplicationDetailPage($id: ID!) {\n  
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n"): (typeof documents)["\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment TagFields on Tag {\n    id\n    name\n    axis\n    isActive\n    description\n    displayOrder\n    targetCategory\n  }\n"): (typeof documents)["\n  fragment TagFields on Tag {\n    id\n    name\n    axis\n    isActive\n    description\n    displayOrder\n    targetCategory\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment ExperienceFields on Experience {\n    id\n    title\n    roleTitle\n    periodStart\n    periodEnd\n    isOngoing\n    toolsAndSkills\n    situation\n    task\n    action\n    result\n    sourceType\n    sourceUrl\n    citedCoverLetterCount\n    tags {\n      isAiSuggested\n      tag {\n        ...TagFields\n      }\n    }\n  }\n"): (typeof documents)["\n  fragment ExperienceFields on Experience {\n    id\n    title\n    roleTitle\n    periodStart\n    periodEnd\n    isOngoing\n    toolsAndSkills\n    situation\n    task\n    action\n    result\n    sourceType\n    sourceUrl\n    citedCoverLetterCount\n    tags {\n      isAiSuggested\n      tag {\n        ...TagFields\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CreateExperience($input: CreateExperienceInput!) {\n    createExperience(input: $input) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation CreateExperience($input: CreateExperienceInput!) {\n    createExperience(input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateExperience($id: ID!, $input: UpdateExperienceInput!) {\n    updateExperience(id: $id, input: $input) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateExperience($id: ID!, $input: UpdateExperienceInput!) {\n    updateExperience(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteExperience($id: ID!) {\n    deleteExperience(id: $id)\n  }\n"): (typeof documents)["\n  mutation DeleteExperience($id: ID!) {\n    deleteExperience(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation SuggestExperienceTags($input: SuggestExperienceTagsInput!) {\n    suggestExperienceTags(input: $input) {\n      remainingAiQuota\n      suggestedTags {\n        ...TagFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation SuggestExperienceTags($input: SuggestExperienceTagsInput!) {\n    suggestExperienceTags(input: $input) {\n      remainingAiQuota\n      suggestedTags {\n        ...TagFields\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Experiences($filter: ExperienceFilterInput) {\n    experiences(filter: $filter) {\n      ...ExperienceFields\n    }\n  }\n"): (typeof documents)["\n  query Experiences($filter: ExperienceFilterInput) {\n    experiences(filter: $filter) {\n      ...ExperienceFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Experience($id: ID!) {\n    experience(id: $id) {\n      ...ExperienceFields\n    }\n  }\n"): (typeof documents)["\n  query Experience($id: ID!) {\n    experience(id: $id) {\n      ...ExperienceFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Tags($onlyActive: Boolean) {\n    tags(onlyActive: $onlyActive) {\n      ...TagFields\n    }\n  }\n"): (typeof documents)["\n  query Tags($onlyActive: Boolean) {\n    tags(onlyActive: $onlyActive) {\n      ...TagFields\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
