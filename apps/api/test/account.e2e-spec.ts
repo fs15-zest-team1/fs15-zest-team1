@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
@@ -186,12 +186,44 @@ describe.skipIf(!connectionString)('Account (e2e)', () => {
       expect((await refresh(second.token)).status).toBe(200);
     });
 
-    it('방금 교체된 토큰이 한 번 더 와도 로그인을 유지한다', async () => {
+    const countActive = () =>
+      db.$count(
+        refreshTokens,
+        and(
+          eq(refreshTokens.familyId, familyId),
+          isNull(refreshTokens.revokedAt),
+        ),
+      );
+
+    it('방금 교체된 토큰이 한 번 더 와도 로그인을 유지하고 유효한 토큰은 하나만 둔다', async () => {
       const first = await startSession();
       const [a, b] = await Promise.all([refresh(first), refresh(first)]);
       expect([a.status, b.status]).toEqual([200, 200]);
+      expect(await countActive()).toBe(1);
+
+      // 어느 응답의 쿠키가 남았든 로그인이 이어진다.
       expect((await refresh(a.token)).status).toBe(200);
       expect((await refresh(b.token)).status).toBe(200);
+      expect(await countActive()).toBe(1);
+    });
+
+    it('유예 중에 토큰이 탈취됐어도 원래 토큰을 쓰면 모두 끊는다', async () => {
+      const first = await startSession();
+      const owner = await refresh(first);
+      const thief = await refresh(first);
+      expect(thief.status).toBe(200);
+      await db
+        .update(refreshTokens)
+        .set({ revokedAt: new Date(Date.now() - 11_000) })
+        .where(
+          and(
+            eq(refreshTokens.familyId, familyId),
+            isNotNull(refreshTokens.revokedAt),
+          ),
+        );
+
+      expect((await refresh(owner.token)).status).toBe(401);
+      expect((await refresh(thief.token)).status).toBe(401);
     });
 
     it('교체된 지 오래된 토큰이 오면 이어진 로그인을 모두 끊는다', async () => {
