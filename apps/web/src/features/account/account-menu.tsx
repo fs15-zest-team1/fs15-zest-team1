@@ -1,9 +1,11 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { SidebarAccount } from '@/components/layout/sidebar-account';
-import { Dialog } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { AlertDialog, AlertDialogAction, Dialog } from '@/components/ui/dialog';
 import { graphqlClient } from '@/lib/graphql-client';
 import { queryKeys } from '@/lib/query-keys';
 import { logout } from '@/lib/session';
@@ -13,11 +15,18 @@ import { MeQuery } from './queries';
 const itemClasses =
   'flex min-h-[38px] w-full cursor-pointer items-center rounded-control px-2.5 text-left text-label hover:bg-surface-muted focus-visible:outline-offset-[-2px] disabled:cursor-wait';
 
+// 화면의 이탈 방지가 듣는 beforeunload를 미리 보내, 막는 화면이 있는지 확인한다.
+const hasUnsavedChanges = () =>
+  !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
 export function AccountMenu() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const menuId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const { data, isPending } = useQuery({
@@ -46,10 +55,19 @@ export function AccountMenu() {
     setFailed(false);
     try {
       await logout();
+      queryClient.clear();
+      router.replace('/login');
     } catch {
       setFailed(true);
-      setLeaving(false);
+      setMenuOpen(true);
     }
+    setLeaving(false);
+  }
+
+  function requestLogout() {
+    if (!hasUnsavedChanges()) return void handleLogout();
+    setMenuOpen(false);
+    setConfirmOpen(true);
   }
 
   return (
@@ -94,7 +112,7 @@ export function AccountMenu() {
               type="button"
               className={itemClasses}
               disabled={leaving}
-              onClick={() => void handleLogout()}
+              onClick={requestLogout}
             >
               {leaving ? '로그아웃 중…' : '로그아웃'}
             </button>
@@ -109,6 +127,18 @@ export function AccountMenu() {
           )}
         </div>
       )}
+      <AlertDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        trigger={<span className="hidden" />}
+        title="저장하지 않은 변경이 있어요"
+        description="로그아웃하면 작성 중인 내용이 사라져요."
+        actions={
+          <AlertDialogAction asChild>
+            <Button onClick={() => void handleLogout()}>로그아웃</Button>
+          </AlertDialogAction>
+        }
+      />
       <Dialog
         title="계정 설정"
         open={settingsOpen}

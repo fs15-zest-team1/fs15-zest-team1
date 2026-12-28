@@ -172,6 +172,9 @@ test('로그아웃하면 로그인 화면으로 가고, 실패하면 알린다',
     route.fulfill({ status, headers: corsHeaders }),
   );
   await page.goto('/experiences');
+  // 화면 안에서 이동해야 뒤로 갔을 때 메모리에 남은 상태를 확인할 수 있다.
+  await page.getByRole('link', { name: '공통 폼 접근성 개선' }).click();
+  await expect(page).toHaveURL('/experiences/exp-1/edit');
   await accountButton(page).click();
   const logout = page.getByRole('button', { name: '로그아웃' });
   await logout.click();
@@ -183,6 +186,56 @@ test('로그아웃하면 로그인 화면으로 가고, 실패하면 알린다',
   );
   await logout.click();
   await expect(page).toHaveURL('/login');
+
+  // 새로고침 없이 이동했으므로 뒤로 가도 이전 회원의 화면이 남지 않아야 한다.
+  await page.goBack();
+  await expect(page).toHaveURL('/login');
+  await expect(accountButton(page)).toHaveCount(0);
+});
+
+test('저장하지 않은 내용이 있으면 로그아웃 전에 확인한다', async ({ page }) => {
+  await mockAccount(page);
+  let logouts = 0;
+  await page.route('**/auth/logout', (route) => {
+    logouts += 1;
+    return route.fulfill({
+      status: logouts === 1 ? 500 : 204,
+      headers: corsHeaders,
+    });
+  });
+  // 확인을 마쳤으면 브라우저의 이탈 확인창이 한 번 더 뜨지 않아야 한다.
+  const nativeDialogs: string[] = [];
+  page.on('dialog', (dialog) => {
+    nativeDialogs.push(dialog.type());
+    return dialog.dismiss();
+  });
+  await page.goto('/experiences/new');
+  const title = page.getByRole('textbox', { name: /제목|경험명/ }).first();
+  await title.fill('작성 중인 경험');
+  const requestLogout = async () => {
+    await accountButton(page).click();
+    await page.getByRole('button', { name: '로그아웃' }).click();
+    return page.getByRole('alertdialog', {
+      name: '저장하지 않은 변경이 있어요',
+    });
+  };
+
+  let confirm = await requestLogout();
+  await confirm.getByRole('button', { name: '취소' }).click();
+  await expect(confirm).toBeHidden();
+  expect(logouts).toBe(0);
+  await expect(title).toHaveValue('작성 중인 경험');
+
+  confirm = await requestLogout();
+  await confirm.getByRole('button', { name: '로그아웃' }).click();
+  await expect(page.getByText('로그아웃하지 못했어요')).toBeVisible();
+  await expect(title).toHaveValue('작성 중인 경험');
+
+  await page.getByRole('button', { name: '로그아웃' }).click();
+  await confirm.getByRole('button', { name: '로그아웃' }).click();
+  await expect(page).toHaveURL('/login');
+  expect(logouts).toBe(2);
+  expect(nativeDialogs).toEqual([]);
 });
 
 test('좁은 화면에서는 메뉴 서랍 안에서 계정 설정을 연다', async ({ page }) => {

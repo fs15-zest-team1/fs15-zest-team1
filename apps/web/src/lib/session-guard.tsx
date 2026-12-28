@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { getAccessToken, useSessionStatus } from './session';
+import { getAccessToken, hasLoggedOut, useSessionStatus } from './session';
 
 // 로그인이 필요한 경로 (docs/06_UI_FLOW.md 1장)
 const PRIVATE_PATHS = [
@@ -29,7 +29,11 @@ export function SessionGuard() {
     }
     if (status === 'guest') {
       const returnTo = pathname + window.location.search;
-      router.replace(`/login?${new URLSearchParams({ returnTo })}`);
+      router.replace(
+        hasLoggedOut()
+          ? '/login'
+          : `/login?${new URLSearchParams({ returnTo })}`,
+      );
     }
   }, [isPrivate, pathname, router, status]);
 

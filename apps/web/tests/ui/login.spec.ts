@@ -142,7 +142,9 @@ test('로그인 확인에 실패하면 안내하고 다시 시도하게 한다',
   await page.goto('/login?returnTo=/experiences');
   const alert = page.getByText('로그인 상태를 확인하지 못했어요');
   await expect(alert).toBeVisible();
+  const failedAgain = page.waitForResponse('**/auth/refresh');
   await page.getByRole('button', { name: '다시 시도' }).click();
+  await failedAgain;
   await expect(alert).toBeVisible();
 
   await mockRefresh(page, ['member-token']);

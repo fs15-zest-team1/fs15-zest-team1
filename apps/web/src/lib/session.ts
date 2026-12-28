@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 // undefined는 아직 확인 전, null은 로그인하지 않은 상태다.
 let accessToken: string | null | undefined;
+let loggedOut = false;
 let refreshing: Promise<string | null> | undefined;
 const listeners = new Set<() => void>();
 
@@ -61,10 +62,13 @@ export async function logout() {
     });
     if (!res.ok) throw new Error(`로그아웃 실패: ${res.status}`);
   });
-  // 메모리의 토큰과 조회 캐시까지 지우려고 화면을 새로 연다.
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  window.location.href = '/login';
+  accessToken = null;
+  loggedOut = true;
+  listeners.forEach((notify) => notify());
 }
+
+/** 직접 로그아웃했는지. 로그인이 끊긴 때와 달리 보던 화면으로 돌아가지 않는다. */
+export const hasLoggedOut = () => loggedOut;
 
 function subscribe(notify: () => void) {
   listeners.add(notify);
