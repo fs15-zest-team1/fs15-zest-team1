@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { accessTokenFor, corsHeaders, expect, test } from './test';
 
 const preview = '/ui-preview/calendar';
 
@@ -124,4 +124,50 @@ test('내려받는 중에 취소하면 파일을 저장하지 않는다', async 
   ).toBeEnabled();
   await expect(dialog.getByRole('alert')).toHaveCount(0);
   expect(downloads).toBe(0);
+});
+
+test('로그인 토큰을 붙여 받고, 만료됐으면 갱신해서 다시 받는다', async ({
+  page,
+}) => {
+  let refreshes = 0;
+  await page.route('**/auth/refresh', (route) => {
+    refreshes += 1;
+    return route.fulfill({
+      headers: corsHeaders,
+      json: { accessToken: accessTokenFor('u1', refreshes), expiresIn: 900 },
+    });
+  });
+  const sent: (string | undefined)[] = [];
+  await page.route('**/api/schedules/export.ics*', async (route) => {
+    // Authorization 헤더가 붙으면 브라우저가 사전 요청을 먼저 보낸다.
+    if (route.request().method() === 'OPTIONS') {
+      return route.fulfill({
+        status: 204,
+        headers: {
+          ...corsHeaders,
+          'access-control-allow-headers': 'authorization',
+        },
+      });
+    }
+    sent.push(route.request().headers().authorization);
+    return route.fulfill({
+      status: sent.length === 1 ? 401 : 200,
+      contentType: 'text/calendar',
+      body: 'BEGIN:VCALENDAR',
+      headers: corsHeaders,
+    });
+  });
+  await page.goto(preview);
+  await page.getByRole('button', { name: '직무 면접 일정 내보내기' }).click();
+
+  const download = page.waitForEvent('download');
+  await page
+    .getByRole('dialog', { name: '일정 내보내기' })
+    .getByRole('button', { name: '.ics 다운로드' })
+    .click();
+  await download;
+  expect(sent).toEqual([
+    `Bearer ${accessTokenFor('u1', 1)}`,
+    `Bearer ${accessTokenFor('u1', 2)}`,
+  ]);
 });
