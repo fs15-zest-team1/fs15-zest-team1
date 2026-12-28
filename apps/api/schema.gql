@@ -9,6 +9,7 @@ type Application {
   currentStatus: ApplicationStatus!
   id: ID!
   isClosed: Boolean!
+  jobPosting: JobPosting!
   notes: String
   schedules: [ApplicationSchedule!]!
   statusHistories: [ApplicationStatusHistory!]!
@@ -89,6 +90,23 @@ type DashboardSummary {
 A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
 """
 scalar DateTime
+
+type JobPosting {
+  companyName: String!
+  createdAt: DateTime!
+  deadlineAt: DateTime
+  externalJobId: ID
+  id: ID!
+  mainTasks: [String!]!
+  positionTitle: String!
+  preferredQualifications: [String!]!
+  qualifications: [String!]!
+  rawContent: String!
+  requiredSkills: [String!]!
+  roleCategory: JobRoleCategory!
+  sourceUrl: String
+  updatedAt: DateTime!
+}
 
 enum JobRoleCategory {
   DATA

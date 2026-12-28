@@ -22,6 +22,7 @@ import {
 import type { ApplicationStatus } from '../src/application/application-status.js';
 import type { ApplicationRepository } from '../src/application/application.repository.js';
 import type { JobRoleCategory } from '../src/common/job-role-category.js';
+import type { JobPostingRepository } from '../src/job-posting/job-posting.repository.js';
 import type { Db } from '../src/db/db.module.js';
 import * as schema from '../src/db/schema/index.js';
 import { testEnv } from './test-env.js';
@@ -34,6 +35,7 @@ const LIST = `
       id currentStatus
       statusHistories { applicationId toStatus }
       schedules { id }
+      jobPosting { companyName positionTitle }
     }
   }
 `;
@@ -60,6 +62,7 @@ describe.skipIf(!connectionString)('Application list and stats API', () => {
     schema;
   let app: INestApplication;
   let repository: ApplicationRepository;
+  let jobPostingRepository: JobPostingRepository;
   let pool: Pool;
   let db: Db;
   let ownerId: string;
@@ -92,6 +95,9 @@ describe.skipIf(!connectionString)('Application list and stats API', () => {
     const { ApplicationRepository } =
       await import('../src/application/application.repository.js');
     repository = app.get(ApplicationRepository, { strict: false });
+    const { JobPostingRepository } =
+      await import('../src/job-posting/job-posting.repository.js');
+    jobPostingRepository = app.get(JobPostingRepository, { strict: false });
   }, 30000);
 
   afterAll(async () => {
@@ -307,6 +313,21 @@ describe.skipIf(!connectionString)('Application list and stats API', () => {
           { applicationId: first, toStatus: 'INTERESTED' },
         ],
       },
+    ]);
+    expect(batch).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the job postings of the whole list in one batch', async () => {
+    await seed({ company: 'Alpha', position: 'Backend' });
+    await seed({ company: 'Beta', position: 'Frontend', status: 'REJECTED' });
+    const batch = vi.spyOn(jobPostingRepository, 'findOwnedByIds');
+
+    const body = await gql(LIST);
+
+    expect(body.errors).toBeUndefined();
+    expect(body.data.applications).toMatchObject([
+      { jobPosting: { companyName: 'Beta', positionTitle: 'Frontend' } },
+      { jobPosting: { companyName: 'Alpha', positionTitle: 'Backend' } },
     ]);
     expect(batch).toHaveBeenCalledTimes(1);
   });
