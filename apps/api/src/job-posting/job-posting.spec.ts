@@ -1,18 +1,21 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import {
   GraphQLSchemaBuilderModule,
   GraphQLSchemaFactory,
 } from '@nestjs/graphql';
 import { Test } from '@nestjs/testing';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Client } from 'pg';
 import { expect, it, vi } from 'vitest';
+import { beginJobPostingTest } from '../../test/job-posting-db.js';
 import { testEnv } from '../../test/test-env.js';
 import * as schema from '../db/schema/index.js';
 import { JobPosting } from './job-posting.model.js';
+import { JobPostingRepository } from './job-posting.repository.js';
+
+// The repository gets its client from the test, without booting the app pool.
+vi.mock('../db/db.module.js', () => ({ DB: Symbol('DB') }));
 
 it('matches the JobPosting contract without exposing owner or deletion fields', async () => {
   const builder = await Test.createTestingModule({
@@ -50,6 +53,30 @@ it('matches the JobPosting contract without exposing owner or deletion fields', 
   }
 });
 
+it('scopes the batch to the owner and deduplicates IDs even without a test DB', async () => {
+  const client = new Client();
+  const query = vi.fn().mockResolvedValue({ rows: [] });
+  client.query = query;
+  const repo = new JobPostingRepository(drizzle(client, { schema }));
+  const owner = randomUUID();
+  const first = randomUUID();
+  const second = randomUUID();
+
+  expect(await repo.findOwnedByIds(owner, [])).toEqual([]);
+  expect(query).not.toHaveBeenCalled();
+  await repo.findOwnedByIds(owner, [first, second, first]);
+  expect(query).toHaveBeenCalledTimes(1);
+  const [{ text }, params] = query.mock.calls[0];
+  expect(params).toEqual([owner, first, second]);
+  expect(text).toContain(
+    '"applications"."job_posting_id" = "job_postings"."id"',
+  );
+  expect(text).toContain('"job_postings"."user_id" = $1');
+  expect(text).toContain('"applications"."user_id" = "job_postings"."user_id"');
+  expect(text).toContain('"job_postings"."deleted_at" is null');
+  expect(text).toContain('"applications"."deleted_at" is null');
+});
+
 const connectionString = testEnv.TEST_DATABASE_URL;
 
 it.skipIf(!connectionString)(
@@ -59,21 +86,8 @@ it.skipIf(!connectionString)(
     const client = new Client({ connectionString });
     await client.connect();
     try {
-      vi.stubEnv('DATABASE_URL', connectionString);
-      vi.stubEnv('WEB_URL', 'http://127.0.0.1:3000');
-      vi.stubEnv(
-        'JWT_ACCESS_SECRET',
-        'job-posting-integration-test-only-secret',
-      );
-      const { JobPostingRepository } =
-        await import('./job-posting.repository.js');
       const db = drizzle(client, { schema });
-      await migrate(db, {
-        migrationsFolder: fileURLToPath(
-          new URL('../../drizzle/', import.meta.url),
-        ),
-      });
-      await client.query('BEGIN');
+      await beginJobPostingTest(client);
       const owner = randomUUID();
       const other = randomUUID();
       await db.insert(schema.users).values(
@@ -136,7 +150,6 @@ it.skipIf(!connectionString)(
       ]);
     } finally {
       vi.restoreAllMocks();
-      vi.unstubAllEnvs();
       await client.query('ROLLBACK');
       await client.end();
     }
