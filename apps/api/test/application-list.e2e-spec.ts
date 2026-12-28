@@ -364,6 +364,21 @@ describe.skipIf(!connectionString)('Application list and stats API', () => {
     expect(await listIds()).toEqual([kept]);
   });
 
+  it('leaves out an application whose job posting is deleted', async () => {
+    const kept = await seed({ company: 'Alpha', position: 'Backend' });
+    const orphan = await seed({ company: 'Beta', position: 'Frontend' });
+    const [row] = await db
+      .select({ jobPostingId: applications.jobPostingId })
+      .from(applications)
+      .where(eq(applications.id, orphan));
+    await db
+      .update(jobPostings)
+      .set({ deletedAt: new Date() })
+      .where(eq(jobPostings.id, row.jobPostingId));
+
+    expect(await listIds()).toEqual([kept]);
+  });
+
   it('rejects anonymous and admin access', async () => {
     for (const query of [LIST, STATS]) {
       expect(errorCode(await gql(query, {}, null))).toBe('UNAUTHENTICATED');
