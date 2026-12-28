@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 test('공개 및 회원 공고에서 동일한 콘텐츠를 Shell로 조합', async ({ page }) => {
   await page.goto('/ui-preview/layouts?variant=public');

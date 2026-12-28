@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, isMeRequest, test, type Page } from './test';
 
 async function respond(page: Page, body: object) {
   await page.route('**/graphql', (route) =>
@@ -98,6 +98,7 @@ test('리스트 보기로 바꾸고 검색·필터하면 API 조건으로 다시
     if (route.request().method() !== 'POST') {
       return route.fulfill({ status: 204, headers });
     }
+    if (isMeRequest(route)) return route.fallback();
     const filter = route.request().postDataJSON().variables?.filter;
     filters.push(filter);
     await route.fulfill({
@@ -166,6 +167,7 @@ test('결과 없는 검색을 오래 둔 뒤 지워도 빈 지원함으로 보�
     if (route.request().method() !== 'POST') {
       return route.fulfill({ status: 204, headers });
     }
+    if (isMeRequest(route)) return route.fallback();
     const filter = route.request().postDataJSON().variables?.filter;
     await held;
     await route.fulfill({

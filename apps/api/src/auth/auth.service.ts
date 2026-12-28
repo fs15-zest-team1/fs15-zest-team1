@@ -4,11 +4,18 @@ import { JwtService } from '@nestjs/jwt';
 import { DrizzleQueryError } from 'drizzle-orm';
 import { env } from '../env.js';
 import type { UserRow } from '../user/user.repository.js';
-import { AuthRepository, type AuthTransaction } from './auth.repository.js';
+import {
+  AuthRepository,
+  type AuthTransaction,
+  type RefreshTokenRow,
+} from './auth.repository.js';
 import type { OAuthProfile } from './oauth-providers.js';
 
 export const ACCESS_TOKEN_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_MS = 14 * 24 * 60 * 60 * 1000;
+// 갱신 응답을 받기 전에 새로고침하면 옛 토큰이 한 번 더 온다. 그동안은 탈취로 보지 않고
+// 유효한 토큰을 이어서 교체한다. 유효한 토큰은 늘 하나라서 탈취되면 다음 갱신 때 드러난다.
+const REUSE_GRACE_MS = 10 * 1000;
 
 const adminEmails = env.ADMIN_EMAILS.split(',')
   .map((email) => email.trim().toLowerCase())
@@ -69,7 +76,8 @@ export class AuthService {
     return this.repo.transaction(async (tx) => {
       const current = await this.repo.lockRefreshToken(tx, hashToken(token));
       if (!current) return null;
-      if (current.revokedAt) {
+      const active = await this.findReplaceable(tx, current);
+      if (!active) {
         await this.repo.revokeFamily(tx, current.familyId);
         return null;
       }
@@ -83,7 +91,7 @@ export class AuthService {
         current.familyId,
         userAgent,
       );
-      await this.repo.replaceRefreshToken(tx, current.id, next.id);
+      await this.repo.replaceRefreshToken(tx, active.id, next.id);
       const accessToken = await this.jwt.signAsync({
         sub: user.id,
         role: user.role,
@@ -97,6 +105,16 @@ export class AuthService {
       const current = await this.repo.lockRefreshToken(tx, hashToken(token));
       if (current) await this.repo.revokeFamily(tx, current.familyId);
     });
+  }
+
+  private async findReplaceable(
+    tx: AuthTransaction,
+    token: RefreshTokenRow,
+  ): Promise<RefreshTokenRow | undefined> {
+    if (!token.revokedAt) return token;
+    if (Date.now() - token.revokedAt.getTime() >= REUSE_GRACE_MS)
+      return undefined;
+    return this.repo.findActiveInFamily(tx, token.familyId);
   }
 
   private async findOrCreateUser(

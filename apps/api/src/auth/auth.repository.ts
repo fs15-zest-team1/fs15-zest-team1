@@ -132,6 +132,22 @@ export class AuthRepository {
       .where(eq(refreshTokens.id, id));
   }
 
+  async findActiveInFamily(
+    tx: AuthTransaction,
+    familyId: string,
+  ): Promise<RefreshTokenRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(refreshTokens)
+      .where(
+        and(
+          eq(refreshTokens.familyId, familyId),
+          isNull(refreshTokens.revokedAt),
+        ),
+      );
+    return row;
+  }
+
   async revokeFamily(tx: AuthTransaction, familyId: string): Promise<void> {
     await tx
       .update(refreshTokens)
