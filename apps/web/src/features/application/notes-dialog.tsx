@@ -6,7 +6,7 @@ import { Dialog, DialogClose } from '@/components/ui/dialog';
 import { FormField } from '@/components/ui/form-field';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { Textarea } from '@/components/ui/textarea';
-import { inputDialogClasses } from './dialog-layout';
+import { CLOSED_WHILE_OPEN, inputDialogClasses } from './dialog-layout';
 import type { ActionResult } from './schedule-form-dialog';
 
 export function NotesDialog({
@@ -14,16 +14,21 @@ export function NotesDialog({
   subtitle,
   notes,
   onSave,
+  closed = false,
 }: {
   trigger: ReactElement;
   subtitle: string;
   notes: string;
   onSave: (notes: string | null) => ActionResult;
+  /** 종료 건은 열 수 없지만, 열어 둔 창은 사유와 입력을 남기려고 유지한다. */
+  closed?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(notes);
   const [failure, setFailure] = useState<string>();
   const [pending, setPending] = useState(false);
+
+  const notice = failure ?? (closed ? CLOSED_WHILE_OPEN : undefined);
 
   async function save() {
     setPending(true);
@@ -38,6 +43,8 @@ export function NotesDialog({
       setPending(false);
     }
   }
+
+  if (closed && !open) return null;
 
   return (
     <Dialog
@@ -62,7 +69,11 @@ export function NotesDialog({
               취소
             </Button>
           </DialogClose>
-          <Button loading={pending} onClick={() => void save()}>
+          <Button
+            loading={pending}
+            disabled={closed}
+            onClick={() => void save()}
+          >
             저장
           </Button>
         </>
@@ -71,7 +82,7 @@ export function NotesDialog({
       {/* 저장 중에 고친 내용은 사라지므로 입력을 잠근다. */}
       <fieldset disabled={pending} className="contents">
         <div className="space-y-4">
-          {failure && <InlineFeedback variant="error" title={failure} />}
+          {notice && <InlineFeedback variant="error" title={notice} />}
           <FormField
             label="메모"
             description="지원 건마다 메모 하나를 저장해요."

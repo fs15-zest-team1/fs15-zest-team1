@@ -1,4 +1,3 @@
-import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/cn';
 import { ApplicationCard } from './application-card';
 import { BOARD_COLUMNS } from './status';
@@ -26,10 +25,6 @@ export function ApplicationBoard({
 }: ApplicationBoardProps) {
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <h2 className="text-emphasis">전체 지원</h2>
-        <Badge size="small">{applications.length}건</Badge>
-      </div>
       <div className="grid grid-cols-[repeat(5,minmax(11rem,1fr))] gap-3 overflow-x-auto">
         {BOARD_COLUMNS.map((column) => {
           const items = applications.filter((application) =>

@@ -26,7 +26,8 @@ export function AppShell({
     <div
       className={cn(
         'flex h-dvh min-h-0 w-full overflow-hidden bg-surface-default',
-        isPublic && 'flex-col',
+        // 회원·관리자는 좁은 화면에서 사이드바 대신 상단 바를 위에 둔다.
+        isPublic ? 'flex-col' : 'flex-col md:flex-row',
         className,
       )}
     >

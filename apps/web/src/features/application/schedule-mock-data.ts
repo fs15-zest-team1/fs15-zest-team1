@@ -22,6 +22,7 @@ export const MOCK_SCHEDULES: readonly ScheduleData[] = seeds.map(
     companyName,
     title,
     scheduledAt: scheduledAt ? `${scheduledAt}:00+09:00` : null,
+    locationOrLink: title === '직무 면접' ? '화상 면접' : null,
     isCompleted: false,
     isClosed: false,
   }),

@@ -33,5 +33,18 @@ export function validateExperienceDraft(
 }
 
 export function hasFormErrors(errors: ExperienceFormErrors): boolean {
-  return Object.keys(errors).length > 0;
+  return Object.values(errors).some(Boolean);
+}
+
+export function pickFormErrors(
+  details: Record<string, string>,
+): ExperienceFormErrors {
+  const errors: ExperienceFormErrors = {};
+  if (details.title) errors.title = details.title;
+  if (details.periodEnd) errors.periodEnd = details.periodEnd;
+  if (details.situation) errors.situation = details.situation;
+  if (details.task) errors.task = details.task;
+  if (details.action) errors.action = details.action;
+  if (details.result) errors.result = details.result;
+  return errors;
 }

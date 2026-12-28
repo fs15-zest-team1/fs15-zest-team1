@@ -1,19 +1,28 @@
 import { graphql } from '@/gql';
 
 export const ApplicationsQuery = graphql(`
-  query Applications {
-    applications {
+  query Applications($filter: ApplicationFilterInput) {
+    applications(filter: $filter) {
       ...ApplicationCard
+      jobPosting {
+        companyName
+        positionTitle
+      }
+    }
+    applicationStats {
+      byStatus {
+        status
+        count
+      }
     }
   }
 `);
 
-// Application.jobPosting 공개 전까지 기업명·포지션명은 일정에서 가져온다.
 export const ApplicationDetailQuery = graphql(`
   query ApplicationDetailPage($id: ID!) {
     application(id: $id) {
       ...ApplicationDetail
-      schedules {
+      jobPosting {
         companyName
         positionTitle
       }

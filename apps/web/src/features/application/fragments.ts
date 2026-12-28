@@ -1,6 +1,6 @@
 import { graphql } from '@/gql';
 
-// 지원 카드가 쓰는 필드. 기업명·포지션명은 Application.jobPosting 공개 후 추가한다.
+// 지원 카드가 쓰는 필드. 기업명·포지션명은 조회문에서 jobPosting으로 읽는다.
 export const ApplicationCardFragment = graphql(`
   fragment ApplicationCard on Application {
     id
@@ -23,6 +23,7 @@ export const CalendarScheduleFragment = graphql(`
     companyName
     title
     scheduledAt
+    locationOrLink
     isCompleted
   }
 `);

@@ -2,6 +2,7 @@
 
 import { CalendarDays, ChevronRight, Clock } from 'lucide-react';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Breadcrumb } from '@/components/layout/breadcrumb';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +25,7 @@ import {
   ScheduleFormDialog,
 } from './schedule-form-dialog';
 import { PendingLink } from './pending-link';
+import { ScheduleExportDialog } from './schedule-export-dialog';
 import { groupSchedules } from './schedule-groups';
 import { formatDDay } from './schedule-selectors';
 
@@ -34,6 +36,8 @@ export type ApplicationSchedulesProps = ScheduleActions & {
   today: string;
   /** 개인 공고 화면이 아직 없는 실제 경로에서 켠다. */
   pendingLinks?: boolean;
+  /** 화면 제목 아래에 붙이는 알림. */
+  notice?: ReactNode;
 };
 
 const linkClasses =
@@ -50,6 +54,7 @@ export function ApplicationSchedules({
   job,
   today,
   pendingLinks = false,
+  notice,
   ...actions
 }: ApplicationSchedulesProps) {
   const { id, isClosed } = application;
@@ -98,14 +103,14 @@ export function ApplicationSchedules({
           description={subtitle}
           descriptionSize="small"
           actions={
-            !isClosed && (
-              <ScheduleFormDialog
-                {...form}
-                trigger={<Button>일정 등록</Button>}
-              />
-            )
+            <ScheduleFormDialog
+              closed={isClosed}
+              {...form}
+              trigger={<Button>일정 등록</Button>}
+            />
           }
         />
+        {notice}
         {isClosed && (
           <InlineFeedback
             title="종료된 지원 건이에요."
@@ -131,6 +136,26 @@ export function ApplicationSchedules({
                 <ul className="space-y-2.5">
                   {section.items.map((schedule) => {
                     const Icon = schedule.scheduledAt ? CalendarDays : Clock;
+                    const at = schedule.scheduledAt as string | null;
+                    // 다가오는 확정 일정에만 내보내기를 둔다.
+                    const exportButton = section.key === 'upcoming' && at && (
+                      <ScheduleExportDialog
+                        schedule={{
+                          ...schedule,
+                          companyName: job.companyName,
+                          scheduledAt: at,
+                        }}
+                        trigger={
+                          <Button
+                            variant="tertiary"
+                            size="compact"
+                            aria-label={`${schedule.title} 일정 내보내기`}
+                          >
+                            내보내기
+                          </Button>
+                        }
+                      />
+                    );
                     return (
                       <li
                         key={schedule.id}
@@ -155,6 +180,7 @@ export function ApplicationSchedules({
                             <span className="text-body-small text-content-secondary">
                               개인 공고에서 연동
                             </span>
+                            {exportButton}
                             {pendingLinks ? (
                               <PendingLink>공고 보기</PendingLink>
                             ) : (
@@ -177,23 +203,23 @@ export function ApplicationSchedules({
                                 ? schedule.locationOrLink
                                 : '확정된 일시가 없어요.'}
                             </span>
-                            {!isClosed && (
-                              <ScheduleFormDialog
-                                {...form}
-                                schedule={schedule}
-                                trigger={
-                                  <Button
-                                    variant="tertiary"
-                                    size="compact"
-                                    aria-label={`${schedule.title} 편집`}
-                                    className="-mr-3.5 [&>span]:gap-[5px]"
-                                    trailingIcon={<ChevronRight />}
-                                  >
-                                    편집
-                                  </Button>
-                                }
-                              />
-                            )}
+                            {exportButton}
+                            <ScheduleFormDialog
+                              closed={isClosed}
+                              {...form}
+                              schedule={schedule}
+                              trigger={
+                                <Button
+                                  variant="tertiary"
+                                  size="compact"
+                                  aria-label={`${schedule.title} 편집`}
+                                  className="-mr-3.5 [&>span]:gap-[5px]"
+                                  trailingIcon={<ChevronRight />}
+                                >
+                                  편집
+                                </Button>
+                              }
+                            />
                           </div>
                         )}
                       </li>
@@ -217,7 +243,8 @@ export function ApplicationSchedules({
                 <p className="text-body-small text-content-secondary">
                   {job.companyName}
                 </p>
-                {next.dDay != null && (
+                {/* 종료된 지원 건은 남은 날짜를 세지 않는다. */}
+                {!isClosed && next.dDay != null && (
                   <p className="text-label text-growth-foreground">
                     {formatDDay(next.dDay)}
                   </p>

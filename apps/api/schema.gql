@@ -9,6 +9,7 @@ type Application {
   currentStatus: ApplicationStatus!
   id: ID!
   isClosed: Boolean!
+  jobPosting: JobPosting!
   notes: String
   schedules: [ApplicationSchedule!]!
   statusHistories: [ApplicationStatusHistory!]!
@@ -70,6 +71,31 @@ type ApplicationStatusHistory {
   toStatus: ApplicationStatus!
 }
 
+enum CompetencyAxis {
+  COLLAB_COMM
+  DATA_IMPACT
+  DOMAIN_DESIGN
+  EXECUTION_QUALITY
+  OWNERSHIP_GROWTH
+  PROBLEM_ANALYSIS
+}
+
+input CreateExperienceInput {
+  action: String!
+  connectCoverLetterId: ID
+  isOngoing: Boolean! = false
+  periodEnd: Date
+  periodStart: Date
+  result: String!
+  roleTitle: String
+  situation: String!
+  sourceUrl: String
+  tags: [ExperienceTagInput!]! = []
+  task: String!
+  title: String!
+  toolsAndSkills: [String!]! = []
+}
+
 input CreateScheduleInput {
   endsAt: DateTime
   locationOrLink: String
@@ -85,10 +111,84 @@ type DashboardSummary {
   upcomingSchedules: [ApplicationSchedule!]!
 }
 
+"""YYYY-MM-DD calendar date"""
+scalar Date
+
 """
 A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
 """
 scalar DateTime
+
+type Experience {
+  action: String!
+  citedCoverLetterCount: Int!
+  createdAt: DateTime!
+  id: ID!
+  isDeleted: Boolean!
+  isOngoing: Boolean!
+  periodEnd: Date
+  periodStart: Date
+  result: String!
+  roleTitle: String
+  situation: String!
+  sourceMetadata: ExperienceSourceMetadata
+  sourceType: ExperienceSourceType!
+  sourceUrl: String
+  tags: [ExperienceTagMapping!]!
+  task: String!
+  title: String!
+  toolsAndSkills: [String!]!
+  updatedAt: DateTime!
+}
+
+input ExperienceFilterInput {
+  axis: CompetencyAxis
+  query: String
+  sourceType: ExperienceSourceType
+  tagIds: [ID!]
+}
+
+type ExperienceSourceMetadata {
+  analyzedIssueCount: Int
+  analyzedPrCount: Int
+  githubAuthor: String
+  isVerifiedOwner: Boolean
+}
+
+enum ExperienceSourceType {
+  GITHUB
+  INTERVIEW_CHAT
+  MANUAL
+  PORTFOLIO_TEXT
+}
+
+input ExperienceTagInput {
+  isAiSuggested: Boolean! = false
+  tagId: ID!
+}
+
+type ExperienceTagMapping {
+  createdAt: DateTime!
+  isAiSuggested: Boolean!
+  tag: Tag!
+}
+
+type JobPosting {
+  companyName: String!
+  createdAt: DateTime!
+  deadlineAt: DateTime
+  externalJobId: ID
+  id: ID!
+  mainTasks: [String!]!
+  positionTitle: String!
+  preferredQualifications: [String!]!
+  qualifications: [String!]!
+  rawContent: String!
+  requiredSkills: [String!]!
+  roleCategory: JobRoleCategory!
+  sourceUrl: String
+  updatedAt: DateTime!
+}
 
 enum JobRoleCategory {
   DATA
@@ -100,11 +200,27 @@ enum JobRoleCategory {
 }
 
 type Mutation {
+  createExperience(extractionToken: String, input: CreateExperienceInput!): Experience!
   createSchedule(applicationId: ID!, input: CreateScheduleInput!): ApplicationSchedule!
+  deleteExperience(id: ID!): Boolean!
   deleteSchedule(id: ID!): Boolean!
+  suggestExperienceTags(input: SuggestExperienceTagsInput!): SuggestExperienceTagsPayload!
   transitionApplicationStatus(id: ID!, memo: String, toStatus: ApplicationStatus!): Application!
   updateApplicationNotes(id: ID!, notes: String): Application!
+  updateExperience(id: ID!, input: UpdateExperienceInput!): Experience!
+  updateProfile(input: UpdateProfileInput!): User!
   updateSchedule(id: ID!, input: UpdateScheduleInput!): ApplicationSchedule!
+}
+
+type OAuthAccount {
+  createdAt: DateTime!
+  provider: OAuthProvider!
+  providerUsername: String
+}
+
+enum OAuthProvider {
+  GITHUB
+  GOOGLE
 }
 
 type Query {
@@ -113,9 +229,12 @@ type Query {
   applications(filter: ApplicationFilterInput): [Application!]!
   dashboardSummary: DashboardSummary!
   devToken(role: String!, userId: String!): String!
+  experience(id: ID!): Experience!
+  experiences(filter: ExperienceFilterInput): [Experience!]!
   health: String!
   me: User!
   schedules(filter: ScheduleFilterInput): [ApplicationSchedule!]!
+  tags(axis: CompetencyAxis, onlyActive: Boolean = true, targetCategory: JobRoleCategory): [Tag!]!
 }
 
 input ScheduleFilterInput {
@@ -137,6 +256,52 @@ enum ScheduleType {
   SECOND_INTERVIEW
 }
 
+input SuggestExperienceTagsInput {
+  action: String!
+  result: String!
+  roleTitle: String
+  situation: String!
+  task: String!
+  title: String!
+  toolsAndSkills: [String!]! = []
+}
+
+type SuggestExperienceTagsPayload {
+  remainingAiQuota: Int!
+  suggestedTags: [Tag!]!
+}
+
+type Tag {
+  axis: CompetencyAxis!
+  description: String
+  displayOrder: Int!
+  id: ID!
+  isActive: Boolean!
+  name: String!
+  targetCategory: JobRoleCategory
+}
+
+input UpdateExperienceInput {
+  action: String
+  isOngoing: Boolean
+  periodEnd: Date
+  periodStart: Date
+  result: String
+  roleTitle: String
+  situation: String
+  sourceUrl: String
+  tags: [ExperienceTagInput!]
+  task: String
+  title: String
+  toolsAndSkills: [String!]
+}
+
+input UpdateProfileInput {
+  githubUsername: String
+  nickname: String
+  preferredCategory: JobRoleCategory
+}
+
 input UpdateScheduleInput {
   endsAt: DateTime
   isCompleted: Boolean
@@ -149,8 +314,10 @@ input UpdateScheduleInput {
 
 type User {
   email: String!
+  githubUsername: String
   id: ID!
   nickname: String!
-  preferredCategory: String!
+  oauthAccount: OAuthAccount
+  preferredCategory: JobRoleCategory!
   role: String!
 }

@@ -3,7 +3,7 @@ import type {
   CalendarScheduleFragment,
 } from '@/gql/graphql';
 
-// companyName·positionTitle은 Application.jobPosting 공개 전까지 화면 전용 필드다.
+// companyName·positionTitle은 jobPosting에서 펼쳐 담는다.
 export type ApplicationCardData = Omit<
   ApplicationCardFragment,
   ' $fragmentName'

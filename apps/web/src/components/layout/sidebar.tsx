@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { BrandLogo } from './brand-logo';
+import { MobileNavigation } from './mobile-navigation';
 import type { NavigationItem } from './navigation';
 
 export type SidebarProps = {
@@ -22,17 +23,8 @@ export function Sidebar({
 }: SidebarProps & { variant: 'member' | 'admin' }) {
   const admin = variant === 'admin';
 
-  return (
-    <aside
-      aria-label={admin ? '관리자 작업 공간' : '회원 작업 공간'}
-      className={cn(
-        'flex h-full w-sidebar shrink-0 flex-col gap-4 border-r border-line bg-surface-page pr-[15px] pb-4 pl-4',
-        className,
-      )}
-    >
-      <div className="flex h-[74px] shrink-0 items-center px-2">
-        <BrandLogo href={brandHref} />
-      </div>
+  const menu = (
+    <>
       <nav
         aria-label={admin ? '관리자 내비게이션' : '회원 내비게이션'}
         className="min-h-0 flex-1 overflow-y-auto"
@@ -89,6 +81,26 @@ export function Sidebar({
       {account != null && (
         <div className="shrink-0 border-t border-line pt-2.5">{account}</div>
       )}
-    </aside>
+    </>
+  );
+
+  return (
+    <>
+      <MobileNavigation brand={<BrandLogo href={brandHref} />}>
+        {menu}
+      </MobileNavigation>
+      <aside
+        aria-label={admin ? '관리자 작업 공간' : '회원 작업 공간'}
+        className={cn(
+          'hidden h-full w-sidebar shrink-0 flex-col gap-4 border-r border-line bg-surface-page pr-[15px] pb-4 pl-4 md:flex',
+          className,
+        )}
+      >
+        <div className="flex h-[74px] shrink-0 items-center px-2">
+          <BrandLogo href={brandHref} />
+        </div>
+        {menu}
+      </aside>
+    </>
   );
 }

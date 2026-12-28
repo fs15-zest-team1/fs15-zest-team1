@@ -812,7 +812,7 @@ input UpdateScheduleInput {
 
 type DashboardSummary {
   applicationStats: ApplicationStats!
-  upcomingSchedules: [ApplicationSchedule!]!  # scheduled_at IS NOT NULL 확정 임박 일정
+  upcomingSchedules: [ApplicationSchedule!]!  # 확정 임박 일정 (대상 기준: 01_SPEC 4.5)
   undecidedSchedules: [ApplicationSchedule!]! # scheduled_at IS NULL 일시 미정 일정 별도 분리
   expiringCertifications: [Certification!]!   # P1: 만료 30일 이내 스펙 (해당 항목 없으면 [])
 }
@@ -1272,13 +1272,13 @@ type Mutation {
   - `refresh_tokens`에 SHA-256 해시 저장 후 `Set-Cookie: zest_rt=<rawToken>; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=1209600` 발급 → 프론트 콜백/복귀 URL로 리다이렉트.
 - **`POST /auth/refresh`**:
   - `zest_rt` 쿠키 SHA-256 조회 → 존재하지 않거나 만료 시 `401`.
-  - **재사용 탐지**: 이미 `revoked_at IS NOT NULL`인 토큰이 제시되면 탈취로 간주하고 동일 `family_id`의 모든 토큰을 `revoked_at = now()`로 즉시 폐기 + 쿠키 삭제 + `401`.
+  - **재사용 탐지**: 이미 `revoked_at IS NOT NULL`인 토큰이 제시되면 탈취로 간주하고 동일 `family_id`의 모든 토큰을 `revoked_at = now()`로 즉시 폐기 + 쿠키 삭제 + `401`. 단, 새 토큰으로 교체된 지 10초 이내이고 같은 `family_id`에 유효한 토큰이 남아 있으면 새로고침·동시 요청으로 보고, 그 유효한 토큰을 새 토큰으로 교체해 발급합니다. 유효한 토큰은 `family_id`마다 항상 하나입니다.
   - 정상 시 기존 토큰 `revoked_at = now()` + 신규 토큰 레코드 발급(`replaced_by_id` 연결) + 신규 `zest_rt` 쿠키 세팅 + `{ "accessToken": "<jwt>", "expiresIn": 900 }` 반환.
 - **`POST /auth/logout`**:
   - 현재 `family_id` 전체 `revoked_at = now()` 폐기 + `zest_rt` 쿠키 삭제 → `204 No Content`.
 
 ### 4.2 자소서 초안 SSE 스트리밍 (`POST /api/stream/cover-letters/:id/draft`)
-- **가드 / 연결 관리**: `@requireAiConsent` + 2.1의 일반 변경·AI 실행용 검증(대상 자소서 및 상위 지원 건). 삭제된 지원 건(`404 NOT_FOUND`), 종료 지원 건(`403 APPLICATION_CLOSED`)의 신규 초안 생성·재생성은 스트림 개시·AI 호출·쿼터 차감 전에 차단합니다(4.5). 허용된 요청은 AI 쿼터 래퍼(`AiFeatureType = DRAFT`)를 통과합니다. NestJS Express 어댑터에서 클라이언트 연결 종료(`req.on('close')`) 감지 시 업스트림 LLM 스트림을 중단(`AbortController`)하고 미완성 본문 저장을 방지합니다.
+- **가드 / 연결 관리**: `@requireAiConsent` + 2.1의 일반 변경·AI 실행용 검증(대상 자소서 및 상위 지원 건). 삭제된 지원 건(`404 NOT_FOUND`), 종료 지원 건(`403 APPLICATION_CLOSED`)의 신규 초안 생성·재생성은 스트림 개시·AI 호출·쿼터 차감 전에 차단합니다(4.5). 허용된 요청은 AI 쿼터 래퍼(`AiFeatureType = DRAFT`)를 통과합니다. NestJS Express 어댑터에서 클라이언트 연결 종료(`res.on('close')`, 응답 완료 전) 감지 시 업스트림 LLM 스트림을 중단(`AbortController`)하고 미완성 본문 저장을 방지합니다.
 - **Request JSON**:
   ```json
   { "experienceIds": ["uuid-1", "uuid-2"], "isFullRegeneration": false }
@@ -1328,7 +1328,9 @@ type Mutation {
     ```
 
 ### 4.4 전형 일정 `.ics` 내보내기 (`GET /api/schedules/export.ics`, P2)
-- **Query Params**: `?applicationId=<uuid>&from=<iso>&to=<iso>` *(전부 선택)*
+- **Query Params**: `?scheduleId=<uuid>&applicationId=<uuid>&from=<iso>&to=<iso>` *(전부 선택)*
+- `scheduleId`는 화면에서 고른 일정 하나를 내보낼 때 씁니다. 타인 일정은 `403 FORBIDDEN`, 없거나 일시 미정이거나 삭제된 지원 건의 일정은 `404 NOT_FOUND`입니다.
+- `from`이 `to`보다 늦으면 `400 VALIDATION_ERROR`입니다.
 - **필수 필터**: `WHERE s.user_id = currentUser.id AND a.deleted_at IS NULL AND s.scheduled_at IS NOT NULL` (일시 미정 일정 절대 포함 금지).
 - `applicationId`가 명시된 경우 2.1의 조회용 검증을 적용한 뒤 내보냅니다. 삭제된 지원 건은 `404 NOT_FOUND`로 처리합니다.
 - **고정 `UID` 규약**: 각 `VEVENT`는 수정 후 재내보내기 시 외부 캘린더에서 중복 생성되지 않도록 일정 ID 기반 불변 `UID`(예: `<schedule.id>@zest`)를 유지합니다. 공고 마감일 변경 시 기존 자동 일정의 ID와 UID를 유지합니다(6장 9번). 마감일 제거로 자동 일정을 물리 삭제한 뒤 마감일을 다시 지정하면 새로운 일정 ID에 대응하는 새로운 UID를 사용합니다.

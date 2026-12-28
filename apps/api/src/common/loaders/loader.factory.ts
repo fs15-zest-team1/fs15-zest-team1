@@ -5,6 +5,14 @@ import {
   type ApplicationStatusHistoryRow,
 } from '../../application/application.repository.js';
 import {
+  ExperienceRepository,
+  type ExperienceTagMappingRow,
+} from '../../experience/experience.repository.js';
+import {
+  JobPostingRepository,
+  type JobPostingRow,
+} from '../../job-posting/job-posting.repository.js';
+import {
   ScheduleRepository,
   type ScheduleWithJob,
 } from '../../schedule/schedule.repository.js';
@@ -16,6 +24,8 @@ export class LoaderFactory {
     private users: UserRepository,
     private applications: ApplicationRepository,
     private schedules: ScheduleRepository,
+    private jobPostings: JobPostingRepository,
+    private experiences: ExperienceRepository,
   ) {}
 
   create() {
@@ -60,6 +70,43 @@ export class LoaderFactory {
           );
         },
         { cacheKeyFn: (key) => `${key.userId}:${key.applicationId}` },
+      ),
+      jobPostingById: new DataLoader<
+        { userId: string; jobPostingId: string },
+        JobPostingRow | null,
+        string
+      >(
+        async (keys) => {
+          // The repository takes one owner per query.
+          const userIds = [...new Set(keys.map((key) => key.userId))];
+          const rows = await Promise.all(
+            userIds.map((userId) =>
+              this.jobPostings.findOwnedByIds(
+                userId,
+                keys
+                  .filter((key) => key.userId === userId)
+                  .map((key) => key.jobPostingId),
+              ),
+            ),
+          );
+          const map = new Map(rows.flat().map((row) => [row.id, row]));
+          return keys.map((key) => {
+            const row = map.get(key.jobPostingId);
+            return row?.userId === key.userId ? row : null;
+          });
+        },
+        { cacheKeyFn: (key) => `${key.userId}:${key.jobPostingId}` },
+      ),
+      tagsByExperienceId: new DataLoader<string, ExperienceTagMappingRow[]>(
+        async (experienceIds) => {
+          const rows =
+            await this.experiences.findTagMappingsByExperienceIds(
+              experienceIds,
+            );
+          return experienceIds.map((experienceId) =>
+            rows.filter((row) => row.experienceId === experienceId),
+          );
+        },
       ),
       userById: new DataLoader<string, UserRow | null>(async (ids) => {
         const rows = await this.users.findActiveByIds(ids);

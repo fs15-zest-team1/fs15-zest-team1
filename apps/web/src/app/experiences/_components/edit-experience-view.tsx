@@ -1,5 +1,6 @@
 'use client';
 
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -8,46 +9,91 @@ import { PageHeader } from '@/components/layout/page-header';
 import { AlertDialog, AlertDialogAction } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { PROJECT_KIND_LABEL, SOURCE_LABEL } from '../_lib/format';
-import { experienceToDraft } from '../_lib/mock-data';
-import { useExperienceStore } from '../_lib/store';
-import type { ExperienceDraft, ExperienceFormErrors } from '../_lib/types';
-import { hasFormErrors, validateExperienceDraft } from '../_lib/validation';
+import { ErrorState } from '@/components/ui/error-state';
+import { InlineFeedback } from '@/components/ui/inline-feedback';
+import {
+  DeleteExperienceMutation,
+  UpdateExperienceMutation,
+} from '@/features/experience/mutations';
+import { ExperienceQuery } from '@/features/experience/queries';
+import {
+  errorCode,
+  failureMessage,
+  fieldErrors,
+} from '@/features/experience/graphql-error';
+import { graphqlClient } from '@/lib/graphql-client';
+import { queryKeys } from '@/lib/query-keys';
+import { SOURCE_LABEL } from '../_lib/format';
+import {
+  draftToWriteInput,
+  experienceToDraft,
+  readExperience,
+} from '../_lib/map';
+import type {
+  Experience,
+  ExperienceDraft,
+  ExperienceFormErrors,
+} from '../_lib/types';
+import { useTagRecommend } from '../_lib/use-tag-recommend';
+import {
+  hasFormErrors,
+  pickFormErrors,
+  validateExperienceDraft,
+} from '../_lib/validation';
 import { ExperienceForm } from './experience-form';
 import { TagPanel } from './tag-panel';
 import { UnsavedGuard, useLeave } from './unsaved-guard';
+
+function toEditDraft(
+  experience: Experience,
+  previewOngoing: boolean,
+  previewError: boolean,
+): ExperienceDraft {
+  const draft = experienceToDraft(experience);
+  if (previewOngoing) {
+    return { ...draft, isOngoing: true, periodEnd: null };
+  }
+  if (previewError) {
+    return {
+      ...draft,
+      title: '',
+      situation: '',
+      task: '',
+      action: '',
+      result: '',
+      periodStart: '2026-12-01',
+      periodEnd: '2026-11-30',
+    };
+  }
+  return draft;
+}
+
+function draftsEqual(left: ExperienceDraft, right: ExperienceDraft) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
 
 export function EditExperienceView() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const leave = useLeave();
+  const queryClient = useQueryClient();
   const searchParams = useSearchParams();
-  const { getExperience, saveExperience, deleteExperience } =
-    useExperienceStore();
-  const experience = getExperience(params.id);
   const previewError = searchParams.get('error') === '1';
   const previewOngoing = searchParams.get('ongoing') === '1';
   const tagRecommendFail = searchParams.get('tagRecommend') === 'fail';
-  const [form, setForm] = useState<ExperienceDraft | null>(() => {
-    if (!experience) return null;
-    const draft = experienceToDraft(experience);
-    if (previewOngoing) {
-      return { ...draft, isOngoing: true, periodEnd: null };
-    }
-    if (previewError) {
-      return {
-        ...draft,
-        title: '',
-        situation: '',
-        task: '',
-        action: '',
-        result: '',
-        periodStart: '2026-12-01',
-        periodEnd: '2026-11-30',
-      };
-    }
-    return draft;
+  const experienceQuery = useQuery({
+    queryKey: queryKeys.experience(params.id),
+    queryFn: ({ signal }) =>
+      graphqlClient.request({
+        document: ExperienceQuery,
+        variables: { id: params.id },
+        signal,
+      }),
   });
+  const experience = experienceQuery.data
+    ? readExperience(experienceQuery.data.experience)
+    : null;
+  const [form, setForm] = useState<ExperienceDraft | null>(null);
   const [errors, setErrors] = useState<ExperienceFormErrors>(
     previewError
       ? {
@@ -60,9 +106,67 @@ export function EditExperienceView() {
         }
       : {},
   );
-  const [recommendFailed, setRecommendFailed] = useState(tagRecommendFail);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [baseline, setBaseline] = useState(form);
+  const [baseline, setBaseline] = useState<ExperienceDraft | null>(null);
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const [serverUpdateNotice, setServerUpdateNotice] = useState(false);
+
+  if (experience) {
+    const next = toEditDraft(experience, previewOngoing, previewError);
+    if (loadedId !== experience.id) {
+      setLoadedId(experience.id);
+      setForm(next);
+      setBaseline(next);
+      setServerUpdateNotice(false);
+    } else if (
+      form &&
+      baseline &&
+      !previewError &&
+      !previewOngoing &&
+      !draftsEqual(next, baseline)
+    ) {
+      if (draftsEqual(form, baseline)) {
+        setForm(next);
+        setBaseline(next);
+        setServerUpdateNotice(false);
+      } else if (!serverUpdateNotice) {
+        setServerUpdateNotice(true);
+      }
+    } else if (serverUpdateNotice) {
+      setServerUpdateNotice(false);
+    }
+  }
+
+  const updateMutation = useMutation({
+    mutationFn: (next: ExperienceDraft) =>
+      graphqlClient.request(UpdateExperienceMutation, {
+        id: params.id,
+        input: draftToWriteInput(next),
+      }),
+  });
+  const deleteMutation = useMutation({
+    mutationFn: () =>
+      graphqlClient.request(DeleteExperienceMutation, { id: params.id }),
+  });
+  const { recommendFailed, recommending, recommend } = useTagRecommend({
+    form,
+    forceFail: tagRecommendFail,
+    onInvalid: setErrors,
+    onSuggested: (suggestedIds) => {
+      setForm((current) =>
+        current
+          ? {
+              ...current,
+              tagIds: Array.from(new Set([...current.tagIds, ...suggestedIds])),
+              aiSuggestedTagIds: Array.from(
+                new Set([...current.aiSuggestedTagIds, ...suggestedIds]),
+              ),
+            }
+          : current,
+      );
+    },
+  });
 
   const dirty = useMemo(() => {
     if (!form || !baseline) return false;
@@ -71,7 +175,8 @@ export function EditExperienceView() {
 
   if (deleting) return null;
 
-  if (!experience || !form) {
+  const code = errorCode(experienceQuery.error);
+  if ((code === 'NOT_FOUND' || code === 'FORBIDDEN') && !form) {
     return (
       <EmptyState
         title="경험을 찾을 수 없어요"
@@ -85,17 +190,67 @@ export function EditExperienceView() {
     );
   }
 
-  const linked = experience.connectedMaterials.length > 0;
-  const experienceId = experience.id;
+  if (experienceQuery.isPending && !form) {
+    return (
+      <p role="status" className="text-body-small text-content-secondary">
+        경험을 불러오는 중
+      </p>
+    );
+  }
 
-  function handleSave() {
+  if (!form) {
+    return (
+      <ErrorState
+        title="경험을 불러오지 못했어요"
+        description="잠시 후 다시 시도해 주세요."
+        actions={
+          <Button
+            variant="secondary"
+            loading={experienceQuery.isFetching}
+            onClick={() => void experienceQuery.refetch()}
+          >
+            다시 시도
+          </Button>
+        }
+      />
+    );
+  }
+
+  const linked = (experience?.citedCoverLetterCount ?? 0) > 0;
+  const experienceId = experience?.id ?? params.id;
+
+  async function handleSave() {
     if (!form) return;
     const nextErrors = validateExperienceDraft(form);
     setErrors(nextErrors);
     if (hasFormErrors(nextErrors)) return;
-    saveExperience(form, experienceId);
-    setBaseline(form);
-    leave('/experiences');
+    setSaveError(null);
+    try {
+      await updateMutation.mutateAsync(form);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.experiences });
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.experience(experienceId),
+      });
+      setBaseline(form);
+      leave('/experiences');
+    } catch (error) {
+      setErrors(pickFormErrors(fieldErrors(error)));
+      setSaveError(failureMessage(error));
+    }
+  }
+
+  async function handleDelete() {
+    setDeleting(true);
+    try {
+      await deleteMutation.mutateAsync();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.experiences });
+      leave('/experiences');
+    } catch (error) {
+      setDeleting(false);
+      setSaveError(
+        failureMessage(error, '삭제하지 못했어요. 잠시 후 다시 시도해 주세요.'),
+      );
+    }
   }
 
   return (
@@ -106,11 +261,54 @@ export function EditExperienceView() {
           description="내 경험 · 저장된 STAR 경험"
           descriptionSize="small"
           actions={
-            <Button onClick={handleSave} disabled={hasFormErrors(errors)}>
+            <Button
+              onClick={() => void handleSave()}
+              disabled={hasFormErrors(errors)}
+              loading={updateMutation.isPending}
+            >
               저장
             </Button>
           }
         />
+        {saveError && <InlineFeedback title={saveError} />}
+        {experienceQuery.isError && (
+          <InlineFeedback
+            title="최신 내용을 다시 불러오지 못했어요"
+            description="작성 중인 내용은 그대로 두었어요. 잠시 후 다시 시도해 주세요."
+            actions={
+              <Button
+                variant="secondary"
+                loading={experienceQuery.isFetching}
+                onClick={() => void experienceQuery.refetch()}
+              >
+                다시 시도
+              </Button>
+            }
+          />
+        )}
+        {serverUpdateNotice && experience && (
+          <InlineFeedback
+            title="저장된 내용이 바뀌었어요"
+            description="작성 중인 내용은 그대로 두었어요. 최신 내용을 불러오면 지금 수정한 내용은 사라져요."
+            actions={
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  const next = toEditDraft(
+                    experience,
+                    previewOngoing,
+                    previewError,
+                  );
+                  setForm(next);
+                  setBaseline(next);
+                  setServerUpdateNotice(false);
+                }}
+              >
+                최신 내용 불러오기
+              </Button>
+            }
+          />
+        )}
         <div className="h-px bg-line" />
         <div className="flex flex-col gap-6 lg:flex-row">
           <ExperienceForm
@@ -129,8 +327,7 @@ export function EditExperienceView() {
             <section className="space-y-2 rounded-card bg-surface-page p-3.5">
               <h2 className="text-heading-3">경험 출처</h2>
               <p className="text-label">
-                {PROJECT_KIND_LABEL[experience.projectKind]} ·{' '}
-                {SOURCE_LABEL[experience.sourceType]}
+                {SOURCE_LABEL[experience?.sourceType ?? form.sourceType]}
               </p>
               <Link
                 href="/experiences"
@@ -143,33 +340,28 @@ export function EditExperienceView() {
             <TagPanel
               tagIds={form.tagIds}
               recommendFailed={recommendFailed}
-              onChange={(tagIds) =>
-                setForm((current) =>
-                  current ? { ...current, tagIds } : current,
-                )
-              }
-              onRecommend={() => {
-                if (tagRecommendFail) {
-                  setRecommendFailed(true);
-                  return;
+              recommending={recommending}
+              onChange={(tagIds) => {
+                if (!form) return;
+                const next = {
+                  ...form,
+                  tagIds,
+                  aiSuggestedTagIds: form.aiSuggestedTagIds.filter((id) =>
+                    tagIds.includes(id),
+                  ),
+                };
+                setForm(next);
+                if (hasFormErrors(errors)) {
+                  setErrors(validateExperienceDraft(next));
                 }
-                setForm((current) =>
-                  current
-                    ? {
-                        ...current,
-                        tagIds: Array.from(
-                          new Set([...current.tagIds, 'tag-quality']),
-                        ),
-                      }
-                    : current,
-                );
               }}
+              onRecommend={() => void recommend()}
             />
             <div className="h-px bg-line" />
             <h2 className="text-heading-3">연결된 자료</h2>
             <p className="text-body-small text-content-secondary">
               {linked
-                ? experience.connectedMaterials.join(', ')
+                ? `자기소개서 ${experience?.citedCoverLetterCount ?? 0}건에 연결돼 있어요.`
                 : '연결된 자료가 없어요.'}
             </p>
             <AlertDialog
@@ -182,16 +374,12 @@ export function EditExperienceView() {
                 </button>
               }
               title="이 경험을 삭제할까요?"
-              description={experience.title}
+              description={experience?.title ?? form.title}
               actions={
                 <AlertDialogAction asChild>
                   <Button
                     variant="secondary"
-                    onClick={() => {
-                      setDeleting(true);
-                      deleteExperience(experienceId);
-                      leave('/experiences');
-                    }}
+                    onClick={() => void handleDelete()}
                   >
                     삭제
                   </Button>
