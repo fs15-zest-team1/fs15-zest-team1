@@ -14,6 +14,7 @@ import {
   type ApplicationRow,
   type ApplicationStatusHistoryRow,
   type ApplicationTransaction,
+  type ListedApplicationRow,
 } from './application.repository.js';
 
 const AUTO_DEADLINE_TITLE = '서류 마감';
@@ -230,7 +231,7 @@ export class ApplicationService {
   getApplications(
     userId: string,
     filter?: ApplicationListFilter,
-  ): Promise<ApplicationRow[]> {
+  ): Promise<ListedApplicationRow[]> {
     return this.repo.findOwnedUndeleted(userId, filter);
   }
 
