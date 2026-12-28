@@ -66,6 +66,13 @@ export async function resolveJobHost(url: URL) {
 
 export type JobPage = { redirect: string } | { content: string; html: boolean };
 
+export function extractionFailed() {
+  return new AppError(
+    ErrorCode.URL_EXTRACTION_FAILED,
+    '공고를 불러오지 못했습니다. 본문을 직접 붙여넣어 주세요.',
+  );
+}
+
 function decoderFor(encoding: string | undefined) {
   switch (encoding?.trim().toLowerCase()) {
     case undefined:
@@ -78,7 +85,7 @@ function decoderFor(encoding: string | undefined) {
     case 'br':
       return [createBrotliDecompress()];
     default:
-      throw new Error('Unexpected encoding');
+      throw extractionFailed();
   }
 }
 
@@ -119,7 +126,7 @@ export async function fetchJobPage(
       .trim()
       .toLowerCase();
     if (status !== 200 || (mime !== 'text/html' && mime !== 'text/plain'))
-      throw new Error('Unexpected response');
+      throw extractionFailed();
     // Content-Length can describe compressed bytes. Stop all streams as
     // soon as the decoded body exceeds the limit, even without an EOF.
     const chunks: Buffer[] = [];
@@ -127,7 +134,7 @@ export async function fetchJobPage(
     const sink = new Writable({
       write(chunk: Buffer, _encoding, done) {
         length += chunk.length;
-        if (length > maxBytes) return done(new Error('Response too large'));
+        if (length > maxBytes) return done(extractionFailed());
         chunks.push(chunk);
         done();
       },

@@ -9,14 +9,16 @@ export function comparisonUrl(source: string | null | undefined) {
   const url = new URL(source.trim());
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
   // Do not re-encode unrelated values (for example %20 as +) when dropping ads.
-  url.search = url.search
+  const query = url.search
     .slice(1)
     .split('&')
     .filter((pair) => {
-      const name = new URLSearchParams(pair).keys().next().value;
+      // The first '?' is a delimiter. Any '?' in the pair belongs to its key.
+      const name = new URLSearchParams('?' + pair).keys().next().value;
       return !name || !/^(utm_.*|gclid|fbclid)$/i.test(name);
     })
     .join('&');
+  url.search = query ? '?' + query : '';
   return url.href;
 }
 

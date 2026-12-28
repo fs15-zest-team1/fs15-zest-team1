@@ -23,6 +23,17 @@ it('원본 형태가 달라도 추적 파라미터만 제거해 비교한다', (
 });
 
 it.each([
+  ['??id=42', '??id=42'],
+  ['?utm_medium=ad&?id=42', '??id=42'],
+  ['?id=42&?gclid=one', '?id=42&?gclid=one'],
+  ['?id=42&%3Fgclid=one', '?id=42&%3Fgclid=one'],
+  ['?%75tm_source=a&fbclid=b', ''],
+])('추적 키만 제거하고 키에 포함된 물음표는 보존한다 %s', (input, expected) => {
+  const path = 'https://jobs.example/Dev';
+  expect(comparisonUrl(path + input)).toBe(path + expected);
+});
+
+it.each([
   'http://jobs.example/Dev?id=42#apply',
   'https://jobs.example:8443/Dev?id=42#apply',
   'https://jobs.example/dev?id=42#apply',

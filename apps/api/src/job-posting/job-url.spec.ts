@@ -5,10 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { fetchJobPage } from './job-url.js';
 
 const get = vi.hoisted(() => vi.fn());
+const lookup = vi.hoisted(() => vi.fn(async () => [{ address: '1.1.1.1' }]));
 vi.mock('node:https', () => ({ get }));
-vi.mock('node:dns/promises', () => ({
-  lookup: async () => [{ address: '1.1.1.1' }],
-}));
+vi.mock('node:dns/promises', () => ({ lookup }));
 
 function mockResponse(
   statusCode: number,
@@ -40,6 +39,16 @@ describe('공고 응답 처리', () => {
     { findLatestApplicationId: async () => null },
   );
   const source = 'https://jobs.example/test';
+  it('중단 후 DNS가 늦게 완료되어도 HTTP 연결을 시작하지 않는다', async () => {
+    const controller = new AbortController();
+    lookup.mockClear();
+    get.mockClear();
+    const page = fetchJobPage(new URL(source), controller.signal, maxBytes);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    controller.abort();
+    await expect(page).rejects.toMatchObject({ name: 'AbortError' });
+    expect(get).not.toHaveBeenCalled();
+  });
   it.each([
     ['gzip', gzipSync] as const,
     ['br', brotliCompressSync] as const,
@@ -101,8 +110,20 @@ describe('공고 응답 처리', () => {
     '응답 실패, 지원하지 않는 형식, 크기 초과를 거부한다 %#',
     async (status, mime, body) => {
       const stream = mockResponse(status, { 'content-type': mime }, body);
-      await expect(fetch()).rejects.toThrow();
+      await expect(fetch()).rejects.toMatchObject({
+        extensions: { code: 'URL_EXTRACTION_FAILED' },
+      });
       expect(stream.destroyed).toBe(true);
     },
   );
+  it('지원하지 않는 압축 형식도 본문 붙여넣기로 안내한다', async () => {
+    mockResponse(
+      200,
+      { 'content-type': 'text/plain', 'content-encoding': 'unsupported' },
+      'text',
+    );
+    await expect(fetch()).rejects.toMatchObject({
+      extensions: { code: 'URL_EXTRACTION_FAILED' },
+    });
+  });
 });

@@ -1,5 +1,5 @@
 import { AppError, ErrorCode } from '../common/app-error.js';
-import { fetchJobPage } from './job-url.js';
+import { extractionFailed, fetchJobPage } from './job-url.js';
 import type { JobUrlRepository } from './job-url.repository.js';
 
 export interface InputLimits {
@@ -19,7 +19,10 @@ function countCharacters(text: string, limit = Infinity) {
 
 export function validateJobText(text: string, maxCharacters: number) {
   if (!Number.isSafeInteger(maxCharacters) || maxCharacters < 1)
-    throw new RangeError('공고 입력 제한 설정을 확인해 주세요.');
+    throw new AppError(
+      ErrorCode.INTERNAL,
+      '공고 입력 제한 설정을 확인해 주세요.',
+    );
   const characterCount = countCharacters(text, maxCharacters);
   if (!text.trim() || characterCount > maxCharacters) {
     const message =
@@ -51,7 +54,10 @@ export class JobInputService {
       limits.maxRedirects > 3 ||
       limits.timeoutMs > 2147483647
     )
-      throw new RangeError('공고 추출 제한 설정을 확인해 주세요.');
+      throw new AppError(
+        ErrorCode.INTERNAL,
+        '공고 추출 제한 설정을 확인해 주세요.',
+      );
   }
 
   private async duplicateHint(userId: string, source?: string | null) {
@@ -92,7 +98,7 @@ export class JobInputService {
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
         controller.abort();
-        reject(new Error('Timeout'));
+        reject(extractionFailed());
       }, timeoutMs);
     });
     try {
@@ -116,9 +122,6 @@ export class JobInputService {
     } finally {
       clearTimeout(timer);
     }
-    throw new AppError(
-      ErrorCode.URL_EXTRACTION_FAILED,
-      '공고를 불러오지 못했습니다. 본문을 직접 붙여넣어 주세요.',
-    );
+    throw extractionFailed();
   }
 }
