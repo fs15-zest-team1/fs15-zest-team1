@@ -1,11 +1,18 @@
 import { Scalar, type CustomScalar } from '@nestjs/graphql';
-import { Kind, type ValueNode } from 'graphql';
+import { GraphQLError, Kind, type ValueNode } from 'graphql';
+import { z } from 'zod';
 
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const calendarDate = z.iso.date();
+
+export function isCalendarDate(value: string): boolean {
+  return calendarDate.safeParse(value).success;
+}
 
 function parseDate(value: unknown): string {
-  if (typeof value !== 'string' || !DATE_PATTERN.test(value)) {
-    throw new TypeError('Date must be a YYYY-MM-DD string');
+  if (typeof value !== 'string' || !isCalendarDate(value)) {
+    throw new GraphQLError('날짜는 YYYY-MM-DD 형식이어야 합니다.', {
+      extensions: { code: 'VALIDATION_ERROR' },
+    });
   }
   return value;
 }
@@ -25,7 +32,9 @@ export class GraphQLDate implements CustomScalar<string, string> {
 
   parseLiteral(ast: ValueNode): string {
     if (ast.kind !== Kind.STRING) {
-      throw new TypeError('Date must be a YYYY-MM-DD string');
+      throw new GraphQLError('날짜는 YYYY-MM-DD 형식이어야 합니다.', {
+        extensions: { code: 'VALIDATION_ERROR' },
+      });
     }
     return parseDate(ast.value);
   }

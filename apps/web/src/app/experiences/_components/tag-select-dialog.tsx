@@ -43,7 +43,7 @@ export function TagSelectDialog({
     return tags.filter((tag) => {
       if (!tag.isActive && !selectedIds.includes(tag.id)) return false;
       if (!keyword) return true;
-      return tag.name.includes(keyword);
+      return tag.name.toLowerCase().includes(keyword.toLowerCase());
     });
   }, [query, selectedIds, tags]);
 

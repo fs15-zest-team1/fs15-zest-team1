@@ -31,7 +31,11 @@ import {
 } from '../_lib/map';
 import type { ExperienceDraft, ExperienceFormErrors } from '../_lib/types';
 import { useTagRecommend } from '../_lib/use-tag-recommend';
-import { hasFormErrors, validateExperienceDraft } from '../_lib/validation';
+import {
+  hasFormErrors,
+  pickFormErrors,
+  validateExperienceDraft,
+} from '../_lib/validation';
 import { ExperienceForm } from './experience-form';
 import { TagPanel } from './tag-panel';
 import { UnsavedGuard, useLeave } from './unsaved-guard';
@@ -192,15 +196,7 @@ export function EditExperienceView() {
       setBaseline(form);
       leave('/experiences');
     } catch (error) {
-      const details = fieldErrors(error);
-      setErrors({
-        title: details.title,
-        periodEnd: details.periodEnd,
-        situation: details.situation,
-        task: details.task,
-        action: details.action,
-        result: details.result,
-      });
+      setErrors(pickFormErrors(fieldErrors(error)));
       setSaveError(failureMessage(error));
     }
   }
@@ -269,19 +265,20 @@ export function EditExperienceView() {
               tagIds={form.tagIds}
               recommendFailed={recommendFailed}
               recommending={recommending}
-              onChange={(tagIds) =>
-                setForm((current) =>
-                  current
-                    ? {
-                        ...current,
-                        tagIds,
-                        aiSuggestedTagIds: current.aiSuggestedTagIds.filter(
-                          (id) => tagIds.includes(id),
-                        ),
-                      }
-                    : current,
-                )
-              }
+              onChange={(tagIds) => {
+                if (!form) return;
+                const next = {
+                  ...form,
+                  tagIds,
+                  aiSuggestedTagIds: form.aiSuggestedTagIds.filter((id) =>
+                    tagIds.includes(id),
+                  ),
+                };
+                setForm(next);
+                if (hasFormErrors(errors)) {
+                  setErrors(validateExperienceDraft(next));
+                }
+              }}
               onRecommend={() => void recommend()}
             />
             <div className="h-px bg-line" />

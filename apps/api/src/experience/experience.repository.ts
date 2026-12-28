@@ -242,6 +242,58 @@ export class ExperienceRepository {
     );
   }
 
+  async syncTagMappings(
+    tx: ExperienceTransaction,
+    experienceId: string,
+    existing: ExperienceTagMappingRow[],
+    next: { tagId: string; isAiSuggested: boolean }[],
+  ): Promise<void> {
+    const existingById = new Map(existing.map((row) => [row.tag.id, row]));
+    const nextById = new Map(next.map((mapping) => [mapping.tagId, mapping]));
+    const removedIds = existing
+      .filter((row) => !nextById.has(row.tag.id))
+      .map((row) => row.tag.id);
+    const added = next.filter((mapping) => !existingById.has(mapping.tagId));
+    const changed = next.filter((mapping) => {
+      const current = existingById.get(mapping.tagId);
+      return current != null && current.isAiSuggested !== mapping.isAiSuggested;
+    });
+
+    if (removedIds.length === 0 && added.length === 0 && changed.length === 0) {
+      return;
+    }
+    if (removedIds.length > 0) {
+      await tx
+        .delete(experienceTags)
+        .where(
+          and(
+            eq(experienceTags.experienceId, experienceId),
+            inArray(experienceTags.tagId, removedIds),
+          ),
+        );
+    }
+    if (added.length > 0) {
+      await tx.insert(experienceTags).values(
+        added.map((mapping) => ({
+          experienceId,
+          tagId: mapping.tagId,
+          isAiSuggested: mapping.isAiSuggested,
+        })),
+      );
+    }
+    for (const mapping of changed) {
+      await tx
+        .update(experienceTags)
+        .set({ isAiSuggested: mapping.isAiSuggested })
+        .where(
+          and(
+            eq(experienceTags.experienceId, experienceId),
+            eq(experienceTags.tagId, mapping.tagId),
+          ),
+        );
+    }
+  }
+
   async findTagsByIds(
     tagIds: readonly string[],
     tx?: ExperienceTransaction,

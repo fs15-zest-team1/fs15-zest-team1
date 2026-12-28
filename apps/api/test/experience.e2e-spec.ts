@@ -234,6 +234,46 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
     expect(errorCode(inactive)).toBe('VALIDATION_ERROR');
   });
 
+  it('rejects a non-calendar date and keeps unchanged tag mapping time', async () => {
+    const invalidDate = await gql(
+      `mutation ($input: CreateExperienceInput!) {
+        createExperience(input: $input) { id }
+      }`,
+      { input: { ...createInput(), periodStart: '2026-02-31' } },
+    );
+    expect(errorCode(invalidDate)).toBe('VALIDATION_ERROR');
+
+    const created = await gql(
+      `mutation ($input: CreateExperienceInput!) {
+        createExperience(input: $input) { id tags { createdAt tag { id } } }
+      }`,
+      { input: createInput() },
+    );
+    const id = created.data.createExperience.id as string;
+    const createdAt = created.data.createExperience.tags[0].createdAt as string;
+
+    const updated = await gql(
+      `mutation ($id: ID!, $input: UpdateExperienceInput!) {
+        updateExperience(id: $id, input: $input) {
+          title
+          tags { createdAt tag { id } }
+        }
+      }`,
+      {
+        id,
+        input: {
+          title: '태그 유지 수정',
+          tags: [{ tagId: activeTagId, isAiSuggested: false }],
+        },
+      },
+    );
+    expect(updated.errors).toBeUndefined();
+    expect(updated.data.updateExperience).toMatchObject({
+      title: '태그 유지 수정',
+      tags: [{ createdAt, tag: { id: activeTagId } }],
+    });
+  });
+
   it('lists public active tags and suggests from the mock wrapper', async () => {
     const listed = await gql(`query { tags { id name isActive } }`, {}, null);
     expect(listed.errors).toBeUndefined();

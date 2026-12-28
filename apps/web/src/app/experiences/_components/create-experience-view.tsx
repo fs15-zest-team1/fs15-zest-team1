@@ -31,7 +31,11 @@ import type {
   ExperienceSourceType,
 } from '../_lib/types';
 import { useTagRecommend } from '../_lib/use-tag-recommend';
-import { hasFormErrors, validateExperienceDraft } from '../_lib/validation';
+import {
+  hasFormErrors,
+  pickFormErrors,
+  validateExperienceDraft,
+} from '../_lib/validation';
 import { ExperienceForm } from './experience-form';
 import { GithubPanel } from './github-panel';
 import { InterviewPanel } from './interview-panel';
@@ -201,15 +205,7 @@ export function CreateExperienceView() {
       }
       leave('/experiences');
     } catch (error) {
-      const details = fieldErrors(error);
-      setErrors({
-        title: details.title,
-        periodEnd: details.periodEnd,
-        situation: details.situation,
-        task: details.task,
-        action: details.action,
-        result: details.result,
-      });
+      setErrors(pickFormErrors(fieldErrors(error)));
       setSaveError(failureMessage(error));
     }
   }

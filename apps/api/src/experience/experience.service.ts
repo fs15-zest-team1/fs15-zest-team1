@@ -18,8 +18,7 @@ import {
   type ExperienceTransaction,
   type TagRow,
 } from './experience.repository.js';
-
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+import { isCalendarDate } from './graphql-date.js';
 
 const requiredText = (label: string, max?: number) => {
   let schema = z.string().trim().min(1, `${label}을 입력해 주세요.`);
@@ -34,7 +33,7 @@ function emptyToNull(value: string | null | undefined): string | null {
 
 function parseDate(value: string | null | undefined, field: string) {
   if (value == null || value === '') return null;
-  if (!DATE_PATTERN.test(value)) {
+  if (!isCalendarDate(value)) {
     throw new AppError(ErrorCode.VALIDATION_ERROR, '입력값을 확인해 주세요.', {
       fieldErrors: { [field]: '날짜는 YYYY-MM-DD 형식이어야 합니다.' },
     });
@@ -157,14 +156,6 @@ export class ExperienceService {
         input.sourceUrl === undefined ? current.sourceUrl : input.sourceUrl,
     };
     const values = this.parseWritableFields(next, true);
-    const existingMappings =
-      input.tags === undefined || input.tags === null
-        ? null
-        : await this.repo.findTagMappings(current.id);
-    const tags =
-      existingMappings === null
-        ? null
-        : await this.resolveTagMappings(input.tags ?? [], existingMappings);
 
     return this.repo.transaction(async (tx) => {
       const updated = await this.repo.updateExperience(
@@ -174,17 +165,17 @@ export class ExperienceService {
         values,
       );
       if (!updated) return this.denyAccess(current.id);
-      if (tags) {
-        await this.repo.replaceTags(tx, current.id, tags);
-        const bumped = await this.repo.updateExperience(
-          tx,
-          userId,
+      if (input.tags !== undefined && input.tags !== null) {
+        const existingMappings = await this.repo.findTagMappings(
           current.id,
-          {
-            updatedAt: new Date(),
-          },
+          tx,
         );
-        return bumped ?? updated;
+        const tags = await this.resolveTagMappings(
+          input.tags ?? [],
+          existingMappings,
+          tx,
+        );
+        await this.repo.syncTagMappings(tx, current.id, existingMappings, tags);
       }
       return updated;
     });
@@ -299,7 +290,10 @@ export class ExperienceService {
   ) {
     const fieldErrors: Record<string, string> = {};
     const title = requiredText('경험 제목', 150).safeParse(input.title);
-    if (!title.success) fieldErrors.title = '경험 제목을 입력해 주세요.';
+    if (!title.success) {
+      fieldErrors.title =
+        title.error.issues[0]?.message ?? '경험 제목을 입력해 주세요.';
+    }
 
     const starFields = ['situation', 'task', 'action', 'result'] as const;
     const star: Record<(typeof starFields)[number], string> = {

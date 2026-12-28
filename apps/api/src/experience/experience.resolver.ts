@@ -2,6 +2,7 @@ import {
   Args,
   Context,
   ID,
+  Int,
   Mutation,
   Parent,
   Query,
@@ -101,7 +102,7 @@ export class ExperienceResolver {
     return context.loaders.tagsByExperienceId.load(experience.id);
   }
 
-  @ResolveField(() => Number)
+  @ResolveField(() => Int)
   citedCoverLetterCount() {
     return 0;
   }

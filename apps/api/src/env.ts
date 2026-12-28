@@ -22,7 +22,11 @@ const schema = z
     ANTHROPIC_MODEL: z.string().default('claude-haiku-5-5'),
     AI_TIMEOUT_MS: z.coerce.number().int().positive().default(60000),
     // OPEN-02: unset until the team confirms the per-experience suggestion cap.
-    TAG_SUGGEST_LIMIT: z.coerce.number().int().positive().optional(),
+    TAG_SUGGEST_LIMIT: z.preprocess(
+      (value) =>
+        typeof value === 'string' && value.trim() === '' ? undefined : value,
+      z.coerce.number().int().positive().optional(),
+    ),
   })
   .refine((v) => v.NODE_ENV !== 'production' || v.ANTHROPIC_API_KEY, {
     path: ['ANTHROPIC_API_KEY'],
