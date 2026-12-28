@@ -50,6 +50,13 @@
       "when": 1798443112549,
       "tag": "0006_cover_letters",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798480391200,
+      "tag": "0007_ai_usage_logs",
+      "breakpoints": true
     }
   ]
 }

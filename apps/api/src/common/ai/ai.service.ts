@@ -1,9 +1,40 @@
-import Anthropic from '@anthropic-ai/sdk';
+import Anthropic, {
+  APIConnectionTimeoutError,
+  APIError,
+} from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { Injectable, Logger } from '@nestjs/common';
 import { env } from '../../env.js';
 import { AppError, ErrorCode } from '../app-error.js';
+import { AiQuotaService } from './ai-quota.service.js';
+import { AiUsageRepository } from './ai-usage.repository.js';
 import type { AiGenerateInput, AiGenerateResult } from './ai.types.js';
+
+const MAX_ATTEMPTS = 2;
+
+function describeError(error: unknown) {
+  const httpStatusCode =
+    error instanceof APIError
+      ? (error.status as number | undefined)
+      : undefined;
+  const isTimeout = error instanceof APIConnectionTimeoutError;
+  const isRateLimited = httpStatusCode === 429;
+  const status = isTimeout
+    ? ('TIMEOUT' as const)
+    : isRateLimited
+      ? ('RATE_LIMITED' as const)
+      : ('ERROR' as const);
+  const isBadRequest =
+    httpStatusCode !== undefined && httpStatusCode < 500 && !isRateLimited;
+
+  return {
+    status,
+    httpStatusCode,
+    errorMessage:
+      error instanceof Error ? error.constructor.name : 'UnknownError',
+    canRetry: !isTimeout && !isBadRequest,
+  };
+}
 
 @Injectable()
 export class AiService {
@@ -17,15 +48,25 @@ export class AiService {
         })
       : null;
 
+  constructor(
+    private readonly quota: AiQuotaService,
+    private readonly usage: AiUsageRepository,
+  ) {}
+
   async generate<T>(input: AiGenerateInput<T>): Promise<AiGenerateResult<T>> {
+    const { date, remaining } = await this.quota.consume(input.userId);
     try {
       const data = this.client
-        ? await this.callClaude(this.client, input)
+        ? await this.callWithRetry(this.client, input)
         : input.schema.parse(input.mock);
-      return { data, remainingAiQuota: 30 };
+      return { data, remainingAiQuota: remaining };
     } catch (error) {
-      const reason = error instanceof Error ? error.name : 'UnknownError';
-      this.logger.error(`${input.feature} 호출 실패: ${reason}`);
+      this.logger.error(
+        `${input.feature} 호출 실패: ${describeError(error).errorMessage}`,
+      );
+      await this.quota
+        .restore(input.userId, date)
+        .catch(() => this.logger.error('AI 사용 횟수 복구 실패'));
       throw new AppError(
         ErrorCode.AI_UPSTREAM_ERROR,
         'AI 응답을 가져오지 못했습니다. 다시 시도해 주세요.',
@@ -33,20 +74,69 @@ export class AiService {
     }
   }
 
+  private async callWithRetry<T>(
+    client: Anthropic,
+    input: AiGenerateInput<T>,
+  ): Promise<T> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.callClaude(client, input);
+      } catch (error) {
+        if (attempt >= MAX_ATTEMPTS || !describeError(error).canRetry)
+          throw error;
+      }
+    }
+  }
+
   private async callClaude<T>(
     client: Anthropic,
-    { system, messages, schema }: AiGenerateInput<T>,
+    { userId, feature, system, messages, schema }: AiGenerateInput<T>,
   ): Promise<T> {
-    const response = await client.messages.parse({
-      model: env.ANTHROPIC_MODEL,
-      max_tokens: 16000,
-      system,
-      messages,
-      output_config: { format: zodOutputFormat(schema) },
-    });
-    if (response.stop_reason !== 'end_turn')
-      throw new Error(`stop_reason: ${response.stop_reason}`);
-    if (response.parsed_output === null) throw new Error('parsed_output 없음');
-    return response.parsed_output;
+    const startedAt = Date.now();
+    const log = {
+      userId,
+      featureType: feature,
+      modelName: env.ANTHROPIC_MODEL,
+      tokensIn: 0,
+      tokensOut: 0,
+    };
+    try {
+      const response = await client.messages.parse({
+        model: env.ANTHROPIC_MODEL,
+        max_tokens: 16000,
+        system,
+        messages,
+        output_config: { format: zodOutputFormat(schema) },
+      });
+      log.tokensIn = response.usage.input_tokens;
+      log.tokensOut = response.usage.output_tokens;
+      if (response.stop_reason !== 'end_turn')
+        throw new Error(`stop_reason: ${response.stop_reason}`);
+      if (response.parsed_output === null)
+        throw new Error('parsed_output 없음');
+      await this.saveLog({
+        ...log,
+        latencyMs: Date.now() - startedAt,
+        status: 'SUCCESS',
+        httpStatusCode: 200,
+      });
+      return response.parsed_output;
+    } catch (error) {
+      const { status, httpStatusCode, errorMessage } = describeError(error);
+      await this.saveLog({
+        ...log,
+        latencyMs: Date.now() - startedAt,
+        status,
+        httpStatusCode,
+        errorMessage,
+      });
+      throw error;
+    }
+  }
+
+  private async saveLog(log: Parameters<AiUsageRepository['create']>[0]) {
+    await this.usage
+      .create(log)
+      .catch(() => this.logger.error('AI 사용 기록 저장 실패'));
   }
 }
