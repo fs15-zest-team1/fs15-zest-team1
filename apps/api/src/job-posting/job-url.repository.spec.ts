@@ -1,11 +1,10 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Client } from 'pg';
 import { expect, it } from 'vitest';
+import { beginJobPostingTest } from '../../test/job-posting-db.js';
 import { testEnv } from '../../test/test-env.js';
 import * as schema from '../db/schema/index.js';
 import { comparisonUrl, JobUrlRepository } from './job-url.repository.js';
@@ -50,12 +49,7 @@ it.skipIf(!connectionString)(
     await client.connect();
     try {
       const db = drizzle(client, { schema });
-      await migrate(db, {
-        migrationsFolder: fileURLToPath(
-          new URL('../../drizzle/', import.meta.url),
-        ),
-      });
-      await client.query('BEGIN');
+      await beginJobPostingTest(client);
       const repo = new JobUrlRepository(db);
       const owner = randomUUID();
       const other = randomUUID();
