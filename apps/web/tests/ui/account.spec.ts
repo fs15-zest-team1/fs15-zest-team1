@@ -193,6 +193,70 @@ test('로그아웃하면 로그인 화면으로 가고, 실패하면 알린다',
   await expect(accountButton(page)).toHaveCount(0);
 });
 
+test('로그아웃과 겹친 저장은 그사이 로그인한 다른 계정으로 보내지 않는다', async ({
+  page,
+}) => {
+  const [first, second] = [accessTokenFor('u1'), accessTokenFor('u2')];
+  let expired = false;
+  const updatedWith: (string | null)[] = [];
+  await page.route('**/graphql', async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    const isUpdate = route.request().postData()?.includes('updateProfile');
+    if (isUpdate)
+      updatedWith.push(await route.request().headerValue('authorization'));
+    await route.fulfill({
+      headers: corsHeaders,
+      json:
+        isUpdate && expired
+          ? { errors: [{ extensions: { code: 'UNAUTHENTICATED' } }] }
+          : { data: { me, updateProfile: { id: 'u' } } },
+    });
+    expired &&= !isUpdate;
+  });
+  let current = first;
+  let refreshes = 0;
+  await page.route('**/auth/refresh', async (route) => {
+    await route.fulfill({
+      headers: corsHeaders,
+      json: { accessToken: current },
+    });
+    refreshes += 1;
+  });
+  let finishLogout!: () => void;
+  const held = new Promise<void>((resolve) => (finishLogout = resolve));
+  await page.route('**/auth/logout', async (route) => {
+    await held;
+    await route.fulfill({ status: 204, headers: corsHeaders });
+  });
+
+  await page.goto('/experiences');
+  await accountButton(page).click();
+  await page.getByRole('button', { name: '로그아웃' }).click();
+  await page.getByRole('button', { name: '계정 설정' }).click();
+  expired = true;
+  await page
+    .getByRole('dialog', { name: '계정 설정' })
+    .getByRole('button', { name: '저장' })
+    .click();
+  // 저장이 거절되어 시작한 갱신이 로그아웃이 끝나기를 기다린다.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        async () => (await navigator.locks.query()).pending?.length,
+      ),
+    )
+    .toBe(1);
+
+  current = second;
+  finishLogout();
+  await expect.poll(() => refreshes).toBe(2);
+  await expect(page).toHaveURL('/login');
+  await expect(
+    page.getByRole('link', { name: 'Google로 로그인' }),
+  ).toBeVisible();
+  expect(updatedWith).toEqual([`Bearer ${first}`]);
+});
+
 test('저장하지 않은 내용이 있으면 로그아웃 전에 확인한다', async ({ page }) => {
   await mockAccount(page);
   let logouts = 0;
@@ -251,5 +315,31 @@ test('좁은 화면에서는 메뉴 서랍 안에서 계정 설정을 연다', a
   await expect(dialog).toBeInViewport({ ratio: 1 });
   await dialog.getByRole('button', { name: '닫기' }).click();
   await expect(dialog).toBeHidden();
-  await expect(drawer).toBeVisible();
+  await expect(
+    drawer.getByRole('button', { name: '서지안 내 계정' }),
+  ).toBeFocused();
+});
+
+test('계정 설정을 입력하는 중에 화면이 넓어져도 입력을 유지한다', async ({
+  page,
+}) => {
+  const inputs = await mockAccount(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/experiences');
+  await page.getByRole('button', { name: '메뉴 열기' }).click();
+  const drawer = page.getByRole('dialog', { name: '메뉴' });
+  await drawer.getByRole('button', { name: '서지안 내 계정' }).press('Enter');
+  await drawer.getByRole('button', { name: '계정 설정' }).click();
+  const dialog = page.getByRole('dialog', { name: '계정 설정' });
+  const nickname = dialog.getByRole('textbox', { name: '닉네임' });
+  await nickname.fill('새 이름');
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(drawer).toBeHidden();
+  await expect(nickname).toHaveValue('새 이름');
+
+  await dialog.getByRole('button', { name: '저장' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(accountButton(page, '새 이름 내 계정')).toBeFocused();
+  expect(inputs).toHaveLength(1);
 });

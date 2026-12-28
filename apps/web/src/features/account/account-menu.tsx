@@ -1,16 +1,14 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { SidebarAccount } from '@/components/layout/sidebar-account';
 import { Button } from '@/components/ui/button';
-import { AlertDialog, AlertDialogAction, Dialog } from '@/components/ui/dialog';
-import { graphqlClient } from '@/lib/graphql-client';
-import { queryKeys } from '@/lib/query-keys';
+import { AlertDialog, AlertDialogAction } from '@/components/ui/dialog';
 import { logout } from '@/lib/session';
-import { ProfileForm } from './profile-form';
-import { MeQuery } from './queries';
+import { useOpenAccountSettings } from './account-settings';
+import { useMe } from './use-me';
 
 const itemClasses =
   'flex min-h-[38px] w-full cursor-pointer items-center rounded-control px-2.5 text-left text-label hover:bg-surface-muted focus-visible:outline-offset-[-2px] disabled:cursor-wait';
@@ -22,19 +20,14 @@ const hasUnsavedChanges = () =>
 export function AccountMenu() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const openSettings = useOpenAccountSettings();
   const menuId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [failed, setFailed] = useState(false);
-  const { data, isPending } = useQuery({
-    queryKey: queryKeys.me,
-    queryFn: ({ signal }) =>
-      graphqlClient.request({ document: MeQuery, signal }),
-  });
-  const me = data?.me;
+  const { me, isPending } = useMe();
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -45,7 +38,7 @@ export function AccountMenu() {
     return () => document.removeEventListener('pointerdown', closeOutside);
   }, [menuOpen]);
 
-  function openMenu() {
+  function toggleMenu() {
     setFailed(false);
     setMenuOpen((open) => !open);
   }
@@ -101,7 +94,7 @@ export function AccountMenu() {
               className={itemClasses}
               onClick={() => {
                 setMenuOpen(false);
-                setSettingsOpen(true);
+                openSettings();
               }}
             >
               계정 설정
@@ -139,23 +132,14 @@ export function AccountMenu() {
           </AlertDialogAction>
         }
       />
-      <Dialog
-        title="계정 설정"
-        open={settingsOpen}
-        // 계정 버튼은 설정 창이 아니라 메뉴를 연다. 창을 닫으면 초점이 이 버튼으로 돌아온다.
-        onOpenChange={(open) => (open ? openMenu() : setSettingsOpen(false))}
-        trigger={
-          <SidebarAccount
-            name={me?.nickname ?? '내 계정'}
-            caption={isPending ? '불러오는 중' : '내 계정'}
-            aria-haspopup={undefined}
-            aria-expanded={menuOpen}
-            aria-controls={menuOpen ? menuId : undefined}
-          />
-        }
-      >
-        {me && <ProfileForm me={me} onSaved={() => setSettingsOpen(false)} />}
-      </Dialog>
+      <SidebarAccount
+        data-account-button
+        name={me?.nickname ?? '내 계정'}
+        caption={isPending ? '불러오는 중' : '내 계정'}
+        aria-expanded={menuOpen}
+        aria-controls={menuOpen ? menuId : undefined}
+        onClick={toggleMenu}
+      />
     </div>
   );
 }

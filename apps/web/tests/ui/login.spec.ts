@@ -124,11 +124,13 @@ test('서버 오류는 로그아웃으로 보지 않고 다시 시도하게 한�
   await page.route('**/auth/refresh', (route) =>
     route.fulfill({ status: 500, headers: corsHeaders }),
   );
-  await mockGraphql(page, 'member-token');
+  const received = await mockGraphql(page, 'member-token');
   await page.goto('/applications');
   const retry = page.getByRole('button', { name: '다시 시도' });
   await expect(retry).toBeVisible();
   await expect(page).toHaveURL('/applications');
+  // 로그인이 필요 없는 조회까지 막히지 않도록 토큰 없이 보낸다.
+  expect(received[0]).toBeNull();
 
   await mockRefresh(page, ['member-token']);
   await retry.click();

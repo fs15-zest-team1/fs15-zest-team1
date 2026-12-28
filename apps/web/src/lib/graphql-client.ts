@@ -16,7 +16,8 @@ const fetchWithSession: typeof fetch = async (input, init) => {
     return fetch(input, { ...init, headers });
   };
 
-  const token = await getAccessToken();
+  // 로그인을 확인하지 못해도 로그인이 필요 없는 조회는 되도록 토큰 없이 보낸다.
+  const token = await getAccessToken().catch(() => null);
   const res = await send(token);
   if (!token || !(await isUnauthenticated(res))) return res;
   const renewed = await renewAccessToken(token);

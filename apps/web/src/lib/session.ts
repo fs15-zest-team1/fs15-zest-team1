@@ -29,6 +29,8 @@ function refresh() {
   refreshing ??= navigator.locks
     .request('zest-refresh', requestRefresh)
     .then((token) => {
+      // 로그아웃을 기다린 갱신은 그사이 다른 탭에서 로그인한 계정의 토큰일 수 있다.
+      if (loggedOut) return null;
       if (accessToken && token && accountOf(accessToken) !== accountOf(token)) {
         // 다른 탭에서 계정을 바꿨다. 화면의 내용과 입력은 이전 계정의 것이므로
         // 새 계정으로 보내지 않고 화면을 새로 연다.
@@ -61,10 +63,11 @@ export async function logout() {
       credentials: 'include',
     });
     if (!res.ok) throw new Error(`로그아웃 실패: ${res.status}`);
+    // 기다리던 갱신이 이어서 실행되기 전에 정리하도록 잠금 안에서 바꾼다.
+    accessToken = null;
+    loggedOut = true;
+    listeners.forEach((notify) => notify());
   });
-  accessToken = null;
-  loggedOut = true;
-  listeners.forEach((notify) => notify());
 }
 
 /** 직접 로그아웃했는지. 로그인이 끊긴 때와 달리 보던 화면으로 돌아가지 않는다. */

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { AccountMenu } from '@/features/account/account-menu';
+import { AccountSettingsProvider } from '@/features/account/account-settings';
 import { AppShell } from './app-shell';
 import {
   memberNavigationItems,
@@ -23,20 +24,22 @@ export function MemberShell({
   contentClassName,
 }: MemberShellProps) {
   return (
-    <AppShell
-      variant="member"
-      sidebar={
-        <MemberSidebar
-          brandHref="/applications"
-          items={memberNavigationItems}
-          activeItemId={activeItemId}
-          account={account}
-        />
-      }
-      breadcrumb={breadcrumb}
-      contentClassName={contentClassName}
-    >
-      {children}
-    </AppShell>
+    <AccountSettingsProvider>
+      <AppShell
+        variant="member"
+        sidebar={
+          <MemberSidebar
+            brandHref="/applications"
+            items={memberNavigationItems}
+            activeItemId={activeItemId}
+            account={account}
+          />
+        }
+        breadcrumb={breadcrumb}
+        contentClassName={contentClassName}
+      >
+        {children}
+      </AppShell>
+    </AccountSettingsProvider>
   );
 }
