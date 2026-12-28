@@ -23,12 +23,6 @@ import { ApplicationToolbar } from './application-toolbar';
 import { ApplicationCardFragment } from './fragments';
 import { ApplicationsQuery } from './queries';
 
-// Application.jobPosting이 공개되기 전까지 쓰는 임시 문구다.
-const PENDING_JOB_POSTING = {
-  companyName: '회사명 준비 중',
-  positionTitle: '직무 정보 준비 중',
-};
-
 const SEARCH_DELAY_MS = 300;
 
 export function ApplicationList() {
@@ -78,9 +72,11 @@ export function ApplicationList() {
 
   const applications =
     data && !waiting
-      ? readFragment(ApplicationCardFragment, data.applications).map(
-          (application) => ({ ...application, ...PENDING_JOB_POSTING }),
-        )
+      ? data.applications.map((application) => ({
+          ...readFragment(ApplicationCardFragment, application),
+          companyName: application.jobPosting.companyName,
+          positionTitle: application.jobPosting.positionTitle,
+        }))
       : undefined;
 
   function renderResult() {

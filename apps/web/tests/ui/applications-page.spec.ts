@@ -24,6 +24,12 @@ test('API 목록을 회원 셸 안의 칸반에 표시', async ({ page }) => {
           appliedAt: '2026-12-09T12:00:00+09:00',
           closedAt: null,
           schedules: [],
+          jobPosting: {
+            __typename: 'JobPosting',
+            id: 'j1',
+            companyName: '모노랩',
+            positionTitle: '프론트엔드 엔지니어',
+          },
         },
       ],
       applicationStats: { byStatus: [] },
@@ -45,7 +51,8 @@ test('API 목록을 회원 셸 안의 칸반에 표시', async ({ page }) => {
   const card = page
     .getByRole('region', { name: '지원 완료' })
     .getByRole('article');
-  await expect(card).toContainText('회사명 준비 중');
+  await expect(card).toContainText('모노랩');
+  await expect(card).toContainText('프론트엔드 엔지니어');
   await expect(card).toContainText('12.09 지원');
   await expect(card.getByRole('link')).toHaveAttribute(
     'href',
@@ -108,6 +115,12 @@ test('리스트 보기로 바꾸고 검색·필터하면 API 조건으로 다시
                   appliedAt: '2026-12-09T12:00:00+09:00',
                   closedAt: null,
                   schedules: [],
+                  jobPosting: {
+                    __typename: 'JobPosting',
+                    id: 'j1',
+                    companyName: '모노랩',
+                    positionTitle: '프론트엔드 엔지니어',
+                  },
                 },
               ],
           applicationStats: { byStatus: [{ status: 'APPLIED', count: 1 }] },
@@ -171,6 +184,12 @@ test('결과 없는 검색을 오래 둔 뒤 지워도 빈 지원함으로 보�
                   appliedAt: null,
                   closedAt: null,
                   schedules: [],
+                  jobPosting: {
+                    __typename: 'JobPosting',
+                    id: 'j1',
+                    companyName: '모노랩',
+                    positionTitle: '프론트엔드 엔지니어',
+                  },
                 },
               ],
           applicationStats: { byStatus: [{ status: 'APPLIED', count: 1 }] },
