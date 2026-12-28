@@ -208,7 +208,19 @@ type Mutation {
   transitionApplicationStatus(id: ID!, memo: String, toStatus: ApplicationStatus!): Application!
   updateApplicationNotes(id: ID!, notes: String): Application!
   updateExperience(id: ID!, input: UpdateExperienceInput!): Experience!
+  updateProfile(input: UpdateProfileInput!): User!
   updateSchedule(id: ID!, input: UpdateScheduleInput!): ApplicationSchedule!
+}
+
+type OAuthAccount {
+  createdAt: DateTime!
+  provider: OAuthProvider!
+  providerUsername: String
+}
+
+enum OAuthProvider {
+  GITHUB
+  GOOGLE
 }
 
 type Query {
@@ -284,6 +296,12 @@ input UpdateExperienceInput {
   toolsAndSkills: [String!]
 }
 
+input UpdateProfileInput {
+  githubUsername: String
+  nickname: String
+  preferredCategory: JobRoleCategory
+}
+
 input UpdateScheduleInput {
   endsAt: DateTime
   isCompleted: Boolean
@@ -296,8 +314,10 @@ input UpdateScheduleInput {
 
 type User {
   email: String!
+  githubUsername: String
   id: ID!
   nickname: String!
-  preferredCategory: String!
+  oauthAccount: OAuthAccount
+  preferredCategory: JobRoleCategory!
   role: String!
 }

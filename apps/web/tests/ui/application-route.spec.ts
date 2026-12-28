@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, isMeRequest, test, type Page } from './test';
 
 const id = '00000000-0000-4000-8000-000000000001';
 
@@ -53,6 +53,7 @@ async function mock(page: Page, respond: (operation: string) => object) {
     };
     if (route.request().method() === 'OPTIONS')
       return route.fulfill({ status: 204, headers });
+    if (isMeRequest(route)) return route.fallback();
     const { query, variables } = route.request().postDataJSON();
     const operation = /(?:query|mutation)\s+(\w+)/.exec(query)![1]!;
     calls.push({ operation, variables });

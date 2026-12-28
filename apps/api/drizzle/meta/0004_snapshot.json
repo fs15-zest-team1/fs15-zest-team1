@@ -1,5 +1,5 @@
 {
-  "id": "74b3162d-aece-463a-ab07-514e9e8c6b1f",
+  "id": "fcc0498b-6c64-4289-9d95-0d2ebf930e57",
   "prevId": "9aef412e-fece-43b0-a7cf-f3d75cc18ebe",
   "version": "7",
   "dialect": "postgresql",
@@ -922,82 +922,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.experience_tags": {
-      "name": "experience_tags",
-      "schema": "",
-      "columns": {
-        "experience_id": {
-          "name": "experience_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tag_id": {
-          "name": "tag_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "is_ai_suggested": {
-          "name": "is_ai_suggested",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "experience_tags_experience_id_experiences_id_fk": {
-          "name": "experience_tags_experience_id_experiences_id_fk",
-          "tableFrom": "experience_tags",
-          "tableTo": "experiences",
-          "columnsFrom": [
-            "experience_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "experience_tags_tag_id_tags_id_fk": {
-          "name": "experience_tags_tag_id_tags_id_fk",
-          "tableFrom": "experience_tags",
-          "tableTo": "tags",
-          "columnsFrom": [
-            "tag_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "experience_tags_experience_id_tag_id_pk": {
-          "name": "experience_tags_experience_id_tag_id_pk",
-          "columns": [
-            "experience_id",
-            "tag_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.experiences": {
-      "name": "experiences",
+    "public.oauth_accounts": {
+      "name": "oauth_accounts",
       "schema": "",
       "columns": {
         "id": {
@@ -1013,85 +939,22 @@
           "primaryKey": false,
           "notNull": true
         },
-        "title": {
-          "name": "title",
-          "type": "varchar(150)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "role_title": {
-          "name": "role_title",
-          "type": "varchar(100)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "period_start": {
-          "name": "period_start",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "period_end": {
-          "name": "period_end",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "is_ongoing": {
-          "name": "is_ongoing",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "tools_and_skills": {
-          "name": "tools_and_skills",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "situation": {
-          "name": "situation",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "task": {
-          "name": "task",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "action": {
-          "name": "action",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "result": {
-          "name": "result",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_type": {
-          "name": "source_type",
-          "type": "experience_source_type",
+        "provider": {
+          "name": "provider",
+          "type": "oauth_provider",
           "typeSchema": "public",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'MANUAL'"
+          "notNull": true
         },
-        "source_url": {
-          "name": "source_url",
-          "type": "varchar(500)",
+        "provider_account_id": {
+          "name": "provider_account_id",
+          "type": "varchar(255)",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
-        "source_metadata": {
-          "name": "source_metadata",
-          "type": "jsonb",
+        "provider_username": {
+          "name": "provider_username",
+          "type": "varchar(100)",
           "primaryKey": false,
           "notNull": false
         },
@@ -1101,80 +964,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
-      "indexes": {
-        "experiences_user_id_idx": {
-          "name": "experiences_user_id_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "experiences_user_active_idx": {
-          "name": "experiences_user_active_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"experiences\".\"deleted_at\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "experiences_user_source_url_idx": {
-          "name": "experiences_user_source_url_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "source_url",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"experiences\".\"source_url\" IS NOT NULL AND \"experiences\".\"deleted_at\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
-        "experiences_user_id_users_id_fk": {
-          "name": "experiences_user_id_users_id_fk",
-          "tableFrom": "experiences",
+        "oauth_accounts_user_id_users_id_fk": {
+          "name": "oauth_accounts_user_id_users_id_fk",
+          "tableFrom": "oauth_accounts",
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
@@ -1182,27 +978,34 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "restrict",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "experiences_period_ck": {
-          "name": "experiences_period_ck",
-          "value": "\"experiences\".\"period_end\" IS NULL OR \"experiences\".\"period_start\" IS NULL OR \"experiences\".\"period_start\" <= \"experiences\".\"period_end\""
+      "uniqueConstraints": {
+        "oauth_accounts_user_id_unique": {
+          "name": "oauth_accounts_user_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id"
+          ]
         },
-        "experiences_ongoing_ck": {
-          "name": "experiences_ongoing_ck",
-          "value": "NOT \"experiences\".\"is_ongoing\" OR \"experiences\".\"period_end\" IS NULL"
+        "oauth_accounts_provider_account_uk": {
+          "name": "oauth_accounts_provider_account_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "provider",
+            "provider_account_id"
+          ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.tags": {
-      "name": "tags",
+    "public.refresh_tokens": {
+      "name": "refresh_tokens",
       "schema": "",
       "columns": {
         "id": {
@@ -1212,45 +1015,47 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "name": {
-          "name": "name",
-          "type": "varchar(50)",
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "axis": {
-          "name": "axis",
-          "type": "competency_axis",
-          "typeSchema": "public",
+        "family_id": {
+          "name": "family_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "target_category": {
-          "name": "target_category",
-          "type": "job_role_category",
-          "typeSchema": "public",
+        "replaced_by_id": {
+          "name": "replaced_by_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
-        "description": {
-          "name": "description",
+        "token_hash": {
+          "name": "token_hash",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
           "type": "varchar(255)",
           "primaryKey": false,
           "notNull": false
-        },
-        "is_active": {
-          "name": "is_active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "display_order": {
-          "name": "display_order",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "created_at": {
           "name": "created_at",
@@ -1258,36 +1063,44 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
       "indexes": {
-        "tags_name_uk": {
-          "name": "tags_name_uk",
+        "refresh_tokens_user_idx": {
+          "name": "refresh_tokens_user_idx",
           "columns": [
             {
-              "expression": "name",
+              "expression": "user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
-          "isUnique": true,
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "tags_axis_idx": {
-          "name": "tags_axis_idx",
+        "refresh_tokens_family_idx": {
+          "name": "refresh_tokens_family_idx",
           "columns": [
             {
-              "expression": "axis",
+              "expression": "family_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "refresh_tokens_expires_idx": {
+          "name": "refresh_tokens_expires_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1299,9 +1112,51 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "refresh_tokens_user_id_users_id_fk": {
+          "name": "refresh_tokens_user_id_users_id_fk",
+          "tableFrom": "refresh_tokens",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "refresh_tokens_replaced_by_id_refresh_tokens_id_fk": {
+          "name": "refresh_tokens_replaced_by_id_refresh_tokens_id_fk",
+          "tableFrom": "refresh_tokens",
+          "tableTo": "refresh_tokens",
+          "columnsFrom": [
+            "replaced_by_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "refresh_tokens_replaced_by_id_unique": {
+          "name": "refresh_tokens_replaced_by_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "replaced_by_id"
+          ]
+        },
+        "refresh_tokens_token_hash_unique": {
+          "name": "refresh_tokens_token_hash_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -1355,26 +1210,12 @@
         "ETC"
       ]
     },
-    "public.competency_axis": {
-      "name": "competency_axis",
+    "public.oauth_provider": {
+      "name": "oauth_provider",
       "schema": "public",
       "values": [
-        "PROBLEM_ANALYSIS",
-        "DOMAIN_DESIGN",
-        "EXECUTION_QUALITY",
-        "DATA_IMPACT",
-        "COLLAB_COMM",
-        "OWNERSHIP_GROWTH"
-      ]
-    },
-    "public.experience_source_type": {
-      "name": "experience_source_type",
-      "schema": "public",
-      "values": [
-        "INTERVIEW_CHAT",
-        "GITHUB",
-        "PORTFOLIO_TEXT",
-        "MANUAL"
+        "GOOGLE",
+        "GITHUB"
       ]
     }
   },
