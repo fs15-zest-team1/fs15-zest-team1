@@ -203,4 +203,16 @@ pnpm --filter web test:ui
 
 [Playwright 설정](./playwright.config.ts)은 전용 개발 서버(127.0.0.1:3105)와 Chromium 1440×900을 사용합니다. UI Preview의 폼·키보드·포커스·모달·Shell 조합을 실제 브라우저에서 검사하며 DB나 로그인 정보가 필요하지 않습니다. 실패 시 `apps/web/test-results/`의 스크린샷 및 trace를 확인할 수 있습니다. 팀 공통 CI 편입은 별도 협의 사항입니다. [Playwright 실행 문서](https://playwright.dev/docs/running-tests)를 참고하세요.
 
+### 화면 E2E (실제 API·DB)
+
+지원함과 전형 일정 흐름을 화면 → API → DB까지 이어서 검사합니다. 로컬 PostgreSQL에 `zst57_test`로 시작하는 전용 DB가 필요합니다. 마이그레이션은 실행할 때 적용됩니다.
+
+```bash
+docker exec zest-db createdb -U zest zst57_test # 최초 한 번, docker compose의 DB 기준
+pnpm build # 최초 한 번, packages/shared 산출물 필요
+TEST_DATABASE_URL=postgres://zest:zest@127.0.0.1:5432/zst57_test pnpm --filter web test:e2e
+```
+
+PowerShell에서는 `$env:TEST_DATABASE_URL = '...'`로 지정한 뒤 실행합니다. API(4105)와 웹(127.0.0.1:3106)은 [E2E 설정](./playwright.e2e.config.ts)이 띄웁니다. 로그인이 아직 없어 테스트 브라우저의 요청에만 임시 토큰을 붙이며, 배포 코드는 바꾸지 않습니다. 팀 공통 CI에는 아직 넣지 않았습니다.
+
 프로덕션 검증은 빌드 후 `pnpm --filter web start --port 3101`로 실행하고 `/ui-preview` 및 `/ui-preview/layouts?variant=member`의 HTTP 404와 `/`의 200을 확인합니다. 기존 GraphQL Health 검증은 루트 README의 환경 구성에 따라 API와 웹을 구동하고 [Health 화면](http://localhost:3000/health)에서 `health: ok` 응답을 확인합니다.
