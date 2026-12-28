@@ -122,7 +122,10 @@ export function CreateExperienceView() {
   const createMutation = useMutation({
     mutationFn: (next: ExperienceDraft) =>
       graphqlClient.request(CreateExperienceMutation, {
-        input: draftToWriteInput(next),
+        input: {
+          ...draftToWriteInput(next),
+          ...(connectCoverLetterId ? { connectCoverLetterId } : {}),
+        },
         extractionToken: next.extractionToken,
       }),
   });

@@ -3,7 +3,7 @@
 import { useMutation } from '@tanstack/react-query';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -103,11 +103,24 @@ function InterviewPanelContent({
   const { me } = useMe();
   const nickname = me?.nickname?.trim() || '나';
   const previewMode = preview !== 'default';
+  const requestIdRef = useRef(0);
+  const activeRef = useRef(true);
 
   const chatMutation = useMutation({
     mutationFn: (input: StarInterviewChatInput) =>
       graphqlClient.request(ChatStarInterviewMutation, { input }),
   });
+
+  useEffect(() => {
+    activeRef.current = true;
+    return () => {
+      activeRef.current = false;
+    };
+  }, []);
+
+  function isActiveRequest(requestId: number) {
+    return activeRef.current && requestId === requestIdRef.current;
+  }
 
   const badge = useMemo(() => {
     if (status === 'error')
@@ -120,6 +133,8 @@ function InterviewPanelContent({
   }, [status]);
 
   function goManual() {
+    requestIdRef.current += 1;
+    activeRef.current = false;
     setDraft(buildManualFallbackDraft(messages, answer));
     leave(
       buildNewExperienceHref(searchParams, {
@@ -161,9 +176,11 @@ function InterviewPanelContent({
     input: StarInterviewChatInput,
     nextMessages: InterviewMessage[],
   ) {
+    const requestId = ++requestIdRef.current;
     onStatusChange('loading');
     try {
       const result = await chatMutation.mutateAsync(input);
+      if (!isActiveRequest(requestId)) return;
       const payload = result.chatStarInterview;
       if (payload.isComplete && payload.draft && payload.extractionToken) {
         const suggestedTagIds = payload.suggestedTags.map(
@@ -187,6 +204,7 @@ function InterviewPanelContent({
       onAnswerChange('');
       onStatusChange('default');
     } catch (error) {
+      if (!isActiveRequest(requestId)) return;
       onStatusChange(
         errorCode(error) === 'AI_QUOTA_EXCEEDED' ? 'quota' : 'error',
       );
