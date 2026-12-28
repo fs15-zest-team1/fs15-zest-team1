@@ -68,6 +68,26 @@ describe('runSse', () => {
 
     await vi.waitFor(() => expect(signal?.aborted).toBe(true));
   });
+
+  it('starts aborted when the client left before the stream opened', async () => {
+    const client = new AbortController();
+    const aborted = new Promise<boolean>((resolve) => {
+      server = createServer((_req, res) => {
+        res.on('close', () => {
+          void runSse(res, async (_send, signal) => resolve(signal.aborted));
+        });
+        client.abort();
+      });
+    });
+    await new Promise<void>((resolve) => server?.listen(0, resolve));
+    const { port } = server?.address() as AddressInfo;
+
+    await fetch(`http://127.0.0.1:${port}`, { signal: client.signal }).catch(
+      () => undefined,
+    );
+
+    expect(await aborted).toBe(true);
+  });
 });
 
 describe('SseExceptionFilter', () => {

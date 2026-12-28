@@ -51,11 +51,12 @@ export async function runSse(
   res.flushHeaders();
 
   const controller = new AbortController();
+  // 'close' does not fire again if the client left during the earlier checks.
+  if (res.destroyed) controller.abort();
   // Not req 'close': on current Node it fires as soon as the body is read.
   res.on('close', () => {
     if (!res.writableEnded) controller.abort();
   });
-
   const send: SseSend = (event, data) => {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   };

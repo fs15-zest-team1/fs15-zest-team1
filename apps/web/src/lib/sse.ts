@@ -3,6 +3,7 @@ export class SseError extends Error {
     readonly code: string,
     message: string,
     readonly status?: number,
+    readonly fieldErrors?: Record<string, string>,
   ) {
     super(message);
     this.name = 'SseError';
@@ -29,13 +30,16 @@ export async function* streamSse(
     signal,
   });
   if (!res.ok || !res.body) {
-    const error: { code?: string; message?: string } = await res
-      .json()
-      .catch(() => ({}));
+    const error: {
+      code?: string;
+      message?: string;
+      fieldErrors?: Record<string, string>;
+    } = await res.json().catch(() => ({}));
     throw new SseError(
       error.code ?? 'INTERNAL_SERVER_ERROR',
       error.message ?? '요청을 처리하지 못했습니다.',
       res.status,
+      error.fieldErrors,
     );
   }
 
