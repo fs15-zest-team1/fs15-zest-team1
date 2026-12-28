@@ -200,6 +200,7 @@ enum JobRoleCategory {
 }
 
 type Mutation {
+  chatStarInterview(input: StarInterviewChatInput!): StarInterviewChatPayload!
   createExperience(extractionToken: String, input: CreateExperienceInput!): Experience!
   createSchedule(applicationId: ID!, input: CreateScheduleInput!): ApplicationSchedule!
   deleteExperience(id: ID!): Boolean!
@@ -254,6 +255,48 @@ enum ScheduleType {
   FIRST_INTERVIEW
   RESULT_ANNOUNCEMENT
   SECOND_INTERVIEW
+}
+
+enum StarChatActor {
+  ASSISTANT
+  USER
+}
+
+input StarChatMessageInput {
+  content: String!
+  role: StarChatActor!
+}
+
+enum StarElement {
+  ACTION
+  RESULT
+  SITUATION
+  TASK
+}
+
+type StarExperienceDraft {
+  action: String!
+  result: String!
+  roleTitle: String
+  situation: String!
+  task: String!
+  title: String!
+  toolsAndSkills: [String!]!
+}
+
+input StarInterviewChatInput {
+  forceGenerateDraft: Boolean! = false
+  messages: [StarChatMessageInput!]!
+}
+
+type StarInterviewChatPayload {
+  draft: StarExperienceDraft
+  extractionToken: String
+  isComplete: Boolean!
+  missingElements: [StarElement!]!
+  nextQuestion: String
+  remainingAiQuota: Int!
+  suggestedTags: [Tag!]!
 }
 
 input SuggestExperienceTagsInput {

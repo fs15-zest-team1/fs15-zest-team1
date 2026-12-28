@@ -21,6 +21,8 @@ import {
   Experience,
   ExperienceFilterInput,
   ExperienceTagMapping,
+  StarInterviewChatInput,
+  StarInterviewChatPayload,
   SuggestExperienceTagsInput,
   SuggestExperienceTagsPayload,
   Tag,
@@ -86,6 +88,15 @@ export class ExperienceResolver {
     @Args('id', { type: () => ID }) id: string,
   ) {
     return this.service.deleteExperience(user.id, id);
+  }
+
+  @RequireUser()
+  @Mutation(() => StarInterviewChatPayload)
+  chatStarInterview(
+    @CurrentUser() user: AuthUser,
+    @Args('input') input: StarInterviewChatInput,
+  ) {
+    return this.service.chatStarInterview(user.id, input);
   }
 
   @RequireUser()

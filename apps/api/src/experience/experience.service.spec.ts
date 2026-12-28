@@ -3,6 +3,7 @@ import { AppError } from '../common/app-error.js';
 import { ExperienceService } from './experience.service.js';
 import type { ExperienceRepository } from './experience.repository.js';
 import type { AiService } from '../common/ai/ai.service.js';
+import type { ExtractionTokenService } from './extraction-token.service.js';
 
 const star = {
   title: '공통 폼 접근성 개선',
@@ -22,6 +23,7 @@ const star = {
 function createService(overrides?: {
   repo?: Partial<ExperienceRepository>;
   ai?: Partial<AiService>;
+  extractionTokens?: Partial<ExtractionTokenService>;
 }) {
   const repo = {
     findOwnedUndeletedById: async () => undefined,
@@ -55,7 +57,15 @@ function createService(overrides?: {
     generate: async () => ({ data: { tagIds: [] }, remainingAiQuota: 30 }),
     ...overrides?.ai,
   } as unknown as AiService;
-  return new ExperienceService(repo, ai);
+  const extractionTokens = {
+    signInterviewChat: () => 'interview-token',
+    verify: () => {
+      throw new AppError('VALIDATION_ERROR', '추출 토큰이 올바르지 않습니다.');
+    },
+    assertSourceType: () => undefined,
+    ...overrides?.extractionTokens,
+  } as unknown as ExtractionTokenService;
+  return new ExperienceService(repo, ai, extractionTokens);
 }
 
 describe('ExperienceService', () => {
@@ -77,6 +87,87 @@ describe('ExperienceService', () => {
     await expect(
       service.createExperience('user-1', star, 'forged-token'),
     ).rejects.toBeInstanceOf(AppError);
+  });
+
+  it('connectCoverLetterId가 있으면 저장을 거절한다', async () => {
+    const service = createService();
+    await expect(
+      service.createExperience('user-1', {
+        ...star,
+        connectCoverLetterId: '11111111-1111-4111-8111-111111111111',
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'VALIDATION_ERROR' },
+    });
+  });
+
+  it('유효한 인터뷰 토큰이면 INTERVIEW_CHAT으로 저장한다', async () => {
+    const insertExperience = vi.fn(async (_tx: unknown, values: object) => ({
+      id: 'exp-1',
+      ...values,
+    }));
+    const service = createService({
+      repo: {
+        insertExperience:
+          insertExperience as unknown as ExperienceRepository['insertExperience'],
+      },
+      extractionTokens: {
+        verify: () => ({
+          sub: 'user-1',
+          sourceType: 'INTERVIEW_CHAT',
+          sourceUrl: null,
+          sourceMetadata: null,
+        }),
+        assertSourceType: () => undefined,
+      },
+    });
+
+    await service.createExperience('user-1', star, 'interview-token');
+    expect(insertExperience).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ sourceType: 'INTERVIEW_CHAT' }),
+    );
+  });
+
+  it('인터뷰 대화가 없으면 첫 질문만 반환한다', async () => {
+    const generate = vi.fn();
+    const service = createService({ ai: { generate } });
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages: [],
+        forceGenerateDraft: false,
+      }),
+    ).resolves.toMatchObject({
+      isComplete: false,
+      extractionToken: null,
+    });
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it('후속 질문 상한에 도달하면 초안과 토큰을 반환한다', async () => {
+    const service = createService({
+      repo: { listActiveTags: async () => [] },
+      ai: {
+        generate: (async ({ mock }: { mock: unknown }) => ({
+          data: mock,
+          remainingAiQuota: 30,
+        })) as AiService['generate'],
+      },
+    });
+    const messages = Array.from({ length: 7 }, (_, index) => [
+      { role: 'ASSISTANT' as const, content: `질문 ${index + 1}` },
+      { role: 'USER' as const, content: `답변 ${index + 1}` },
+    ]).flat();
+
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages,
+        forceGenerateDraft: false,
+      }),
+    ).resolves.toMatchObject({
+      isComplete: true,
+      extractionToken: 'interview-token',
+    });
   });
 
   it('비활성 태그의 신규 연결을 막는다', async () => {
