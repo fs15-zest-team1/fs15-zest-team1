@@ -29,7 +29,11 @@ import {
   experienceToDraft,
   readExperience,
 } from '../_lib/map';
-import type { ExperienceDraft, ExperienceFormErrors } from '../_lib/types';
+import type {
+  Experience,
+  ExperienceDraft,
+  ExperienceFormErrors,
+} from '../_lib/types';
 import { useTagRecommend } from '../_lib/use-tag-recommend';
 import {
   hasFormErrors,
@@ -39,6 +43,34 @@ import {
 import { ExperienceForm } from './experience-form';
 import { TagPanel } from './tag-panel';
 import { UnsavedGuard, useLeave } from './unsaved-guard';
+
+function toEditDraft(
+  experience: Experience,
+  previewOngoing: boolean,
+  previewError: boolean,
+): ExperienceDraft {
+  const draft = experienceToDraft(experience);
+  if (previewOngoing) {
+    return { ...draft, isOngoing: true, periodEnd: null };
+  }
+  if (previewError) {
+    return {
+      ...draft,
+      title: '',
+      situation: '',
+      task: '',
+      action: '',
+      result: '',
+      periodStart: '2026-12-01',
+      periodEnd: '2026-11-30',
+    };
+  }
+  return draft;
+}
+
+function draftsEqual(left: ExperienceDraft, right: ExperienceDraft) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
 
 export function EditExperienceView() {
   const params = useParams<{ id: string }>();
@@ -78,26 +110,32 @@ export function EditExperienceView() {
   const [deleting, setDeleting] = useState(false);
   const [baseline, setBaseline] = useState<ExperienceDraft | null>(null);
   const [loadedId, setLoadedId] = useState<string | null>(null);
+  const [serverUpdateNotice, setServerUpdateNotice] = useState(false);
 
-  if (experience && loadedId !== experience.id) {
-    const draft = experienceToDraft(experience);
-    const next = previewOngoing
-      ? { ...draft, isOngoing: true, periodEnd: null }
-      : previewError
-        ? {
-            ...draft,
-            title: '',
-            situation: '',
-            task: '',
-            action: '',
-            result: '',
-            periodStart: '2026-12-01',
-            periodEnd: '2026-11-30',
-          }
-        : draft;
-    setLoadedId(experience.id);
-    setForm(next);
-    setBaseline(next);
+  if (experience) {
+    const next = toEditDraft(experience, previewOngoing, previewError);
+    if (loadedId !== experience.id) {
+      setLoadedId(experience.id);
+      setForm(next);
+      setBaseline(next);
+      setServerUpdateNotice(false);
+    } else if (
+      form &&
+      baseline &&
+      !previewError &&
+      !previewOngoing &&
+      !draftsEqual(next, baseline)
+    ) {
+      if (draftsEqual(form, baseline)) {
+        setForm(next);
+        setBaseline(next);
+        setServerUpdateNotice(false);
+      } else if (!serverUpdateNotice) {
+        setServerUpdateNotice(true);
+      }
+    } else if (serverUpdateNotice) {
+      setServerUpdateNotice(false);
+    }
   }
 
   const updateMutation = useMutation({
@@ -244,6 +282,29 @@ export function EditExperienceView() {
                 onClick={() => void experienceQuery.refetch()}
               >
                 다시 시도
+              </Button>
+            }
+          />
+        )}
+        {serverUpdateNotice && experience && (
+          <InlineFeedback
+            title="저장된 내용이 바뀌었어요"
+            description="작성 중인 내용은 그대로 두었어요. 최신 내용을 불러오면 지금 수정한 내용은 사라져요."
+            actions={
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  const next = toEditDraft(
+                    experience,
+                    previewOngoing,
+                    previewError,
+                  );
+                  setForm(next);
+                  setBaseline(next);
+                  setServerUpdateNotice(false);
+                }}
+              >
+                최신 내용 불러오기
               </Button>
             }
           />
