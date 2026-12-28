@@ -353,6 +353,35 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
     expect(first.errors).toBeUndefined();
     expect(first.data.chatStarInterview.isComplete).toBe(false);
 
+    const second = await gql(
+      `mutation ($input: StarInterviewChatInput!) {
+        chatStarInterview(input: $input) {
+          isComplete nextQuestion
+        }
+      }`,
+      {
+        input: {
+          messages: [
+            {
+              role: 'ASSISTANT',
+              content: opening.data.chatStarInterview.nextQuestion,
+            },
+            { role: 'USER', content: '리뷰 기준이 빠져 누락이 생겼어요.' },
+            {
+              role: 'ASSISTANT',
+              content: first.data.chatStarInterview.nextQuestion,
+            },
+            {
+              role: 'USER',
+              content: '팀과 체크 기준을 문서로 정리해 누락을 줄였어요.',
+            },
+          ],
+        },
+      },
+    );
+    expect(second.errors).toBeUndefined();
+    expect(second.data.chatStarInterview.isComplete).toBe(false);
+
     const completed = await gql(
       `mutation ($input: StarInterviewChatInput!) {
         chatStarInterview(input: $input) {
@@ -363,6 +392,7 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
       }`,
       {
         input: {
+          forceGenerateDraft: true,
           messages: [
             {
               role: 'ASSISTANT',
@@ -437,6 +467,13 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
       strangerToken,
     );
     expect(errorCode(stolen)).toBe('VALIDATION_ERROR');
+
+    const meWithExtraction = await gql(
+      `query { me { id } }`,
+      {},
+      extractionToken,
+    );
+    expect(errorCode(meWithExtraction)).toBe('UNAUTHENTICATED');
 
     const linked = await gql(
       `mutation ($input: CreateExperienceInput!) {

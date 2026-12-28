@@ -2,8 +2,8 @@
 
 import { useMutation } from '@tanstack/react-query';
 import Image from 'next/image';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useMemo, useState } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,23 +13,22 @@ import { ChatStarInterviewMutation } from '@/features/experience/mutations';
 import { errorCode } from '@/features/experience/graphql-error';
 import { useFragment as readFragment } from '@/gql/fragment-masking';
 import { TagFieldsFragment } from '@/features/experience/fragments';
-import type { ChatStarInterviewMutation as ChatStarInterviewResult } from '@/gql/graphql';
+import type {
+  ChatStarInterviewMutation as ChatStarInterviewResult,
+  StarInterviewChatInput,
+} from '@/gql/graphql';
 import { graphqlClient } from '@/lib/graphql-client';
 import { buildNewExperienceHref } from '../_lib/format';
 import { EMPTY_DRAFT } from '../_lib/mock-data';
 import { parseInterviewPreview } from '../_lib/preview';
 import { useExperienceStore } from '../_lib/store';
 import type { ExperienceDraft } from '../_lib/types';
-import { UnsavedGuard } from './unsaved-guard';
+import { UnsavedGuard, useLeave } from './unsaved-guard';
 
 const OPENING_QUESTION =
   '어떤 프로젝트에서 어떤 문제를 발견했나요? 경험의 배경을 먼저 알려 주세요.';
 
 type InterviewMessage = { role: 'ai' | 'user'; text: string };
-type ChatInput = {
-  messages: { role: 'ASSISTANT' | 'USER'; content: string }[];
-  forceGenerateDraft?: boolean;
-};
 
 function buildManualFallbackDraft(
   messages: InterviewMessage[],
@@ -98,44 +97,22 @@ function InterviewPanelContent({
   onMessagesChange: (messages: InterviewMessage[]) => void;
   onStatusChange: (status: ReturnType<typeof parseInterviewPreview>) => void;
 }) {
-  const router = useRouter();
+  const leave = useLeave();
   const searchParams = useSearchParams();
   const { setDraft } = useExperienceStore();
   const { me } = useMe();
   const nickname = me?.nickname?.trim() || '나';
   const previewMode = preview !== 'default';
-  const [pendingInput, setPendingInput] = useState<ChatInput | null>(null);
+  const [pendingInput, setPendingInput] =
+    useState<StarInterviewChatInput | null>(null);
   const [pendingMessages, setPendingMessages] = useState<
     InterviewMessage[] | null
   >(null);
 
   const chatMutation = useMutation({
-    mutationFn: (input: ChatInput) =>
+    mutationFn: (input: StarInterviewChatInput) =>
       graphqlClient.request(ChatStarInterviewMutation, { input }),
   });
-
-  useEffect(() => {
-    if (previewMode) return;
-    let cancelled = false;
-    void graphqlClient
-      .request(ChatStarInterviewMutation, { input: { messages: [] } })
-      .then((result) => {
-        if (cancelled) return;
-        const question = result.chatStarInterview.nextQuestion;
-        if (question) {
-          onMessagesChange([{ role: 'ai', text: question }]);
-        }
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        onStatusChange(
-          errorCode(error) === 'AI_QUOTA_EXCEEDED' ? 'quota' : 'error',
-        );
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [onMessagesChange, onStatusChange, previewMode]);
 
   const badge = useMemo(() => {
     if (status === 'error')
@@ -149,7 +126,7 @@ function InterviewPanelContent({
 
   function goManual() {
     setDraft(buildManualFallbackDraft(messages, answer));
-    router.push(
+    leave(
       buildNewExperienceHref(searchParams, {
         method: 'manual',
         review: '1',
@@ -177,7 +154,7 @@ function InterviewPanelContent({
       extractionToken,
     };
     setDraft(nextDraft);
-    router.push(
+    leave(
       buildNewExperienceHref(searchParams, {
         method: 'interview',
         review: '1',
@@ -185,7 +162,10 @@ function InterviewPanelContent({
     );
   }
 
-  async function sendChat(input: ChatInput, nextMessages: InterviewMessage[]) {
+  async function sendChat(
+    input: StarInterviewChatInput,
+    nextMessages: InterviewMessage[],
+  ) {
     onStatusChange('loading');
     setPendingInput(input);
     setPendingMessages(nextMessages);
@@ -222,9 +202,8 @@ function InterviewPanelContent({
     }
   }
 
-  function sendAnswer() {
+  function sendCurrentAnswer() {
     if (!answer.trim() || status === 'quota' || status === 'loading') return;
-    if (status === 'error') return;
     const nextMessages = [
       ...messages,
       { role: 'user' as const, text: answer.trim() },
@@ -232,6 +211,7 @@ function InterviewPanelContent({
     if (previewMode) {
       onMessagesChange(nextMessages);
       onAnswerChange('');
+      onStatusChange('default');
       return;
     }
     void sendChat({ messages: toChatMessages(nextMessages) }, nextMessages);
@@ -243,23 +223,22 @@ function InterviewPanelContent({
       window.setTimeout(() => onStatusChange('default'), 800);
       return;
     }
-    if (pendingInput && pendingMessages) {
-      void sendChat(pendingInput, pendingMessages);
+    if (answer.trim()) {
+      sendCurrentAnswer();
       return;
     }
-    onStatusChange('loading');
-    void graphqlClient
-      .request(ChatStarInterviewMutation, { input: { messages: [] } })
-      .then((result) => {
-        const question = result.chatStarInterview.nextQuestion;
-        if (question) onMessagesChange([{ role: 'ai', text: question }]);
-        onStatusChange('default');
-      })
-      .catch((error: unknown) => {
-        onStatusChange(
-          errorCode(error) === 'AI_QUOTA_EXCEEDED' ? 'quota' : 'error',
-        );
-      });
+    if (pendingInput && pendingMessages) {
+      void sendChat(pendingInput, pendingMessages);
+    }
+  }
+
+  function handleAnswerChange(value: string) {
+    onAnswerChange(value);
+    if (status === 'error') {
+      setPendingInput(null);
+      setPendingMessages(null);
+      onStatusChange('default');
+    }
   }
 
   return (
@@ -333,8 +312,8 @@ function InterviewPanelContent({
             id="interview-answer"
             rows={3}
             value={answer}
-            disabled={status === 'quota'}
-            onChange={(event) => onAnswerChange(event.target.value)}
+            disabled={status === 'quota' || status === 'loading'}
+            onChange={(event) => handleAnswerChange(event.target.value)}
             className="mt-2 w-full resize-y bg-transparent text-body outline-none disabled:text-action-disabled-foreground"
           />
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
@@ -342,12 +321,9 @@ function InterviewPanelContent({
               답변이 충분하면 검수할 수 있는 STAR 초안을 만들어요.
             </p>
             <Button
-              onClick={sendAnswer}
+              onClick={sendCurrentAnswer}
               disabled={
-                !answer.trim() ||
-                status === 'quota' ||
-                status === 'error' ||
-                status === 'loading'
+                !answer.trim() || status === 'quota' || status === 'loading'
               }
             >
               답변 전송

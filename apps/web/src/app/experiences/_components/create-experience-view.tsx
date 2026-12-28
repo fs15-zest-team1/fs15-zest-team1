@@ -95,6 +95,9 @@ export function CreateExperienceView() {
       };
     }
     if (reviewing && draft?.sourceType === METHOD_SOURCE[method]) return draft;
+    if (reviewing && method === 'interview') {
+      return { ...EMPTY_DRAFT, sourceType: 'INTERVIEW_CHAT' };
+    }
     if (reviewing && method === 'github') {
       return {
         ...GITHUB_REVIEW_DRAFT,
@@ -140,6 +143,11 @@ export function CreateExperienceView() {
 
   const showInterview = method === 'interview' && !reviewing;
   const showGithub = method === 'github' && !reviewing;
+  const missingInterviewDraft =
+    reviewing &&
+    method === 'interview' &&
+    form.sourceType === 'INTERVIEW_CHAT' &&
+    !form.extractionToken;
   const persistToApi =
     form.sourceType === 'MANUAL' ||
     (form.sourceType === 'INTERVIEW_CHAT' && Boolean(form.extractionToken));
@@ -206,8 +214,67 @@ export function CreateExperienceView() {
     }
   }
 
+  function saveAsManual() {
+    const next = {
+      ...form,
+      sourceType: 'MANUAL' as const,
+      extractionToken: null,
+    };
+    setForm(next);
+    setDraft(next);
+    setSaveError(null);
+  }
+
   if (showInterview) return <InterviewPanel />;
   if (showGithub) return <GithubPanel />;
+  if (missingInterviewDraft) {
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title="경험 등록·검수"
+          description="인터뷰 초안이 없거나 만료되었어요. 인터뷰를 다시 진행하거나 직접 작성으로 이어서 저장할 수 있어요."
+          descriptionSize="small"
+        />
+        <InlineFeedback
+          variant="warning"
+          title="인터뷰 초안을 불러오지 못했어요"
+          description="페이지를 새로고침하면 검수 중인 초안이 사라질 수 있어요. 작성 중이던 내용이 있으면 직접 작성으로 옮겨 저장하세요."
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={() =>
+              leave(
+                buildNewExperienceHref(searchParams, {
+                  method: 'interview',
+                  review: null,
+                }),
+              )
+            }
+          >
+            인터뷰 다시 하기
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setDraft({
+                ...form,
+                sourceType: 'MANUAL',
+                extractionToken: null,
+              });
+              leave(
+                buildNewExperienceHref(searchParams, {
+                  method: 'manual',
+                  review: '1',
+                }),
+              );
+            }}
+          >
+            직접 작성으로 전환
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   const githubReview = form.sourceType === 'GITHUB';
 
@@ -267,7 +334,22 @@ export function CreateExperienceView() {
         {form.githubDuplicate && (
           <InlineFeedback title="이미 저장한 경험이 있어요. 추출한 내용을 검수한 뒤 저장할 수 있어요." />
         )}
-        {saveError && <InlineFeedback title={saveError} />}
+        {saveError && (
+          <InlineFeedback
+            title={saveError}
+            actions={
+              form.sourceType === 'INTERVIEW_CHAT' ? (
+                <button
+                  type="button"
+                  className="text-label text-brand-subtle-foreground"
+                  onClick={saveAsManual}
+                >
+                  직접 작성으로 저장 →
+                </button>
+              ) : undefined
+            }
+          />
+        )}
         <div className="h-px bg-line" />
         <div className="flex flex-col gap-6 lg:flex-row">
           <ExperienceForm draft={form} errors={errors} onChange={updateForm} />

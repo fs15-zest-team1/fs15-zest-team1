@@ -189,6 +189,12 @@ export class ExperienceService {
       mustComplete,
       activeTags,
     );
+    const tagCatalog = activeTags.map((tag) => ({
+      id: tag.id,
+      name: tag.name,
+      axis: tag.axis,
+      description: tag.description,
+    }));
 
     const result = await this.ai.generate({
       userId,
@@ -196,18 +202,18 @@ export class ExperienceService {
       system: [
         '당신은 IT 취업 준비용 STAR 경험 인터뷰어다.',
         '사용자 답변만으로 Situation, Task, Action, Result를 채울 수 있으면 초안을 만든다.',
-        '부족하면 한 번에 후속 질문 하나만 한다.',
         '사용자 답변에 없는 역할·수치·성과를 만들지 않는다.',
         mustComplete
-          ? '이번 응답에서는 반드시 isComplete=true 와 STAR 초안을 반환한다.'
-          : 'STAR가 충분하면 isComplete=true, 부족하면 isComplete=false 와 nextQuestion을 반환한다.',
-        '추천 태그는 제공된 활성 표준 태그 ID만 사용한다.',
+          ? '이번 응답에서는 추가 질문을 하지 말고, 지금까지의 사용자 답변에 있는 사실만으로 isComplete=true 와 STAR 초안을 반환한다.'
+          : 'STAR가 충분하면 isComplete=true, 부족하면 한 번에 후속 질문 하나만 하고 isComplete=false 와 nextQuestion을 반환한다.',
+        '추천 태그는 아래 활성 표준 태그 ID만 사용한다.',
+        env.TAG_SUGGEST_LIMIT
+          ? `추천 태그는 최대 ${env.TAG_SUGGEST_LIMIT}개까지 고른다.`
+          : '관련 있는 태그만 추천한다.',
+        `활성 표준 태그 목록: ${JSON.stringify(tagCatalog)}`,
         'JSON으로 { isComplete, nextQuestion, missingElements, draft, suggestedTagIds } 만 반환한다.',
       ].join(' '),
-      messages: messages.map((message) => ({
-        role: message.role === 'USER' ? 'user' : 'assistant',
-        content: message.content,
-      })),
+      messages: this.toStarInterviewLlmMessages(messages),
       schema: StarInterviewResultSchema,
       mock,
     });
@@ -364,6 +370,19 @@ export class ExperienceService {
   }
 
   private parseStarChatMessages(messages: StarChatMessageInput[]) {
+    const maxMessages = (env.STAR_INTERVIEW_MAX_FOLLOW_UPS + 1) * 2;
+    if (messages.length > maxMessages) {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        '입력값을 확인해 주세요.',
+        {
+          fieldErrors: {
+            messages: '인터뷰 대화가 허용된 길이를 넘었습니다.',
+          },
+        },
+      );
+    }
+
     const parsed = messages.map((message, index) => {
       const content = message.content.trim();
       if (!content) {
@@ -411,6 +430,23 @@ export class ExperienceService {
     return Math.max(0, assistantCount - 1);
   }
 
+  private toStarInterviewLlmMessages(
+    messages: { role: StarChatMessageInput['role']; content: string }[],
+  ) {
+    const [opening, firstAnswer, ...rest] = messages;
+    return [
+      {
+        role: 'user' as const,
+        content: `인터뷰 질문: ${opening?.content ?? ''}\n사용자 답변: ${firstAnswer?.content ?? ''}`,
+      },
+      ...rest.map((message) => ({
+        role:
+          message.role === 'USER' ? ('user' as const) : ('assistant' as const),
+        content: message.content,
+      })),
+    ];
+  }
+
   private buildStarInterviewMock(
     messages: { role: StarChatMessageInput['role']; content: string }[],
     mustComplete: boolean,
@@ -419,7 +455,7 @@ export class ExperienceService {
     const userAnswers = messages
       .filter((message) => message.role === 'USER')
       .map((message) => message.content);
-    const complete = mustComplete || userAnswers.length >= 2;
+    const complete = mustComplete;
     if (!complete) {
       return {
         isComplete: false,
@@ -439,7 +475,9 @@ export class ExperienceService {
         action:
           userAnswers[1] ?? userAnswers[0] ?? STAR_INTERVIEW_MOCK_DRAFT.action,
       },
-      suggestedTagIds: activeTags.slice(0, 1).map((tag) => tag.id),
+      suggestedTagIds: activeTags
+        .slice(0, env.TAG_SUGGEST_LIMIT ?? 1)
+        .map((tag) => tag.id),
     };
   }
 
@@ -482,6 +520,12 @@ export class ExperienceService {
       const tag = allowed.get(tagId);
       if (!tag || suggestedTags.some((item) => item.id === tag.id)) continue;
       suggestedTags.push(tag);
+      if (
+        env.TAG_SUGGEST_LIMIT &&
+        suggestedTags.length >= env.TAG_SUGGEST_LIMIT
+      ) {
+        break;
+      }
     }
 
     return {

@@ -144,15 +144,78 @@ describe('ExperienceService', () => {
     expect(generate).not.toHaveBeenCalled();
   });
 
-  it('후속 질문 상한에 도달하면 초안과 토큰을 반환한다', async () => {
+  it('답변이 두 개여도 상한 전이면 후속 질문을 반환한다', async () => {
+    const generate = vi.fn(async ({ mock }: { mock: unknown }) => ({
+      data: mock,
+      remainingAiQuota: 30,
+    }));
     const service = createService({
       repo: { listActiveTags: async () => [] },
-      ai: {
-        generate: (async ({ mock }: { mock: unknown }) => ({
-          data: mock,
-          remainingAiQuota: 30,
-        })) as AiService['generate'],
+      ai: { generate: generate as unknown as AiService['generate'] },
+    });
+
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages: [
+          { role: 'ASSISTANT', content: '첫 질문' },
+          { role: 'USER', content: '첫 답변' },
+          { role: 'ASSISTANT', content: '후속 질문' },
+          { role: 'USER', content: '둘째 답변' },
+        ],
+        forceGenerateDraft: false,
+      }),
+    ).resolves.toMatchObject({
+      isComplete: false,
+      extractionToken: null,
+    });
+    expect(generate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messages: [
+          expect.objectContaining({ role: 'user' }),
+          expect.objectContaining({ role: 'assistant' }),
+          expect.objectContaining({ role: 'user' }),
+        ],
+      }),
+    );
+  });
+
+  it('후속 질문 상한에 도달하면 AI가 미완료여도 초안과 토큰을 반환한다', async () => {
+    const generate = vi.fn(
+      async ({
+        mock,
+        system,
+      }: {
+        mock: { draft: unknown };
+        system: string;
+      }) => ({
+        data: {
+          isComplete: false,
+          nextQuestion: '더 알려 주세요.',
+          missingElements: ['RESULT'],
+          draft: mock.draft,
+          suggestedTagIds: [],
+        },
+        remainingAiQuota: 30,
+        system,
+      }),
+    );
+    const service = createService({
+      repo: {
+        listActiveTags: async () => [
+          {
+            id: '22222222-2222-4222-8222-222222222222',
+            name: 'API 연동',
+            axis: 'DOMAIN_DESIGN',
+            targetCategory: null,
+            description: 'API를 연결한다',
+            isActive: true,
+            displayOrder: 1,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        ],
       },
+      ai: { generate: generate as unknown as AiService['generate'] },
     });
     const messages = Array.from({ length: 7 }, (_, index) => [
       { role: 'ASSISTANT' as const, content: `질문 ${index + 1}` },
@@ -167,6 +230,55 @@ describe('ExperienceService', () => {
     ).resolves.toMatchObject({
       isComplete: true,
       extractionToken: 'interview-token',
+    });
+    const request = generate.mock.calls[0]?.[0] as unknown as {
+      system: string;
+      messages: { role: string }[];
+    };
+    expect(request.system).toContain('추가 질문을 하지 말고');
+    expect(request.system).toContain('22222222-2222-4222-8222-222222222222');
+    expect(request.messages[0]?.role).toBe('user');
+  });
+
+  it('대화 순서와 길이가 올바르지 않으면 인터뷰를 거절한다', async () => {
+    const service = createService();
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages: [{ role: 'USER', content: '답만 있음' }],
+        forceGenerateDraft: false,
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'VALIDATION_ERROR' },
+    });
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages: [
+          { role: 'ASSISTANT', content: '질문' },
+          { role: 'USER', content: '   ' },
+        ],
+        forceGenerateDraft: false,
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'VALIDATION_ERROR' },
+    });
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages: [{ role: 'ASSISTANT', content: '질문만 있음' }],
+        forceGenerateDraft: false,
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'VALIDATION_ERROR' },
+    });
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages: Array.from({ length: 8 }, (_, index) => [
+          { role: 'ASSISTANT' as const, content: `질문 ${index + 1}` },
+          { role: 'USER' as const, content: `답변 ${index + 1}` },
+        ]).flat(),
+        forceGenerateDraft: false,
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'VALIDATION_ERROR' },
     });
   });
 

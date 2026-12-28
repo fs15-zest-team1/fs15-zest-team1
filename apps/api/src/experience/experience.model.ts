@@ -8,7 +8,7 @@ import {
   registerEnumType,
 } from '@nestjs/graphql';
 import { GraphQLDate } from './graphql-date.js';
-import { CompetencyAxisSchema } from '@zest/shared';
+import { CompetencyAxisSchema, StarElementSchema } from '@zest/shared';
 import type { z } from 'zod';
 import {
   JobRoleCategoryEnum,
@@ -41,7 +41,7 @@ export const StarChatActorEnum = Object.fromEntries(
 ) as { [K in StarChatActor]: K };
 registerEnumType(StarChatActorEnum, { name: 'StarChatActor' });
 
-export const STAR_ELEMENTS = ['SITUATION', 'TASK', 'ACTION', 'RESULT'] as const;
+export const STAR_ELEMENTS = StarElementSchema.options;
 export type StarElement = (typeof STAR_ELEMENTS)[number];
 export const StarElementEnum = Object.fromEntries(
   STAR_ELEMENTS.map((element) => [element, element]),
@@ -186,7 +186,8 @@ export class StarChatMessageInput {
 @InputType()
 export class StarInterviewChatInput {
   @Field(() => [StarChatMessageInput]) messages!: StarChatMessageInput[];
-  @Field(() => Boolean, { defaultValue: false }) forceGenerateDraft!: boolean;
+  @Field(() => Boolean, { nullable: true, defaultValue: false })
+  forceGenerateDraft!: boolean | null;
 }
 
 @ObjectType()

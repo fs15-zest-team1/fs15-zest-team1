@@ -108,7 +108,7 @@ export type StarElement =
   | 'TASK';
 
 export type StarInterviewChatInput = {
-  forceGenerateDraft?: boolean;
+  forceGenerateDraft?: boolean | null | undefined;
   messages: Array<StarChatMessageInput>;
 };
 

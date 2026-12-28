@@ -285,7 +285,7 @@ type StarExperienceDraft {
 }
 
 input StarInterviewChatInput {
-  forceGenerateDraft: Boolean! = false
+  forceGenerateDraft: Boolean = false
   messages: [StarChatMessageInput!]!
 }
 

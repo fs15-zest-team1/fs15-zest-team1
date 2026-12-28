@@ -1,9 +1,16 @@
+import { createHmac } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ExperienceSourceMetadataSchema } from '@zest/shared';
 import { z } from 'zod';
 import { AppError, ErrorCode } from '../common/app-error.js';
+import { env } from '../env.js';
 import type { ExperienceSourceType } from './experience.model.js';
+
+const extractionTokenSecret = () =>
+  createHmac('sha256', env.JWT_ACCESS_SECRET)
+    .update('zest:extraction-token')
+    .digest();
 
 const ExtractionTokenPayloadSchema = z.object({
   sub: z.string().uuid(),
@@ -28,14 +35,14 @@ export class ExtractionTokenService {
         sourceUrl: null,
         sourceMetadata: null,
       } satisfies ExtractionTokenPayload,
-      { expiresIn: '1h' },
+      { expiresIn: '1h', secret: extractionTokenSecret() },
     );
   }
 
   verify(token: string, userId: string): ExtractionTokenPayload {
     try {
       const payload = ExtractionTokenPayloadSchema.parse(
-        this.jwt.verify(token),
+        this.jwt.verify(token, { secret: extractionTokenSecret() }),
       );
       if (payload.sub !== userId) {
         throw new Error('sub mismatch');
