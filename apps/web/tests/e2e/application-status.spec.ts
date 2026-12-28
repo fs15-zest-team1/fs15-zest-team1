@@ -14,8 +14,8 @@ test('지원함에서 검색해 상세로 들어가 상태를 바꾸면 지원�
   await expect(page.getByRole('heading', { name: '검색 결과' })).toBeVisible();
   await expect(page.getByText('1건', { exact: true })).toBeVisible();
 
-  // 카드의 기업명은 공고 API가 열리기 전까지 임시 문구라 주소로 확인한다.
   const card = page.locator(`a[href="/applications/${target.id}"]`);
+  await expect(page.getByRole('main')).toContainText(target.companyName);
   await expect(page.locator(`a[href="/applications/${other.id}"]`)).toHaveCount(
     0,
   );

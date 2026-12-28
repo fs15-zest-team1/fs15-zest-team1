@@ -16,6 +16,7 @@ import {
   type AuthUser,
 } from '../common/auth/auth.decorators.js';
 import type { GqlContext } from '../common/gql-context.js';
+import { JobPosting } from '../job-posting/job-posting.model.js';
 import { isClosedApplicationStatus } from './application-status.js';
 import type { ApplicationStatus } from './application-status.js';
 import {
@@ -114,6 +115,23 @@ export class ApplicationResolver {
   @ResolveField(() => Boolean)
   isClosed(@Parent() application: ApplicationRow) {
     return isClosedApplicationStatus(application.currentStatus);
+  }
+
+  // The loader, not this module, depends on JOB: module imports stay JOB → APP.
+  @ResolveField(() => JobPosting)
+  async jobPosting(
+    @CurrentUser() user: AuthUser,
+    @Parent() application: ApplicationRow,
+    @Context() context: GqlContext,
+  ) {
+    const posting = await context.loaders.jobPostingById.load({
+      userId: user.id,
+      jobPostingId: application.jobPostingId,
+    });
+    if (!posting) {
+      throw new AppError(ErrorCode.NOT_FOUND, '공고를 찾을 수 없습니다.');
+    }
+    return posting;
   }
 
   @ResolveField(() => [ApplicationStatusHistory])
