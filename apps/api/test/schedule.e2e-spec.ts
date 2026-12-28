@@ -309,6 +309,12 @@ describe.skipIf(!connectionString)('Schedule list and dashboard API', () => {
       [{ scheduleId: 'nope' }, token, 404, 'NOT_FOUND'],
       [{ applicationId: deleted.id }, token, 404, 'NOT_FOUND'],
       [{ from: 'yesterday' }, token, 400, 'VALIDATION_ERROR'],
+      [
+        { from: '2026-04-01T00:00:00Z', to: '2026-03-01T00:00:00Z' },
+        token,
+        400,
+        'VALIDATION_ERROR',
+      ],
     ] as const) {
       const res = await download(query, bearer);
       expect([res.status, res.body.code]).toEqual([status, code]);

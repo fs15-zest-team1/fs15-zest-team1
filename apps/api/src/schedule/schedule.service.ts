@@ -28,6 +28,14 @@ import {
   type ScheduleWithJob,
 } from './schedule.repository.js';
 
+function assertRange(from?: Date, to?: Date): void {
+  if (from && to && from > to) {
+    throw scheduleValidationError({
+      to: '조회 종료 일시는 시작 일시보다 빠를 수 없습니다.',
+    });
+  }
+}
+
 @Injectable()
 export class ScheduleService {
   constructor(
@@ -43,11 +51,7 @@ export class ScheduleService {
     const applicationId = filter.applicationId ?? undefined;
     const from = filter.from ?? undefined;
     const to = filter.to ?? undefined;
-    if (from && to && from > to) {
-      throw scheduleValidationError({
-        to: '조회 종료 일시는 시작 일시보다 빠를 수 없습니다.',
-      });
-    }
+    assertRange(from, to);
     // Reports a foreign or deleted application instead of an empty list.
     if (applicationId) {
       await this.applications.getApplication(userId, applicationId);
@@ -73,6 +77,7 @@ export class ScheduleService {
       to?: Date;
     },
   ): Promise<ScheduleWithJob[]> {
+    assertRange(filter.from, filter.to);
     if (filter.applicationId) {
       await this.applications.getApplication(userId, filter.applicationId);
     }
