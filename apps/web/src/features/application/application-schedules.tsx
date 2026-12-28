@@ -243,7 +243,8 @@ export function ApplicationSchedules({
                 <p className="text-body-small text-content-secondary">
                   {job.companyName}
                 </p>
-                {next.dDay != null && (
+                {/* 종료된 지원 건은 남은 날짜를 세지 않는다. */}
+                {!isClosed && next.dDay != null && (
                   <p className="text-label text-growth-foreground">
                     {formatDDay(next.dDay)}
                   </p>

@@ -57,3 +57,13 @@ test('저장에 실패하면 입력을 유지한다', async ({ page }) => {
     '바꾼 이름',
   );
 });
+
+test('종료된 지원 건은 다음 전형의 D-day를 숨긴다', async ({ page }) => {
+  const next = page.getByRole('complementary', { name: '다음 전형' });
+  await page.goto(preview);
+  await expect(next).toContainText(/D-\d+/);
+
+  await page.goto(`${preview}?state=closed`);
+  await expect(next).toContainText('1차 직무 면접');
+  await expect(next).not.toContainText(/D-(\d+|DAY)/);
+});
