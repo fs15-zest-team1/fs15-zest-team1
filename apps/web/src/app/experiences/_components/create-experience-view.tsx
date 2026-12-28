@@ -85,7 +85,7 @@ export function CreateExperienceView() {
   const returnTo = searchParams.get('returnTo');
   const previewError = searchParams.get('error') === '1';
   const tagRecommendFail = searchParams.get('tagRecommend') === 'fail';
-  const { draft, setDraft, saveExperience } = useExperienceStore();
+  const { draft, setDraft } = useExperienceStore();
   const [form, setForm] = useState<ExperienceDraft>(() => {
     if (previewError) {
       return {
@@ -185,13 +185,9 @@ export function CreateExperienceView() {
     setSaveError(null);
 
     if (!persistToApi) {
-      saveExperience(form);
-      setDraft(null);
-      if (isInternalPath(returnTo)) {
-        leave(returnTo);
-        return;
-      }
-      leave('/experiences');
+      setSaveError(
+        '인터뷰·GitHub 추출 경험은 아직 저장할 수 없어요. 작성한 내용은 그대로 두었어요.',
+      );
       return;
     }
 

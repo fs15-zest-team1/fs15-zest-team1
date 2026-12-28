@@ -5,7 +5,7 @@ import { z } from 'zod';
 const calendarDate = z.iso.date();
 
 export function isCalendarDate(value: string): boolean {
-  return calendarDate.safeParse(value).success;
+  return calendarDate.safeParse(value).success && value.slice(0, 4) !== '0000';
 }
 
 function parseDate(value: unknown): string {

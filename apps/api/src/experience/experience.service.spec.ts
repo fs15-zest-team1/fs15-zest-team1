@@ -161,6 +161,21 @@ describe('ExperienceService', () => {
     });
   });
 
+  it('연도 0000 날짜는 저장을 거절한다', async () => {
+    const service = createService();
+    await expect(
+      service.createExperience('user-1', {
+        ...star,
+        periodStart: '0000-01-01',
+      }),
+    ).rejects.toMatchObject({
+      extensions: {
+        code: 'VALIDATION_ERROR',
+        fieldErrors: { periodStart: '날짜는 YYYY-MM-DD 형식이어야 합니다.' },
+      },
+    });
+  });
+
   it('제목이 150자를 넘으면 길이 제한 메시지를 반환한다', async () => {
     const service = createService();
     await expect(

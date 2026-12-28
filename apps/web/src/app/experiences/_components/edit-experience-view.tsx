@@ -138,7 +138,7 @@ export function EditExperienceView() {
   if (deleting) return null;
 
   const code = errorCode(experienceQuery.error);
-  if (code === 'NOT_FOUND' || code === 'FORBIDDEN') {
+  if ((code === 'NOT_FOUND' || code === 'FORBIDDEN') && !form) {
     return (
       <EmptyState
         title="경험을 찾을 수 없어요"
@@ -152,7 +152,7 @@ export function EditExperienceView() {
     );
   }
 
-  if (experienceQuery.isPending) {
+  if (experienceQuery.isPending && !form) {
     return (
       <p role="status" className="text-body-small text-content-secondary">
         경험을 불러오는 중
@@ -160,7 +160,7 @@ export function EditExperienceView() {
     );
   }
 
-  if (experienceQuery.isError || !experience || !form) {
+  if (!form) {
     return (
       <ErrorState
         title="경험을 불러오지 못했어요"
@@ -178,8 +178,8 @@ export function EditExperienceView() {
     );
   }
 
-  const linked = experience.citedCoverLetterCount > 0;
-  const experienceId = experience.id;
+  const linked = (experience?.citedCoverLetterCount ?? 0) > 0;
+  const experienceId = experience?.id ?? params.id;
 
   async function handleSave() {
     if (!form) return;
@@ -233,6 +233,21 @@ export function EditExperienceView() {
           }
         />
         {saveError && <InlineFeedback title={saveError} />}
+        {experienceQuery.isError && (
+          <InlineFeedback
+            title="최신 내용을 다시 불러오지 못했어요"
+            description="작성 중인 내용은 그대로 두었어요. 잠시 후 다시 시도해 주세요."
+            actions={
+              <Button
+                variant="secondary"
+                loading={experienceQuery.isFetching}
+                onClick={() => void experienceQuery.refetch()}
+              >
+                다시 시도
+              </Button>
+            }
+          />
+        )}
         <div className="h-px bg-line" />
         <div className="flex flex-col gap-6 lg:flex-row">
           <ExperienceForm
@@ -251,7 +266,7 @@ export function EditExperienceView() {
             <section className="space-y-2 rounded-card bg-surface-page p-3.5">
               <h2 className="text-heading-3">경험 출처</h2>
               <p className="text-label">
-                {SOURCE_LABEL[experience.sourceType]}
+                {SOURCE_LABEL[experience?.sourceType ?? form.sourceType]}
               </p>
               <Link
                 href="/experiences"
@@ -285,7 +300,7 @@ export function EditExperienceView() {
             <h2 className="text-heading-3">연결된 자료</h2>
             <p className="text-body-small text-content-secondary">
               {linked
-                ? `자기소개서 ${experience.citedCoverLetterCount}건에 연결돼 있어요.`
+                ? `자기소개서 ${experience?.citedCoverLetterCount ?? 0}건에 연결돼 있어요.`
                 : '연결된 자료가 없어요.'}
             </p>
             <AlertDialog
@@ -298,7 +313,7 @@ export function EditExperienceView() {
                 </button>
               }
               title="이 경험을 삭제할까요?"
-              description={experience.title}
+              description={experience?.title ?? form.title}
               actions={
                 <AlertDialogAction asChild>
                   <Button

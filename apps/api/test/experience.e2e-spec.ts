@@ -243,6 +243,14 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
     );
     expect(errorCode(invalidDate)).toBe('VALIDATION_ERROR');
 
+    const yearZero = await gql(
+      `mutation ($input: CreateExperienceInput!) {
+        createExperience(input: $input) { id }
+      }`,
+      { input: { ...createInput(), periodStart: '0000-01-01' } },
+    );
+    expect(errorCode(yearZero)).toBe('VALIDATION_ERROR');
+
     const created = await gql(
       `mutation ($input: CreateExperienceInput!) {
         createExperience(input: $input) { id tags { createdAt tag { id } } }
