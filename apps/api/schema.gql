@@ -96,6 +96,20 @@ input CreateExperienceInput {
   toolsAndSkills: [String!]! = []
 }
 
+input CreateJobPostingInput {
+  clientRequestId: ID!
+  companyName: String!
+  deadlineAt: DateTime
+  mainTasks: [String!]! = []
+  positionTitle: String!
+  preferredQualifications: [String!]! = []
+  qualifications: [String!]! = []
+  rawContent: String!
+  requiredSkills: [String!]! = []
+  roleCategory: JobRoleCategory! = DEV
+  sourceUrl: String
+}
+
 input CreateScheduleInput {
   endsAt: DateTime
   locationOrLink: String
@@ -173,6 +187,14 @@ type ExperienceTagMapping {
   tag: Tag!
 }
 
+type ExtractJobPostingUrlPayload {
+  characterCount: Int!
+  existingApplicationId: ID
+  extractedText: String!
+  isDuplicateUrl: Boolean!
+  url: String!
+}
+
 type JobPosting {
   companyName: String!
   createdAt: DateTime!
@@ -190,6 +212,17 @@ type JobPosting {
   updatedAt: DateTime!
 }
 
+type JobPostingDraft {
+  companyName: String!
+  deadlineAt: DateTime
+  mainTasks: [String!]!
+  positionTitle: String!
+  preferredQualifications: [String!]!
+  qualifications: [String!]!
+  requiredSkills: [String!]!
+  roleCategory: JobRoleCategory!
+}
+
 enum JobRoleCategory {
   DATA
   DESIGN
@@ -201,13 +234,18 @@ enum JobRoleCategory {
 
 type Mutation {
   createExperience(extractionToken: String, input: CreateExperienceInput!): Experience!
+  createJobPosting(input: CreateJobPostingInput!): Application!
   createSchedule(applicationId: ID!, input: CreateScheduleInput!): ApplicationSchedule!
   deleteExperience(id: ID!): Boolean!
+  deleteJobPosting(id: ID!): Boolean!
   deleteSchedule(id: ID!): Boolean!
+  extractJobPostingUrl(url: String!): ExtractJobPostingUrlPayload!
+  parseJobPosting(rawContent: String!, sourceUrl: String): ParseJobPostingPayload!
   suggestExperienceTags(input: SuggestExperienceTagsInput!): SuggestExperienceTagsPayload!
   transitionApplicationStatus(id: ID!, memo: String, toStatus: ApplicationStatus!): Application!
   updateApplicationNotes(id: ID!, notes: String): Application!
   updateExperience(id: ID!, input: UpdateExperienceInput!): Experience!
+  updateJobPosting(id: ID!, input: UpdateJobPostingInput!): JobPosting!
   updateProfile(input: UpdateProfileInput!): User!
   updateSchedule(id: ID!, input: UpdateScheduleInput!): ApplicationSchedule!
 }
@@ -221,6 +259,13 @@ type OAuthAccount {
 enum OAuthProvider {
   GITHUB
   GOOGLE
+}
+
+type ParseJobPostingPayload {
+  draft: JobPostingDraft!
+  existingApplicationId: ID
+  isDuplicateUrl: Boolean!
+  remainingAiQuota: Int!
 }
 
 type Query {
@@ -294,6 +339,19 @@ input UpdateExperienceInput {
   task: String
   title: String
   toolsAndSkills: [String!]
+}
+
+input UpdateJobPostingInput {
+  companyName: String
+  deadlineAt: DateTime
+  mainTasks: [String!]
+  positionTitle: String
+  preferredQualifications: [String!]
+  qualifications: [String!]
+  rawContent: String
+  requiredSkills: [String!]
+  roleCategory: JobRoleCategory
+  sourceUrl: String
 }
 
 input UpdateProfileInput {

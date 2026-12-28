@@ -14,6 +14,12 @@ import { TypedDocumentNode as DocumentNode } from '@graphql-typed-document-node/
  * Learn more about it here: https://the-guild.dev/graphql/codegen/plugins/presets/preset-client#reducing-bundle-size
  */
 type Documents = {
+    "\n  mutation ExtractJobUrl($url: String!) {\n    extractJobPostingUrl(url: $url) {\n      url\n      extractedText\n      characterCount\n      isDuplicateUrl\n      existingApplicationId\n    }\n  }\n": typeof types.ExtractJobUrlDocument,
+    "\n  mutation ParseJob($rawContent: String!, $sourceUrl: String) {\n    parseJobPosting(rawContent: $rawContent, sourceUrl: $sourceUrl) {\n      draft {\n        companyName\n        positionTitle\n        roleCategory\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n        deadlineAt\n      }\n      isDuplicateUrl\n      existingApplicationId\n      remainingAiQuota\n    }\n  }\n": typeof types.ParseJobDocument,
+    "\n  mutation CreateJob($input: CreateJobPostingInput!) {\n    createJobPosting(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateJobDocument,
+    "\n  query GetJob($appId: ID!) {\n    application(id: $appId) {\n      id\n      isClosed\n      jobPosting {\n        id\n        companyName\n        positionTitle\n        roleCategory\n        sourceUrl\n        rawContent\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n        deadlineAt\n      }\n    }\n  }\n": typeof types.GetJobDocument,
+    "\n  mutation DeleteJob($id: ID!) {\n    deleteJobPosting(id: $id)\n  }\n": typeof types.DeleteJobDocument,
+    "\n  mutation UpdateJob($id: ID!, $input: UpdateJobPostingInput!) {\n    updateJobPosting(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateJobDocument,
     "\n  query Me {\n    me {\n      id\n      email\n      nickname\n      preferredCategory\n      githubUsername\n      oauthAccount {\n        provider\n        providerUsername\n      }\n    }\n  }\n": typeof types.MeDocument,
     "\n  mutation UpdateProfile($input: UpdateProfileInput!) {\n    updateProfile(input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateProfileDocument,
     "\n  fragment ApplicationCard on Application {\n    id\n    currentStatus\n    appliedAt\n    closedAt\n    schedules {\n      id\n      title\n      scheduledAt\n      isCompleted\n    }\n  }\n": typeof types.ApplicationCardFragmentDoc,
@@ -39,6 +45,12 @@ type Documents = {
     "\n  query Health {\n    health\n  }\n": typeof types.HealthDocument,
 };
 const documents: Documents = {
+    "\n  mutation ExtractJobUrl($url: String!) {\n    extractJobPostingUrl(url: $url) {\n      url\n      extractedText\n      characterCount\n      isDuplicateUrl\n      existingApplicationId\n    }\n  }\n": types.ExtractJobUrlDocument,
+    "\n  mutation ParseJob($rawContent: String!, $sourceUrl: String) {\n    parseJobPosting(rawContent: $rawContent, sourceUrl: $sourceUrl) {\n      draft {\n        companyName\n        positionTitle\n        roleCategory\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n        deadlineAt\n      }\n      isDuplicateUrl\n      existingApplicationId\n      remainingAiQuota\n    }\n  }\n": types.ParseJobDocument,
+    "\n  mutation CreateJob($input: CreateJobPostingInput!) {\n    createJobPosting(input: $input) {\n      id\n    }\n  }\n": types.CreateJobDocument,
+    "\n  query GetJob($appId: ID!) {\n    application(id: $appId) {\n      id\n      isClosed\n      jobPosting {\n        id\n        companyName\n        positionTitle\n        roleCategory\n        sourceUrl\n        rawContent\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n        deadlineAt\n      }\n    }\n  }\n": types.GetJobDocument,
+    "\n  mutation DeleteJob($id: ID!) {\n    deleteJobPosting(id: $id)\n  }\n": types.DeleteJobDocument,
+    "\n  mutation UpdateJob($id: ID!, $input: UpdateJobPostingInput!) {\n    updateJobPosting(id: $id, input: $input) {\n      id\n    }\n  }\n": types.UpdateJobDocument,
     "\n  query Me {\n    me {\n      id\n      email\n      nickname\n      preferredCategory\n      githubUsername\n      oauthAccount {\n        provider\n        providerUsername\n      }\n    }\n  }\n": types.MeDocument,
     "\n  mutation UpdateProfile($input: UpdateProfileInput!) {\n    updateProfile(input: $input) {\n      id\n    }\n  }\n": types.UpdateProfileDocument,
     "\n  fragment ApplicationCard on Application {\n    id\n    currentStatus\n    appliedAt\n    closedAt\n    schedules {\n      id\n      title\n      scheduledAt\n      isCompleted\n    }\n  }\n": types.ApplicationCardFragmentDoc,
@@ -78,6 +90,30 @@ const documents: Documents = {
  */
 export function graphql(source: string): unknown;
 
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ExtractJobUrl($url: String!) {\n    extractJobPostingUrl(url: $url) {\n      url\n      extractedText\n      characterCount\n      isDuplicateUrl\n      existingApplicationId\n    }\n  }\n"): (typeof documents)["\n  mutation ExtractJobUrl($url: String!) {\n    extractJobPostingUrl(url: $url) {\n      url\n      extractedText\n      characterCount\n      isDuplicateUrl\n      existingApplicationId\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ParseJob($rawContent: String!, $sourceUrl: String) {\n    parseJobPosting(rawContent: $rawContent, sourceUrl: $sourceUrl) {\n      draft {\n        companyName\n        positionTitle\n        roleCategory\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n        deadlineAt\n      }\n      isDuplicateUrl\n      existingApplicationId\n      remainingAiQuota\n    }\n  }\n"): (typeof documents)["\n  mutation ParseJob($rawContent: String!, $sourceUrl: String) {\n    parseJobPosting(rawContent: $rawContent, sourceUrl: $sourceUrl) {\n      draft {\n        companyName\n        positionTitle\n        roleCategory\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n        deadlineAt\n      }\n      isDuplicateUrl\n      existingApplicationId\n      remainingAiQuota\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CreateJob($input: CreateJobPostingInput!) {\n    createJobPosting(input: $input) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation CreateJob($input: CreateJobPostingInput!) {\n    createJobPosting(input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query GetJob($appId: ID!) {\n    application(id: $appId) {\n      id\n      isClosed\n      jobPosting {\n        id\n        companyName\n        positionTitle\n        roleCategory\n        sourceUrl\n        rawContent\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n        deadlineAt\n      }\n    }\n  }\n"): (typeof documents)["\n  query GetJob($appId: ID!) {\n    application(id: $appId) {\n      id\n      isClosed\n      jobPosting {\n        id\n        companyName\n        positionTitle\n        roleCategory\n        sourceUrl\n        rawContent\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n        deadlineAt\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteJob($id: ID!) {\n    deleteJobPosting(id: $id)\n  }\n"): (typeof documents)["\n  mutation DeleteJob($id: ID!) {\n    deleteJobPosting(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateJob($id: ID!, $input: UpdateJobPostingInput!) {\n    updateJobPosting(id: $id, input: $input) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateJob($id: ID!, $input: UpdateJobPostingInput!) {\n    updateJobPosting(id: $id, input: $input) {\n      id\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

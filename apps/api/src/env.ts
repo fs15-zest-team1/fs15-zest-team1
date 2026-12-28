@@ -20,6 +20,16 @@ const schema = z
     ADMIN_EMAILS: z.string().default(''),
     ANTHROPIC_API_KEY: z.string().optional(),
     ANTHROPIC_MODEL: z.string().default('claude-haiku-5-5'),
+    // No version is trusted until AUTH publishes the current consent policy.
+    JOB_AI_CONSENT_VERSION: z.string().trim().max(20).optional(),
+    JOB_URL_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(2_147_483_647)
+      .default(5000),
+    JOB_URL_MAX_REDIRECTS: z.coerce.number().int().min(0).max(3).default(3),
+    JOB_URL_MAX_BYTES: z.coerce.number().int().positive().default(2_097_152),
     AI_TIMEOUT_MS: z.coerce.number().int().positive().default(60000),
     // OPEN-02: unset until the team confirms the per-experience suggestion cap.
     TAG_SUGGEST_LIMIT: z.preprocess(

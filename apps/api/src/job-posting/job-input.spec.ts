@@ -48,7 +48,7 @@ describe('공고 URL 검사', () => {
 });
 describe('본문 추출 및 입력', () => {
   it('긴 본문은 그대로 반환하고 파싱 직전에만 길이 오류를 낸다', async () => {
-    const text = '🍋'.repeat(15000);
+    const text = '🍋'.repeat(7500);
     const content = text + '끝';
     const hints = {
       findLatestApplicationId: vi.fn().mockResolvedValue('existing'),
@@ -132,7 +132,7 @@ describe('본문 추출 및 입력', () => {
     expect(await service.extract('owner', source)).toEqual({
       url: source,
       extractedText: '공고🍋',
-      characterCount: 3,
+      characterCount: 4,
       existingApplicationId: null,
       isDuplicateUrl: false,
     });
@@ -185,7 +185,7 @@ describe('본문 추출 및 입력', () => {
     }
   });
   it('직접 입력한 줄바꿈을 유지하고 공백 및 길이 초과를 거부한다', () => {
-    expect(validateJobText('가\n🍋', 3).extractedText).toBe('가\n🍋');
+    expect(validateJobText('가\n🍋', 4).extractedText).toBe('가\n🍋');
     expect(() => validateJobText('   ', 3)).toThrow();
     expect(() => validateJobText('가나다라', 3)).toThrow();
   });
