@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
@@ -29,7 +29,11 @@ const panel =
 
 export function ReviewForm({ draft, onChange, onSave, onBack }: Props) {
   const [submitted, setSubmitted] = useState(false);
+  const deadlineInput = useRef<HTMLInputElement>(null);
+  const [partialDeadline, setPartialDeadline] = useState(false);
   const errors = submitted ? validate(draft) : {};
+  if (submitted && partialDeadline)
+    errors.deadline = '날짜와 시간을 모두 입력하거나 마감 일시를 비워 주세요.';
   function update(field: keyof Draft, value: string) {
     onChange({ ...draft, [field]: value });
   }
@@ -40,8 +44,10 @@ export function ReviewForm({ draft, onChange, onSave, onBack }: Props) {
       onSubmit={(event) => {
         event.preventDefault();
         setSubmitted(true);
-        const invalid = Object.keys(validate(draft));
-        if (invalid.length) {
+        // datetime-local exposes an empty value for both partial and blank inputs.
+        const incomplete = deadlineInput.current?.validity.badInput ?? false;
+        setPartialDeadline(incomplete);
+        if (incomplete || Object.keys(validate(draft)).length) {
           const form = event.currentTarget;
           requestAnimationFrame(() =>
             form.querySelector<HTMLElement>('[aria-invalid=true]')?.focus(),
@@ -116,8 +122,12 @@ export function ReviewForm({ draft, onChange, onSave, onBack }: Props) {
               error={errors.deadline}
             >
               <Input
+                ref={deadlineInput}
                 type="datetime-local"
                 value={draft.deadline}
+                onInput={(e) =>
+                  setPartialDeadline(e.currentTarget.validity.badInput)
+                }
                 onChange={(e) => update('deadline', e.target.value)}
               />
             </FormField>

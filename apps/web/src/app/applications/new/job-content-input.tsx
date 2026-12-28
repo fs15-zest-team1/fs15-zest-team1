@@ -31,10 +31,10 @@ export function JobContentInput({
   const [pasted, setPasted] = useState('');
   const [preview, setPreview] = useState<{ url: string; text: string }>();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string>();
   const [includeUrl, setIncludeUrl] = useState(false);
   const fromUrl = mode === 'url';
-  const sourceUrl = fromUrl || (failed && includeUrl) ? url.trim() : undefined;
+  const sourceUrl = fromUrl ? url.trim() : includeUrl ? failedUrl : undefined;
   const body = fromUrl ? (preview?.text ?? '') : pasted;
   const count = Array.from(body).length;
   const overLimit = count > maxCharacters;
@@ -43,7 +43,7 @@ export function JobContentInput({
   async function extract() {
     if (busy || !url.trim()) return;
     setBusy(true);
-    setFailed(false);
+    setFailedUrl(undefined);
     setIncludeUrl(false);
     try {
       const text = await extractText(url.trim());
@@ -51,7 +51,7 @@ export function JobContentInput({
       setPreview({ url: url.trim(), text });
     } catch {
       setMode('paste');
-      setFailed(true);
+      setFailedUrl(url.trim());
     } finally {
       setBusy(false);
     }
@@ -65,10 +65,7 @@ export function JobContentInput({
           disabled={busy}
           aria-pressed={fromUrl}
           variant={fromUrl ? 'primary' : 'secondary'}
-          onClick={() => {
-            setMode('url');
-            setFailed(false);
-          }}
+          onClick={() => setMode('url')}
         >
           URL 입력
         </Button>
@@ -106,7 +103,8 @@ export function JobContentInput({
           variant="secondary"
           disabled={busy || Boolean(fromUrl ? url : pasted)}
           onClick={() => {
-            setFailed(false);
+            setFailedUrl(undefined);
+            setIncludeUrl(false);
             if (fromUrl) setUrl(exampleUrl);
             else setPasted(exampleText);
           }}
@@ -114,7 +112,7 @@ export function JobContentInput({
           예시 채우기
         </Button>
       </div>
-      {failed && (
+      {!fromUrl && failedUrl && (
         <div className="space-y-3 wrap-anywhere" role="alert">
           <InlineFeedback
             variant="warning"
@@ -122,7 +120,7 @@ export function JobContentInput({
             description="채용 사이트에서 공고 본문을 복사해 아래에 붙여넣어 주세요."
           />
           <Checkbox
-            label={`입력한 URL을 원문 주소로 사용 (${url.trim()})`}
+            label={`입력한 URL을 원문 주소로 사용 (${failedUrl})`}
             checked={includeUrl}
             onChange={(event) => setIncludeUrl(event.target.checked)}
           />

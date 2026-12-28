@@ -86,6 +86,11 @@ test('URL 실패 후 선택한 주소와 콜론이 포함된 업무를 보존하
   await page.getByRole('button', { name: '공고 불러오기' }).click();
   await page.getByRole('checkbox', { name: /입력한 URL/ }).check();
   await page.getByRole('textbox', { name: '공고 본문' }).fill(body);
+  await page.getByRole('button', { name: 'URL 입력' }).click();
+  await page.getByRole('button', { name: '본문 붙여넣기' }).click();
+  await expect(
+    page.getByRole('checkbox', { name: /입력한 URL/ }),
+  ).toBeChecked();
   await page.getByRole('checkbox', { name: /AI 분석에 동의/ }).check();
   await page.getByRole('button', { name: 'AI 분석하기' }).click();
   await expect(page.getByRole('textbox', { name: '원문 URL' })).toHaveValue(
@@ -110,6 +115,63 @@ test('URL 실패 후 선택한 주소와 콜론이 포함된 업무를 보존하
     { rawContent: body, sourceUrl: url, deadlineAt: null },
   ]);
 });
+
+test('마감 일시 일부만 입력하면 저장을 막고 수정 후 다시 저장한다', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: '예시 채우기' }).click();
+  await page.getByRole('button', { name: '공고 불러오기' }).click();
+  await page.getByRole('checkbox', { name: /AI 분석에 동의/ }).check();
+  await page.getByRole('button', { name: 'AI 분석하기' }).click();
+  const deadline = page.getByLabel('마감 일시 (선택)');
+  await deadline.press('Backspace');
+  expect(
+    await deadline.evaluate((el: HTMLInputElement) => el.validity.badInput),
+  ).toBe(true);
+  const save = page.getByRole('button', { name: '검수 완료 및 모의 저장' });
+  await save.click();
+  await expect(deadline).toHaveAttribute('aria-invalid', 'true');
+  await expect(deadline).toBeFocused();
+  await deadline.fill('2028-02-29T12:00');
+  await save.click();
+  await expect(page.getByRole('heading', { name: '검수 완료' })).toBeVisible();
+});
+
+for (const direction of ['back', 'forward'] as const) {
+  test(`검수 중 기록 이동(${direction})을 취소하면 입력을 보존하고 확인하면 목적지로 이동한다`, async ({
+    page,
+  }) => {
+    await page.evaluate(() => {
+      history.pushState(null, '', '?step=review');
+      history.pushState(null, '', '?step=next');
+      history.back();
+    });
+    await expect(page).toHaveURL(/\?step=review$/);
+    await page.getByRole('button', { name: '수동 등록' }).click();
+    const company = page.getByRole('textbox', { name: '기업명' });
+    await company.fill('검수 중인 회사');
+    // Browser history traversals only complete once the user allows navigation.
+    const move = () =>
+      direction === 'back' ? page.goBack() : page.goForward();
+    const first = move();
+    await page
+      .getByRole('button', { name: '계속 검수하기' })
+      .click({ timeout: 4000 });
+    await expect(page).toHaveURL(/\?step=review$/);
+    await expect(company).toHaveValue('검수 중인 회사');
+    const second = move();
+    await page
+      .getByRole('button', { name: '나가기', exact: true })
+      .click({ timeout: 4000 });
+    await Promise.all([first, second]);
+    await expect(page).toHaveURL(
+      direction === 'back' ? /\/applications\/new$/ : /\?step=next$/,
+    );
+    await expect(
+      page.getByRole('heading', { name: '공고 등록' }),
+    ).toBeVisible();
+  });
+}
 
 test('윤년 마감 일시는 기기 시간대 기준으로 검수하고 저장한다', async ({
   page,
