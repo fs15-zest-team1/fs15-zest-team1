@@ -8,56 +8,31 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { parseSkills } from './format';
-import { MOCK_EXPERIENCES } from './mock-data';
-import type { Experience, ExperienceDraft } from './types';
+import { MOCK_EXPERIENCES, type MockExperience } from './mock-data';
+import type { ExperienceDraft } from './types';
 
 type ExperienceStoreValue = {
   ready: boolean;
-  experiences: Experience[];
+  experiences: MockExperience[];
   draft: ExperienceDraft | null;
-  getExperience: (id: string) => Experience | undefined;
-  saveExperience: (draft: ExperienceDraft, id?: string) => Experience;
-  deleteExperience: (id: string) => void;
+  saveExperience: (draft: ExperienceDraft, id?: string) => MockExperience;
   setDraft: (draft: ExperienceDraft | null) => void;
-  findBySourceUrl: (url: string) => Experience | undefined;
+  findBySourceUrl: (url: string) => MockExperience | undefined;
 };
 
 const ExperienceStoreContext = createContext<ExperienceStoreValue | null>(null);
 
 export function ExperienceStoreProvider({ children }: { children: ReactNode }) {
   const [experiences, setExperiences] =
-    useState<Experience[]>(MOCK_EXPERIENCES);
+    useState<MockExperience[]>(MOCK_EXPERIENCES);
   const [draft, setDraftState] = useState<ExperienceDraft | null>(null);
-
-  const getExperience = useCallback(
-    (id: string) => experiences.find((item) => item.id === id),
-    [experiences],
-  );
 
   const saveExperience = useCallback(
     (nextDraft: ExperienceDraft, id?: string) => {
-      const saved: Experience = {
+      const saved: MockExperience = {
         id: id ?? `exp-${Date.now()}`,
         title: nextDraft.title.trim(),
-        roleTitle: nextDraft.roleTitle.trim(),
-        periodStart: nextDraft.periodStart,
-        periodEnd: nextDraft.isOngoing ? null : nextDraft.periodEnd,
-        isOngoing: nextDraft.isOngoing,
-        toolsAndSkills: parseSkills(nextDraft.toolsAndSkillsText),
-        situation: nextDraft.situation.trim(),
-        task: nextDraft.task.trim(),
-        action: nextDraft.action.trim(),
-        result: nextDraft.result.trim(),
-        listSummary: `${nextDraft.situation.trim()}\n${nextDraft.result.trim()}`,
-        sourceType: nextDraft.sourceType,
         sourceUrl: nextDraft.sourceUrl?.trim() || null,
-        projectKind: nextDraft.projectKind,
-        tagIds: [...nextDraft.tagIds],
-        connectedMaterials: id
-          ? (experiences.find((item) => item.id === id)?.connectedMaterials ??
-            [])
-          : [],
       };
 
       setExperiences((current) => {
@@ -69,12 +44,8 @@ export function ExperienceStoreProvider({ children }: { children: ReactNode }) {
       setDraftState(null);
       return saved;
     },
-    [experiences],
+    [],
   );
-
-  const deleteExperience = useCallback((id: string) => {
-    setExperiences((current) => current.filter((item) => item.id !== id));
-  }, []);
 
   const setDraft = useCallback((next: ExperienceDraft | null) => {
     setDraftState(next);
@@ -95,21 +66,11 @@ export function ExperienceStoreProvider({ children }: { children: ReactNode }) {
       ready: true,
       experiences,
       draft,
-      getExperience,
       saveExperience,
-      deleteExperience,
       setDraft,
       findBySourceUrl,
     }),
-    [
-      draft,
-      deleteExperience,
-      experiences,
-      findBySourceUrl,
-      getExperience,
-      saveExperience,
-      setDraft,
-    ],
+    [draft, experiences, findBySourceUrl, saveExperience, setDraft],
   );
 
   return (

@@ -5,7 +5,7 @@ import { apiEnv, apiURL } from './env';
 
 export type Account = {
   userId: string;
-  token: string;
+  refreshToken: string;
   applications: { id: string; companyName: string }[];
 };
 
@@ -31,15 +31,17 @@ export const test = base.extend<{ account: Account }>({
     async ({ context }, provide) => {
       const account = JSON.parse(runFixture('create')) as Account;
       try {
-        // 로그인 화면이 생기기 전까지 테스트 브라우저에서만 토큰을 붙인다.
-        await context.route(`${apiURL}/**`, (route) =>
-          route.continue({
-            headers: {
-              ...route.request().headers(),
-              authorization: `Bearer ${account.token}`,
-            },
-          }),
-        );
+        // API가 소셜 로그인 뒤에 심는 것과 같은 쿠키를 넣는다.
+        await context.addCookies([
+          {
+            name: 'zest_rt',
+            value: account.refreshToken,
+            domain: new URL(apiURL).hostname,
+            path: '/auth',
+            httpOnly: true,
+            sameSite: 'Lax',
+          },
+        ]);
         await provide(account);
       } finally {
         runFixture('remove', account.userId);

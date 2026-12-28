@@ -2,6 +2,7 @@ import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo';
 import { Module } from '@nestjs/common';
 import { ApplicationModule } from './application/application.module.js';
+import { ExperienceModule } from './experience/experience.module.js';
 import { HealthResolver } from './health.resolver.js';
 import { AuthModule } from './common/auth/auth.module.js';
 import type { Request, Response } from 'express';
@@ -21,6 +22,7 @@ import { OAuthModule } from './auth/oauth.module.js';
     DbModule,
     UserModule,
     ApplicationModule,
+    ExperienceModule,
     ScheduleModule,
     LoadersModule,
     GraphQLModule.forRootAsync<ApolloDriverConfig>({

@@ -1,13 +1,19 @@
+import { apiURL } from './env';
 import { expect, test } from './fixtures';
 
 test('지원함에서 검색해 상세로 들어가 상태를 바꾸면 지원함에도 반영된다', async ({
   page,
+  context,
   account,
 }) => {
   const [target, other] = account.applications;
 
   await page.goto('/applications');
   await expect(page.getByText('2건', { exact: true })).toBeVisible();
+  // 로그인 갱신을 거치면 처음 넣은 Refresh Token은 새 값으로 교체된다.
+  const [cookie] = await context.cookies(`${apiURL}/auth`);
+  expect(cookie?.name).toBe('zest_rt');
+  expect(cookie?.value).not.toBe(account.refreshToken);
 
   const search = page.getByRole('searchbox', { name: '기업명·포지션명 검색' });
   await search.fill(target.companyName);

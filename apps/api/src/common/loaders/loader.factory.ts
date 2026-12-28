@@ -5,6 +5,10 @@ import {
   type ApplicationStatusHistoryRow,
 } from '../../application/application.repository.js';
 import {
+  ExperienceRepository,
+  type ExperienceTagMappingRow,
+} from '../../experience/experience.repository.js';
+import {
   JobPostingRepository,
   type JobPostingRow,
 } from '../../job-posting/job-posting.repository.js';
@@ -21,6 +25,7 @@ export class LoaderFactory {
     private applications: ApplicationRepository,
     private schedules: ScheduleRepository,
     private jobPostings: JobPostingRepository,
+    private experiences: ExperienceRepository,
   ) {}
 
   create() {
@@ -91,6 +96,17 @@ export class LoaderFactory {
           });
         },
         { cacheKeyFn: (key) => `${key.userId}:${key.jobPostingId}` },
+      ),
+      tagsByExperienceId: new DataLoader<string, ExperienceTagMappingRow[]>(
+        async (experienceIds) => {
+          const rows =
+            await this.experiences.findTagMappingsByExperienceIds(
+              experienceIds,
+            );
+          return experienceIds.map((experienceId) =>
+            rows.filter((row) => row.experienceId === experienceId),
+          );
+        },
       ),
       userById: new DataLoader<string, UserRow | null>(async (ids) => {
         const rows = await this.users.findActiveByIds(ids);

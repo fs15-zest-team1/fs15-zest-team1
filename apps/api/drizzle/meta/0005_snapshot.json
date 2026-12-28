@@ -1,5 +1,5 @@
 {
-  "id": "e352f5c5-75c3-4f8c-843d-f3fc8d8ed92f",
+  "id": "5bb9d996-400b-466f-83fd-d9c92e2940ea",
   "prevId": "fcc0498b-6c64-4289-9d95-0d2ebf930e57",
   "version": "7",
   "dialect": "postgresql",
@@ -1161,8 +1161,82 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.cover_letters": {
-      "name": "cover_letters",
+    "public.experience_tags": {
+      "name": "experience_tags",
+      "schema": "",
+      "columns": {
+        "experience_id": {
+          "name": "experience_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tag_id": {
+          "name": "tag_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_ai_suggested": {
+          "name": "is_ai_suggested",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "experience_tags_experience_id_experiences_id_fk": {
+          "name": "experience_tags_experience_id_experiences_id_fk",
+          "tableFrom": "experience_tags",
+          "tableTo": "experiences",
+          "columnsFrom": [
+            "experience_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "experience_tags_tag_id_tags_id_fk": {
+          "name": "experience_tags_tag_id_tags_id_fk",
+          "tableFrom": "experience_tags",
+          "tableTo": "tags",
+          "columnsFrom": [
+            "tag_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "experience_tags_experience_id_tag_id_pk": {
+          "name": "experience_tags_experience_id_tag_id_pk",
+          "columns": [
+            "experience_id",
+            "tag_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.experiences": {
+      "name": "experiences",
       "schema": "",
       "columns": {
         "id": {
@@ -1172,62 +1246,246 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "application_id": {
-          "name": "application_id",
+        "user_id": {
+          "name": "user_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "question_order": {
-          "name": "question_order",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "question_text": {
-          "name": "question_text",
-          "type": "text",
+        "title": {
+          "name": "title",
+          "type": "varchar(150)",
           "primaryKey": false,
           "notNull": true
         },
-        "char_limit": {
-          "name": "char_limit",
-          "type": "integer",
+        "role_title": {
+          "name": "role_title",
+          "type": "varchar(100)",
           "primaryKey": false,
-          "notNull": true,
-          "default": 700
+          "notNull": false
         },
-        "include_spaces": {
-          "name": "include_spaces",
-          "type": "boolean",
+        "period_start": {
+          "name": "period_start",
+          "type": "date",
           "primaryKey": false,
-          "notNull": true,
-          "default": true
+          "notNull": false
         },
-        "content": {
-          "name": "content",
-          "type": "text",
+        "period_end": {
+          "name": "period_end",
+          "type": "date",
           "primaryKey": false,
-          "notNull": true,
-          "default": "''"
+          "notNull": false
         },
-        "next_citation_number": {
-          "name": "next_citation_number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "is_ai_draft": {
-          "name": "is_ai_draft",
+        "is_ongoing": {
+          "name": "is_ongoing",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "default": false
         },
-        "generation_count": {
-          "name": "generation_count",
+        "tools_and_skills": {
+          "name": "tools_and_skills",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "situation": {
+          "name": "situation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task": {
+          "name": "task",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result": {
+          "name": "result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_type": {
+          "name": "source_type",
+          "type": "experience_source_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'MANUAL'"
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_metadata": {
+          "name": "source_metadata",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "experiences_user_id_idx": {
+          "name": "experiences_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "experiences_user_active_idx": {
+          "name": "experiences_user_active_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"experiences\".\"deleted_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "experiences_user_source_url_idx": {
+          "name": "experiences_user_source_url_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_url",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"experiences\".\"source_url\" IS NOT NULL AND \"experiences\".\"deleted_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "experiences_user_id_users_id_fk": {
+          "name": "experiences_user_id_users_id_fk",
+          "tableFrom": "experiences",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "experiences_period_ck": {
+          "name": "experiences_period_ck",
+          "value": "\"experiences\".\"period_end\" IS NULL OR \"experiences\".\"period_start\" IS NULL OR \"experiences\".\"period_start\" <= \"experiences\".\"period_end\""
+        },
+        "experiences_ongoing_ck": {
+          "name": "experiences_ongoing_ck",
+          "value": "NOT \"experiences\".\"is_ongoing\" OR \"experiences\".\"period_end\" IS NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.tags": {
+      "name": "tags",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "axis": {
+          "name": "axis",
+          "type": "competency_axis",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_category": {
+          "name": "target_category",
+          "type": "job_role_category",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "display_order": {
+          "name": "display_order",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -1248,48 +1506,43 @@
           "default": "now()"
         }
       },
-      "indexes": {},
-      "foreignKeys": {
-        "cover_letters_application_id_applications_id_fk": {
-          "name": "cover_letters_application_id_applications_id_fk",
-          "tableFrom": "cover_letters",
-          "tableTo": "applications",
-          "columnsFrom": [
-            "application_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "cover_letters_application_order_uk": {
-          "name": "cover_letters_application_order_uk",
-          "nullsNotDistinct": false,
+      "indexes": {
+        "tags_name_uk": {
+          "name": "tags_name_uk",
           "columns": [
-            "application_id",
-            "question_order"
-          ]
+            {
+              "expression": "name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "tags_axis_idx": {
+          "name": "tags_axis_idx",
+          "columns": [
+            {
+              "expression": "axis",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "cover_letters_question_order_ck": {
-          "name": "cover_letters_question_order_ck",
-          "value": "\"cover_letters\".\"question_order\" >= 1"
-        },
-        "cover_letters_char_limit_ck": {
-          "name": "cover_letters_char_limit_ck",
-          "value": "\"cover_letters\".\"char_limit\" > 0"
-        },
-        "cover_letters_next_citation_number_ck": {
-          "name": "cover_letters_next_citation_number_ck",
-          "value": "\"cover_letters\".\"next_citation_number\" >= 1"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },
@@ -1347,6 +1600,28 @@
       "values": [
         "GOOGLE",
         "GITHUB"
+      ]
+    },
+    "public.competency_axis": {
+      "name": "competency_axis",
+      "schema": "public",
+      "values": [
+        "PROBLEM_ANALYSIS",
+        "DOMAIN_DESIGN",
+        "EXECUTION_QUALITY",
+        "DATA_IMPACT",
+        "COLLAB_COMM",
+        "OWNERSHIP_GROWTH"
+      ]
+    },
+    "public.experience_source_type": {
+      "name": "experience_source_type",
+      "schema": "public",
+      "values": [
+        "INTERVIEW_CHAT",
+        "GITHUB",
+        "PORTFOLIO_TEXT",
+        "MANUAL"
       ]
     }
   },
