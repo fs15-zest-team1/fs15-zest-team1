@@ -1278,7 +1278,7 @@ type Mutation {
   - 현재 `family_id` 전체 `revoked_at = now()` 폐기 + `zest_rt` 쿠키 삭제 → `204 No Content`.
 
 ### 4.2 자소서 초안 SSE 스트리밍 (`POST /api/stream/cover-letters/:id/draft`)
-- **가드 / 연결 관리**: `@requireAiConsent` + 2.1의 일반 변경·AI 실행용 검증(대상 자소서 및 상위 지원 건). 삭제된 지원 건(`404 NOT_FOUND`), 종료 지원 건(`403 APPLICATION_CLOSED`)의 신규 초안 생성·재생성은 스트림 개시·AI 호출·쿼터 차감 전에 차단합니다(4.5). 허용된 요청은 AI 쿼터 래퍼(`AiFeatureType = DRAFT`)를 통과합니다. NestJS Express 어댑터에서 클라이언트 연결 종료(`req.on('close')`) 감지 시 업스트림 LLM 스트림을 중단(`AbortController`)하고 미완성 본문 저장을 방지합니다.
+- **가드 / 연결 관리**: `@requireAiConsent` + 2.1의 일반 변경·AI 실행용 검증(대상 자소서 및 상위 지원 건). 삭제된 지원 건(`404 NOT_FOUND`), 종료 지원 건(`403 APPLICATION_CLOSED`)의 신규 초안 생성·재생성은 스트림 개시·AI 호출·쿼터 차감 전에 차단합니다(4.5). 허용된 요청은 AI 쿼터 래퍼(`AiFeatureType = DRAFT`)를 통과합니다. NestJS Express 어댑터에서 클라이언트 연결 종료(`res.on('close')`, 응답 완료 전) 감지 시 업스트림 LLM 스트림을 중단(`AbortController`)하고 미완성 본문 저장을 방지합니다.
 - **Request JSON**:
   ```json
   { "experienceIds": ["uuid-1", "uuid-2"], "isFullRegeneration": false }
