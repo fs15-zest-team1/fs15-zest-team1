@@ -1,6 +1,5 @@
-export type ExperienceSourceType = 'MANUAL' | 'INTERVIEW_CHAT' | 'GITHUB';
-
-export type ProjectKind = 'team' | 'personal';
+export type ExperienceSourceType =
+  'MANUAL' | 'INTERVIEW_CHAT' | 'GITHUB' | 'PORTFOLIO_TEXT';
 
 export type CompetencyAxis =
   | 'PROBLEM_ANALYSIS'
@@ -29,12 +28,12 @@ export type Experience = {
   task: string;
   action: string;
   result: string;
-  listSummary: string;
   sourceType: ExperienceSourceType;
   sourceUrl: string | null;
-  projectKind: ProjectKind;
   tagIds: string[];
-  connectedMaterials: string[];
+  aiSuggestedTagIds: string[];
+  citedCoverLetterCount: number;
+  tags: ExperienceTag[];
 };
 
 export type ExperienceDraft = {
@@ -50,8 +49,8 @@ export type ExperienceDraft = {
   result: string;
   sourceType: ExperienceSourceType;
   sourceUrl: string | null;
-  projectKind: ProjectKind;
   tagIds: string[];
+  aiSuggestedTagIds: string[];
   githubDuplicate: boolean;
 };
 

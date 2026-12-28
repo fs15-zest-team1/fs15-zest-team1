@@ -1,14 +1,10 @@
-import type { Experience, ExperienceSourceType, ProjectKind } from './types';
+import type { Experience, ExperienceSourceType } from './types';
 
 export const SOURCE_LABEL: Record<ExperienceSourceType, string> = {
   MANUAL: '직접 작성',
   INTERVIEW_CHAT: 'AI STAR 인터뷰',
   GITHUB: 'GitHub 추출',
-};
-
-export const PROJECT_KIND_LABEL: Record<ProjectKind, string> = {
-  team: '팀 프로젝트',
-  personal: '개인 프로젝트',
+  PORTFOLIO_TEXT: '포트폴리오 텍스트',
 };
 
 export function formatDate(value: string | null): string {
@@ -23,17 +19,16 @@ export function parseDateInput(value: string): string | null {
 }
 
 export function sourceSummary(
-  experience: Pick<Experience, 'projectKind' | 'sourceType'>,
+  experience: Pick<Experience, 'roleTitle' | 'sourceType'>,
 ): string {
-  return `${PROJECT_KIND_LABEL[experience.projectKind]} · ${SOURCE_LABEL[experience.sourceType]}`;
+  const source = SOURCE_LABEL[experience.sourceType];
+  return experience.roleTitle ? `${experience.roleTitle} · ${source}` : source;
 }
 
 export function starSummary(
-  experience: Pick<Experience, 'listSummary' | 'situation' | 'result'>,
+  experience: Pick<Experience, 'situation' | 'result'>,
 ): string {
-  return (
-    experience.listSummary || `${experience.situation}\n${experience.result}`
-  );
+  return `${experience.situation}\n${experience.result}`;
 }
 
 export function parseSkills(value: string): string[] {

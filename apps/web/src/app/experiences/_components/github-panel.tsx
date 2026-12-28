@@ -46,6 +46,13 @@ export function GithubPanel() {
         : null),
   );
   const existingResult = findBySourceUrl(extractedUrl ?? url);
+  const existingExperienceId =
+    existingResult &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      existingResult.id,
+    )
+      ? existingResult.id
+      : null;
 
   const githubReadOnly = loginMode === 'github';
 
@@ -266,11 +273,13 @@ export function GithubPanel() {
                 <InlineFeedback
                   title="이미 저장한 경험이 있어요."
                   actions={
-                    existingResult ? (
+                    existingExperienceId ? (
                       <Button
                         variant="secondary"
                         onClick={() =>
-                          router.push(`/experiences/${existingResult.id}/edit`)
+                          router.push(
+                            `/experiences/${existingExperienceId}/edit`,
+                          )
                         }
                       >
                         기존 경험 보기
@@ -326,12 +335,12 @@ export function GithubPanel() {
         description="이 저장소로 저장한 경험을 확인하거나, 추출한 내용을 이어서 검수할 수 있어요."
         actions={
           <>
-            {existingResult && (
+            {existingExperienceId && (
               <Button
                 variant="secondary"
                 onClick={() => {
                   setDuplicateOpen(false);
-                  router.push(`/experiences/${existingResult.id}/edit`);
+                  router.push(`/experiences/${existingExperienceId}/edit`);
                 }}
               >
                 기존 경험 보기

@@ -1,14 +1,30 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Breadcrumb } from '@/components/layout/breadcrumb';
+import { ExperienceQuery } from '@/features/experience/queries';
+import { graphqlClient } from '@/lib/graphql-client';
+import { queryKeys } from '@/lib/query-keys';
+import { readExperience } from '../_lib/map';
 import { parseMethod } from '../_lib/preview';
-import { useExperienceStore } from '../_lib/store';
 
 export function ExperiencesBreadcrumb() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { getExperience } = useExperienceStore();
+  const editId = pathname.endsWith('/edit')
+    ? (pathname.split('/')[2] ?? '')
+    : '';
+  const experienceQuery = useQuery({
+    queryKey: queryKeys.experience(editId),
+    queryFn: ({ signal }) =>
+      graphqlClient.request({
+        document: ExperienceQuery,
+        variables: { id: editId },
+        signal,
+      }),
+    enabled: Boolean(editId),
+  });
 
   if (pathname === '/experiences/new') {
     const method = parseMethod(searchParams.get('method'));
@@ -28,11 +44,13 @@ export function ExperiencesBreadcrumb() {
   }
 
   if (pathname.endsWith('/edit')) {
-    const id = pathname.split('/')[2] ?? '';
+    const title = experienceQuery.data
+      ? readExperience(experienceQuery.data.experience).title
+      : '경험 상세';
     return (
       <Breadcrumb
         ancestors={[{ label: '내 경험', href: '/experiences' }]}
-        current={getExperience(id)?.title ?? '경험 상세'}
+        current={title}
       />
     );
   }

@@ -1,0 +1,320 @@
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import type { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { Test } from '@nestjs/testing';
+import { inArray } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { Pool } from 'pg';
+import request from 'supertest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import type { Db } from '../src/db/db.module.js';
+import * as schema from '../src/db/schema/index.js';
+import { testEnv } from './test-env.js';
+
+const connectionString = testEnv.TEST_DATABASE_URL;
+
+const EXPERIENCE_FIELDS = `
+  id title roleTitle periodStart periodEnd isOngoing toolsAndSkills
+  situation task action result sourceType sourceUrl citedCoverLetterCount isDeleted
+  tags { isAiSuggested tag { id name isActive } }
+`;
+
+describe.skipIf(!connectionString)('Experience GraphQL API', () => {
+  const { experiences, experienceTags, tags, users } = schema;
+  let app: INestApplication;
+  let pool: Pool;
+  let db: Db;
+  let ownerId: string;
+  let strangerId: string;
+  let token: string;
+  let strangerToken: string;
+  let activeTagId: string;
+  let inactiveTagId: string;
+
+  beforeAll(async () => {
+    if (!connectionString) throw new Error('TEST_DATABASE_URL is required');
+    vi.stubEnv('DATABASE_URL', connectionString);
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('WEB_URL', 'http://127.0.0.1:3000');
+    vi.stubEnv('JWT_ACCESS_SECRET', 'zst58-api-test-only-secret-value-000');
+
+    pool = new Pool({ connectionString, connectionTimeoutMillis: 5000 });
+    db = drizzle(pool, { schema });
+    await migrate(db, {
+      migrationsFolder: fileURLToPath(new URL('../drizzle/', import.meta.url)),
+    });
+
+    const { AppModule } = await import('../src/app.module.js');
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+  }, 30000);
+
+  afterAll(async () => {
+    await app?.close();
+    await pool?.end();
+    vi.unstubAllEnvs();
+  });
+
+  beforeEach(async () => {
+    ownerId = randomUUID();
+    strangerId = randomUUID();
+    await db.insert(users).values(
+      [ownerId, strangerId].map((id) => ({
+        id,
+        email: `${id}@example.invalid`,
+        nickname: 'Fixture',
+      })),
+    );
+    const inserted = await db
+      .insert(tags)
+      .values([
+        {
+          name: `active-${ownerId.slice(0, 8)}`,
+          axis: 'DOMAIN_DESIGN',
+          isActive: true,
+          displayOrder: 1,
+        },
+        {
+          name: `inactive-${ownerId.slice(0, 8)}`,
+          axis: 'COLLAB_COMM',
+          isActive: false,
+          displayOrder: 2,
+        },
+      ])
+      .returning({ id: tags.id, isActive: tags.isActive });
+    activeTagId = inserted.find((row) => row.isActive)!.id;
+    inactiveTagId = inserted.find((row) => !row.isActive)!.id;
+
+    const jwt = app.get(JwtService, { strict: false });
+    token = jwt.sign({ sub: ownerId, role: 'USER' });
+    strangerToken = jwt.sign({ sub: strangerId, role: 'USER' });
+  });
+
+  afterEach(async () => {
+    const owners = [ownerId, strangerId];
+    const owned = await db
+      .select({ id: experiences.id })
+      .from(experiences)
+      .where(inArray(experiences.userId, owners));
+    if (owned.length) {
+      await db.delete(experienceTags).where(
+        inArray(
+          experienceTags.experienceId,
+          owned.map((row) => row.id),
+        ),
+      );
+    }
+    await db.delete(experiences).where(inArray(experiences.userId, owners));
+    await db.delete(tags).where(inArray(tags.id, [activeTagId, inactiveTagId]));
+    await db.delete(users).where(inArray(users.id, owners));
+  });
+
+  async function gql(
+    query: string,
+    variables: Record<string, unknown> = {},
+    bearer: string | null = token,
+  ) {
+    const req = request(app.getHttpServer()).post('/graphql');
+    if (bearer) req.set('Authorization', `Bearer ${bearer}`);
+    const res = await req.send({ query, variables });
+    return res.body;
+  }
+
+  const errorCode = (body: { errors?: { extensions: { code: string } }[] }) =>
+    body.errors?.[0]?.extensions.code;
+
+  const createInput = () => ({
+    title: '공통 폼 접근성 개선',
+    roleTitle: '프론트엔드',
+    periodStart: '2026-10-01',
+    periodEnd: '2026-11-30',
+    isOngoing: false,
+    toolsAndSkills: ['React'],
+    situation: '상황',
+    task: '과제',
+    action: '행동',
+    result: '결과',
+    tags: [{ tagId: activeTagId, isAiSuggested: false }],
+  });
+
+  it('creates, lists, updates and soft-deletes an owned experience', async () => {
+    const created = await gql(
+      `mutation ($input: CreateExperienceInput!) {
+        createExperience(input: $input) { ${EXPERIENCE_FIELDS} }
+      }`,
+      { input: createInput() },
+    );
+    expect(created.errors).toBeUndefined();
+    expect(created.data.createExperience).toMatchObject({
+      title: '공통 폼 접근성 개선',
+      sourceType: 'MANUAL',
+      citedCoverLetterCount: 0,
+      isDeleted: false,
+    });
+    const id = created.data.createExperience.id as string;
+
+    const listed = await gql(
+      `query ($filter: ExperienceFilterInput) {
+        experiences(filter: $filter) { id title }
+      }`,
+      { filter: { query: '접근성', tagIds: [activeTagId] } },
+    );
+    expect(listed.data.experiences).toEqual([
+      { id, title: '공통 폼 접근성 개선' },
+    ]);
+
+    const updated = await gql(
+      `mutation ($id: ID!, $input: UpdateExperienceInput!) {
+        updateExperience(id: $id, input: $input) { title tags { tag { id } } }
+      }`,
+      { id, input: { title: '수정된 경험', tags: [] } },
+    );
+    expect(updated.data.updateExperience).toMatchObject({
+      title: '수정된 경험',
+      tags: [],
+    });
+
+    const deleted = await gql(
+      `mutation ($id: ID!) { deleteExperience(id: $id) }`,
+      { id },
+    );
+    expect(deleted.data.deleteExperience).toBe(true);
+
+    const missing = await gql(
+      `query ($id: ID!) { experience(id: $id) { id } }`,
+      {
+        id,
+      },
+    );
+    expect(errorCode(missing)).toBe('NOT_FOUND');
+  });
+
+  it('hides another user experience and rejects inactive new tags', async () => {
+    const created = await gql(
+      `mutation ($input: CreateExperienceInput!) {
+        createExperience(input: $input) { id }
+      }`,
+      { input: createInput() },
+    );
+    const id = created.data.createExperience.id as string;
+
+    const stranger = await gql(
+      `query ($id: ID!) { experience(id: $id) { id } }`,
+      { id },
+      strangerToken,
+    );
+    expect(errorCode(stranger)).toBe('FORBIDDEN');
+
+    const inactive = await gql(
+      `mutation ($input: CreateExperienceInput!) {
+        createExperience(input: $input) { id }
+      }`,
+      {
+        input: {
+          ...createInput(),
+          tags: [{ tagId: inactiveTagId, isAiSuggested: false }],
+        },
+      },
+    );
+    expect(errorCode(inactive)).toBe('VALIDATION_ERROR');
+  });
+
+  it('rejects a non-calendar date and keeps unchanged tag mapping time', async () => {
+    const invalidDate = await gql(
+      `mutation ($input: CreateExperienceInput!) {
+        createExperience(input: $input) { id }
+      }`,
+      { input: { ...createInput(), periodStart: '2026-02-31' } },
+    );
+    expect(errorCode(invalidDate)).toBe('VALIDATION_ERROR');
+
+    const yearZero = await gql(
+      `mutation ($input: CreateExperienceInput!) {
+        createExperience(input: $input) { id }
+      }`,
+      { input: { ...createInput(), periodStart: '0000-01-01' } },
+    );
+    expect(errorCode(yearZero)).toBe('VALIDATION_ERROR');
+
+    const created = await gql(
+      `mutation ($input: CreateExperienceInput!) {
+        createExperience(input: $input) { id tags { createdAt tag { id } } }
+      }`,
+      { input: createInput() },
+    );
+    const id = created.data.createExperience.id as string;
+    const createdAt = created.data.createExperience.tags[0].createdAt as string;
+
+    const updated = await gql(
+      `mutation ($id: ID!, $input: UpdateExperienceInput!) {
+        updateExperience(id: $id, input: $input) {
+          title
+          tags { createdAt tag { id } }
+        }
+      }`,
+      {
+        id,
+        input: {
+          title: '태그 유지 수정',
+          tags: [{ tagId: activeTagId, isAiSuggested: false }],
+        },
+      },
+    );
+    expect(updated.errors).toBeUndefined();
+    expect(updated.data.updateExperience).toMatchObject({
+      title: '태그 유지 수정',
+      tags: [{ createdAt, tag: { id: activeTagId } }],
+    });
+  });
+
+  it('lists public active tags and suggests from the mock wrapper', async () => {
+    const listed = await gql(`query { tags { id name isActive } }`, {}, null);
+    expect(listed.errors).toBeUndefined();
+    expect(
+      listed.data.tags.some((tag: { id: string }) => tag.id === activeTagId),
+    ).toBe(true);
+    expect(
+      listed.data.tags.some((tag: { id: string }) => tag.id === inactiveTagId),
+    ).toBe(false);
+
+    const suggested = await gql(
+      `mutation ($input: SuggestExperienceTagsInput!) {
+        suggestExperienceTags(input: $input) {
+          remainingAiQuota
+          suggestedTags { id isActive }
+        }
+      }`,
+      {
+        input: {
+          title: '공통 폼 접근성 개선',
+          toolsAndSkills: ['React'],
+          situation: '상황',
+          task: '과제',
+          action: '행동',
+          result: '결과',
+        },
+      },
+    );
+    expect(suggested.errors).toBeUndefined();
+    expect(
+      suggested.data.suggestExperienceTags.suggestedTags.every(
+        (tag: { isActive: boolean }) => tag.isActive,
+      ),
+    ).toBe(true);
+  });
+});
