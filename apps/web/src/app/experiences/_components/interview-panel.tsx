@@ -1,35 +1,35 @@
 'use client';
 
+import { useMutation } from '@tanstack/react-query';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
+import { useMe } from '@/features/account/use-me';
+import { ChatStarInterviewMutation } from '@/features/experience/mutations';
+import { errorCode } from '@/features/experience/graphql-error';
+import { useFragment as readFragment } from '@/gql/fragment-masking';
+import { TagFieldsFragment } from '@/features/experience/fragments';
+import type { ChatStarInterviewMutation as ChatStarInterviewResult } from '@/gql/graphql';
+import { graphqlClient } from '@/lib/graphql-client';
 import { buildNewExperienceHref } from '../_lib/format';
-import { EMPTY_DRAFT, INTERVIEW_REVIEW_DRAFT } from '../_lib/mock-data';
+import { EMPTY_DRAFT } from '../_lib/mock-data';
 import { parseInterviewPreview } from '../_lib/preview';
 import { useExperienceStore } from '../_lib/store';
 import type { ExperienceDraft } from '../_lib/types';
 import { UnsavedGuard } from './unsaved-guard';
 
-const INITIAL_MESSAGES = [
-  {
-    role: 'ai' as const,
-    text: '어떤 프로젝트에서 어떤 문제를 발견했나요? 경험의 배경을 먼저 알려 주세요.',
-  },
-  {
-    role: 'user' as const,
-    text: '팀 프로젝트에서 공통 컴포넌트의 검토 기준을 정리했어요. 리뷰 때 버튼과 입력창의 일부 상태가 누락되는 문제를 발견했습니다.',
-  },
-  {
-    role: 'ai' as const,
-    text: '누락을 줄이기 위해 본인이 팀과 합의하거나 바꾼 기준은 무엇이었나요?',
-  },
-];
+const OPENING_QUESTION =
+  '어떤 프로젝트에서 어떤 문제를 발견했나요? 경험의 배경을 먼저 알려 주세요.';
 
 type InterviewMessage = { role: 'ai' | 'user'; text: string };
+type ChatInput = {
+  messages: { role: 'ASSISTANT' | 'USER'; content: string }[];
+  forceGenerateDraft?: boolean;
+};
 
 function buildManualFallbackDraft(
   messages: InterviewMessage[],
@@ -49,22 +49,29 @@ function buildManualFallbackDraft(
   };
 }
 
+function toChatMessages(messages: InterviewMessage[]) {
+  return messages.map((message) => ({
+    role: message.role === 'user' ? ('USER' as const) : ('ASSISTANT' as const),
+    content: message.text,
+  }));
+}
+
 export function InterviewPanel() {
   const searchParams = useSearchParams();
   const preview = parseInterviewPreview(searchParams.get('interview'));
-  const [answer, setAnswer] = useState(
-    '리뷰에서 확인할 버튼·입력창 상태를 팀과 합의하고, 체크 기준을 문서로 정리했어요.',
-  );
-  const [messages, setMessages] =
-    useState<InterviewMessage[]>(INITIAL_MESSAGES);
+  const [answer, setAnswer] = useState('');
+  const [messages, setMessages] = useState<InterviewMessage[]>([
+    { role: 'ai', text: OPENING_QUESTION },
+  ]);
   const [status, setStatus] = useState(preview);
-  const dirty = answer.trim().length > 0;
+  const dirty = answer.trim().length > 0 || messages.length > 1;
 
   return (
     <UnsavedGuard dirty={dirty}>
       <InterviewPanelContent
         answer={answer}
         messages={messages}
+        preview={preview}
         status={status}
         onAnswerChange={setAnswer}
         onMessagesChange={setMessages}
@@ -77,6 +84,7 @@ export function InterviewPanel() {
 function InterviewPanelContent({
   answer,
   messages,
+  preview,
   status,
   onAnswerChange,
   onMessagesChange,
@@ -84,6 +92,7 @@ function InterviewPanelContent({
 }: {
   answer: string;
   messages: InterviewMessage[];
+  preview: ReturnType<typeof parseInterviewPreview>;
   status: ReturnType<typeof parseInterviewPreview>;
   onAnswerChange: (value: string) => void;
   onMessagesChange: (messages: InterviewMessage[]) => void;
@@ -92,12 +101,47 @@ function InterviewPanelContent({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setDraft } = useExperienceStore();
+  const { me } = useMe();
+  const nickname = me?.nickname?.trim() || '나';
+  const previewMode = preview !== 'default';
+  const [pendingInput, setPendingInput] = useState<ChatInput | null>(null);
+  const [pendingMessages, setPendingMessages] = useState<
+    InterviewMessage[] | null
+  >(null);
+
+  const chatMutation = useMutation({
+    mutationFn: (input: ChatInput) =>
+      graphqlClient.request(ChatStarInterviewMutation, { input }),
+  });
+
+  useEffect(() => {
+    if (previewMode) return;
+    let cancelled = false;
+    void graphqlClient
+      .request(ChatStarInterviewMutation, { input: { messages: [] } })
+      .then((result) => {
+        if (cancelled) return;
+        const question = result.chatStarInterview.nextQuestion;
+        if (question) {
+          onMessagesChange([{ role: 'ai', text: question }]);
+        }
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        onStatusChange(
+          errorCode(error) === 'AI_QUOTA_EXCEEDED' ? 'quota' : 'error',
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [onMessagesChange, onStatusChange, previewMode]);
 
   const badge = useMemo(() => {
     if (status === 'error')
       return { label: 'AI 질문 실패', variant: 'warning' as const };
     if (status === 'loading')
-      return { label: '재시도 중', variant: 'warning' as const };
+      return { label: '응답 대기 중', variant: 'warning' as const };
     if (status === 'quota')
       return { label: '이용 한도 초과', variant: 'warning' as const };
     return { label: '진행 중', variant: 'growth' as const };
@@ -113,6 +157,71 @@ function InterviewPanelContent({
     );
   }
 
+  function applyCompleteDraft(
+    draft: NonNullable<ChatStarInterviewResult['chatStarInterview']['draft']>,
+    extractionToken: string,
+    suggestedTagIds: string[],
+  ) {
+    const nextDraft: ExperienceDraft = {
+      ...EMPTY_DRAFT,
+      title: draft.title,
+      roleTitle: draft.roleTitle ?? '',
+      toolsAndSkillsText: draft.toolsAndSkills.join(', '),
+      situation: draft.situation,
+      task: draft.task,
+      action: draft.action,
+      result: draft.result,
+      sourceType: 'INTERVIEW_CHAT',
+      tagIds: suggestedTagIds,
+      aiSuggestedTagIds: suggestedTagIds,
+      extractionToken,
+    };
+    setDraft(nextDraft);
+    router.push(
+      buildNewExperienceHref(searchParams, {
+        method: 'interview',
+        review: '1',
+      }),
+    );
+  }
+
+  async function sendChat(input: ChatInput, nextMessages: InterviewMessage[]) {
+    onStatusChange('loading');
+    setPendingInput(input);
+    setPendingMessages(nextMessages);
+    try {
+      const result = await chatMutation.mutateAsync(input);
+      const payload = result.chatStarInterview;
+      if (payload.isComplete && payload.draft && payload.extractionToken) {
+        const suggestedTagIds = payload.suggestedTags.map(
+          (tag) => readFragment(TagFieldsFragment, tag).id,
+        );
+        applyCompleteDraft(
+          payload.draft,
+          payload.extractionToken,
+          suggestedTagIds,
+        );
+        return;
+      }
+      if (!payload.nextQuestion) {
+        onStatusChange('error');
+        return;
+      }
+      onMessagesChange([
+        ...nextMessages,
+        { role: 'ai', text: payload.nextQuestion },
+      ]);
+      onAnswerChange('');
+      setPendingInput(null);
+      setPendingMessages(null);
+      onStatusChange('default');
+    } catch (error) {
+      onStatusChange(
+        errorCode(error) === 'AI_QUOTA_EXCEEDED' ? 'quota' : 'error',
+      );
+    }
+  }
+
   function sendAnswer() {
     if (!answer.trim() || status === 'quota' || status === 'loading') return;
     if (status === 'error') return;
@@ -120,32 +229,44 @@ function InterviewPanelContent({
       ...messages,
       { role: 'user' as const, text: answer.trim() },
     ];
-    onMessagesChange(nextMessages);
-    onAnswerChange('');
-    if (nextMessages.filter((item) => item.role === 'user').length >= 2) {
-      setDraft(INTERVIEW_REVIEW_DRAFT);
-      router.push(
-        buildNewExperienceHref(searchParams, {
-          method: 'interview',
-          review: '1',
-        }),
-      );
+    if (previewMode) {
+      onMessagesChange(nextMessages);
+      onAnswerChange('');
       return;
     }
-    onMessagesChange([
-      ...nextMessages,
-      {
-        role: 'ai',
-        text: '그 기준으로 실제 리뷰에서 확인한 결과는 무엇이었나요?',
-      },
-    ]);
+    void sendChat({ messages: toChatMessages(nextMessages) }, nextMessages);
+  }
+
+  function retry() {
+    if (previewMode) {
+      onStatusChange('loading');
+      window.setTimeout(() => onStatusChange('default'), 800);
+      return;
+    }
+    if (pendingInput && pendingMessages) {
+      void sendChat(pendingInput, pendingMessages);
+      return;
+    }
+    onStatusChange('loading');
+    void graphqlClient
+      .request(ChatStarInterviewMutation, { input: { messages: [] } })
+      .then((result) => {
+        const question = result.chatStarInterview.nextQuestion;
+        if (question) onMessagesChange([{ role: 'ai', text: question }]);
+        onStatusChange('default');
+      })
+      .catch((error: unknown) => {
+        onStatusChange(
+          errorCode(error) === 'AI_QUOTA_EXCEEDED' ? 'quota' : 'error',
+        );
+      });
   }
 
   return (
     <div className="space-y-4">
       <PageHeader
         title="AI STAR 인터뷰"
-        description="경험 등록 · 컴포넌트 검토 기준 정리"
+        description="경험 등록 · 대화로 STAR 초안 만들기"
         descriptionSize="small"
         actions={
           <Button variant="secondary" onClick={goManual}>
@@ -177,7 +298,7 @@ function InterviewPanelContent({
                 }
               >
                 {message.role === 'user' ? (
-                  '서'
+                  nickname.slice(0, 1)
                 ) : (
                   <Image
                     src="/brand/zest-symbol.svg"
@@ -188,7 +309,9 @@ function InterviewPanelContent({
                 )}
               </span>
               <p className="text-label">
-                {message.role === 'user' ? '서지안 · 답변' : 'AI STAR 인터뷰'}
+                {message.role === 'user'
+                  ? `${nickname} · 답변`
+                  : 'AI STAR 인터뷰'}
               </p>
             </div>
             <div
@@ -238,13 +361,7 @@ function InterviewPanelContent({
               title="추가 질문을 만들지 못했어요"
               description="질문과 기존 답변, 아직 보내지 못한 답변을 유지했어요. 같은 요청을 다시 시도할 수 있어요."
             />
-            <Button
-              className="self-start"
-              onClick={() => {
-                onStatusChange('loading');
-                window.setTimeout(() => onStatusChange('default'), 800);
-              }}
-            >
+            <Button className="self-start" onClick={retry}>
               재시도
             </Button>
           </>
@@ -253,11 +370,11 @@ function InterviewPanelContent({
           <>
             <InlineFeedback
               variant="warning"
-              title="질문을 다시 만들고 있어요"
+              title="질문을 만들고 있어요"
               description="이전 대화와 작성 중인 답변은 그대로 유지돼요."
             />
-            <Button className="self-start" loading loadingLabel="재시도 중">
-              재시도 중
+            <Button className="self-start" loading loadingLabel="응답 대기 중">
+              응답 대기 중
             </Button>
           </>
         )}

@@ -17,11 +17,7 @@ import { graphqlClient } from '@/lib/graphql-client';
 import { queryKeys } from '@/lib/query-keys';
 import { buildNewExperienceHref, isInternalPath } from '../_lib/format';
 import { draftToWriteInput } from '../_lib/map';
-import {
-  EMPTY_DRAFT,
-  GITHUB_REVIEW_DRAFT,
-  INTERVIEW_REVIEW_DRAFT,
-} from '../_lib/mock-data';
+import { EMPTY_DRAFT, GITHUB_REVIEW_DRAFT } from '../_lib/mock-data';
 import { parseMethod } from '../_lib/preview';
 import { useExperienceStore } from '../_lib/store';
 import type {
@@ -105,7 +101,6 @@ export function CreateExperienceView() {
         githubDuplicate: searchParams.get('github') === 'duplicate',
       };
     }
-    if (reviewing && method === 'interview') return INTERVIEW_REVIEW_DRAFT;
     return { ...EMPTY_DRAFT };
   });
   const [errors, setErrors] = useState<ExperienceFormErrors>(
@@ -125,6 +120,7 @@ export function CreateExperienceView() {
     mutationFn: (next: ExperienceDraft) =>
       graphqlClient.request(CreateExperienceMutation, {
         input: draftToWriteInput(next),
+        extractionToken: next.extractionToken,
       }),
   });
   const { recommendFailed, recommending, recommend } = useTagRecommend({
@@ -144,7 +140,9 @@ export function CreateExperienceView() {
 
   const showInterview = method === 'interview' && !reviewing;
   const showGithub = method === 'github' && !reviewing;
-  const persistToApi = form.sourceType === 'MANUAL';
+  const persistToApi =
+    form.sourceType === 'MANUAL' ||
+    (form.sourceType === 'INTERVIEW_CHAT' && Boolean(form.extractionToken));
   const dirty = useMemo(
     () =>
       Boolean(
@@ -186,7 +184,9 @@ export function CreateExperienceView() {
 
     if (!persistToApi) {
       setSaveError(
-        '인터뷰·GitHub 추출 경험은 아직 저장할 수 없어요. 작성한 내용은 그대로 두었어요.',
+        form.sourceType === 'INTERVIEW_CHAT'
+          ? '인터뷰 초안이 만료되었거나 없습니다. 인터뷰를 다시 진행해 주세요. 작성한 내용은 그대로 두었어요.'
+          : 'GitHub 추출 경험은 아직 저장할 수 없어요. 작성한 내용은 그대로 두었어요.',
       );
       return;
     }

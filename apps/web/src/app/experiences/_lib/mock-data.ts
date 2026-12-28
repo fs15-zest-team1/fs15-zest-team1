@@ -36,6 +36,7 @@ export const EMPTY_DRAFT: ExperienceDraft = {
   tagIds: [],
   aiSuggestedTagIds: [],
   githubDuplicate: false,
+  extractionToken: null,
 };
 
 export const GITHUB_REVIEW_DRAFT: ExperienceDraft = {
@@ -57,6 +58,7 @@ export const GITHUB_REVIEW_DRAFT: ExperienceDraft = {
   tagIds: [],
   aiSuggestedTagIds: [],
   githubDuplicate: false,
+  extractionToken: null,
 };
 
 export const INTERVIEW_REVIEW_DRAFT: ExperienceDraft = {
@@ -77,4 +79,5 @@ export const INTERVIEW_REVIEW_DRAFT: ExperienceDraft = {
   tagIds: [],
   aiSuggestedTagIds: [],
   githubDuplicate: false,
+  extractionToken: null,
 };
