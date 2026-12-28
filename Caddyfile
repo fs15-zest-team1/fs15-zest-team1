@@ -5,6 +5,9 @@
 	handle /auth/* {
 		reverse_proxy api:4000
 	}
+	handle /api/schedules/* {
+		reverse_proxy api:4000
+	}
 	handle /api/stream/* {
 		reverse_proxy api:4000 {
 			flush_interval -1
