@@ -103,11 +103,6 @@ function InterviewPanelContent({
   const { me } = useMe();
   const nickname = me?.nickname?.trim() || '나';
   const previewMode = preview !== 'default';
-  const [pendingInput, setPendingInput] =
-    useState<StarInterviewChatInput | null>(null);
-  const [pendingMessages, setPendingMessages] = useState<
-    InterviewMessage[] | null
-  >(null);
 
   const chatMutation = useMutation({
     mutationFn: (input: StarInterviewChatInput) =>
@@ -167,8 +162,6 @@ function InterviewPanelContent({
     nextMessages: InterviewMessage[],
   ) {
     onStatusChange('loading');
-    setPendingInput(input);
-    setPendingMessages(nextMessages);
     try {
       const result = await chatMutation.mutateAsync(input);
       const payload = result.chatStarInterview;
@@ -192,8 +185,6 @@ function InterviewPanelContent({
         { role: 'ai', text: payload.nextQuestion },
       ]);
       onAnswerChange('');
-      setPendingInput(null);
-      setPendingMessages(null);
       onStatusChange('default');
     } catch (error) {
       onStatusChange(
@@ -223,22 +214,12 @@ function InterviewPanelContent({
       window.setTimeout(() => onStatusChange('default'), 800);
       return;
     }
-    if (answer.trim()) {
-      sendCurrentAnswer();
-      return;
-    }
-    if (pendingInput && pendingMessages) {
-      void sendChat(pendingInput, pendingMessages);
-    }
+    if (answer.trim()) sendCurrentAnswer();
   }
 
   function handleAnswerChange(value: string) {
     onAnswerChange(value);
-    if (status === 'error') {
-      setPendingInput(null);
-      setPendingMessages(null);
-      onStatusChange('default');
-    }
+    if (status === 'error') onStatusChange('default');
   }
 
   return (

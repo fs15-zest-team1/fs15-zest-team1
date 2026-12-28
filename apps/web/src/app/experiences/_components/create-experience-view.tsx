@@ -214,15 +214,18 @@ export function CreateExperienceView() {
     }
   }
 
-  function saveAsManual() {
-    const next = {
+  function convertToManual() {
+    setDraft({
       ...form,
-      sourceType: 'MANUAL' as const,
+      sourceType: 'MANUAL',
       extractionToken: null,
-    };
-    setForm(next);
-    setDraft(next);
-    setSaveError(null);
+    });
+    leave(
+      buildNewExperienceHref(searchParams, {
+        method: 'manual',
+        review: '1',
+      }),
+    );
   }
 
   if (showInterview) return <InterviewPanel />;
@@ -342,9 +345,9 @@ export function CreateExperienceView() {
                 <button
                   type="button"
                   className="text-label text-brand-subtle-foreground"
-                  onClick={saveAsManual}
+                  onClick={convertToManual}
                 >
-                  직접 작성으로 저장 →
+                  직접 작성으로 전환 →
                 </button>
               ) : undefined
             }
