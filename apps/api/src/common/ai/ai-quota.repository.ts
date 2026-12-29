@@ -4,8 +4,7 @@ import { DB, type Db } from '../../db/db.module.js';
 import { users } from '../../db/schema/index.js';
 
 const todayKst = sql<string>`(now() AT TIME ZONE 'Asia/Seoul')::date`;
-const usedToday = sql<number>`CASE WHEN ${users.quotaResetDate} = ${todayKst} THEN ${users.dailyAiQuotaUsed} ELSE 0 END`;
-
+const usedToday = sql<number>`CASE WHEN ${users.quotaResetDate} >= ${todayKst} THEN ${users.dailyAiQuotaUsed} ELSE 0 END`;
 @Injectable()
 export class AiQuotaRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
@@ -15,7 +14,7 @@ export class AiQuotaRepository {
       .update(users)
       .set({
         dailyAiQuotaUsed: sql`${usedToday} + 1`,
-        quotaResetDate: todayKst,
+        quotaResetDate: sql`GREATEST(${users.quotaResetDate}, ${todayKst})`,
       })
       .where(
         and(

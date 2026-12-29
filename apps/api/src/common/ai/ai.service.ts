@@ -101,26 +101,28 @@ export class AiService {
       tokensOut: 0,
     };
     try {
-      const response = await client.messages.parse({
+      const format = zodOutputFormat(schema);
+      const response = await client.messages.create({
         model: env.ANTHROPIC_MODEL,
         max_tokens: 16000,
         system,
         messages,
-        output_config: { format: zodOutputFormat(schema) },
+        output_config: { format },
       });
       log.tokensIn = response.usage.input_tokens;
       log.tokensOut = response.usage.output_tokens;
       if (response.stop_reason !== 'end_turn')
         throw new Error(`stop_reason: ${response.stop_reason}`);
-      if (response.parsed_output === null)
-        throw new Error('parsed_output 없음');
+      const block = response.content.find((item) => item.type === 'text');
+      if (!block) throw new Error('응답 본문 없음');
+      const data = format.parse(block.text);
       await this.saveLog({
         ...log,
         latencyMs: Date.now() - startedAt,
         status: 'SUCCESS',
         httpStatusCode: 200,
       });
-      return response.parsed_output;
+      return data;
     } catch (error) {
       const { status, httpStatusCode, errorMessage } = describeError(error);
       await this.saveLog({
