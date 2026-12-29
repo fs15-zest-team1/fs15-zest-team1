@@ -105,6 +105,9 @@ function InterviewPanelContent({
   const previewMode = preview !== 'default';
   const requestIdRef = useRef(0);
   const activeRef = useRef(true);
+  const hiddenRef = useRef(false);
+  const statusRef = useRef(status);
+  const pendingRef = useRef(false);
 
   const chatMutation = useMutation({
     mutationFn: (input: StarInterviewChatInput) =>
@@ -112,11 +115,28 @@ function InterviewPanelContent({
   });
 
   useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
+
+  useEffect(() => {
+    pendingRef.current = chatMutation.isPending;
+  }, [chatMutation.isPending]);
+
+  useEffect(() => {
     activeRef.current = true;
+    if (
+      hiddenRef.current &&
+      statusRef.current === 'loading' &&
+      !pendingRef.current
+    ) {
+      onStatusChange('error');
+    }
+    hiddenRef.current = false;
     return () => {
       activeRef.current = false;
+      hiddenRef.current = true;
     };
-  }, []);
+  }, [onStatusChange]);
 
   function isActiveRequest(requestId: number) {
     return activeRef.current && requestId === requestIdRef.current;
@@ -180,7 +200,10 @@ function InterviewPanelContent({
     onStatusChange('loading');
     try {
       const result = await chatMutation.mutateAsync(input);
-      if (!isActiveRequest(requestId)) return;
+      if (!isActiveRequest(requestId)) {
+        if (statusRef.current === 'loading') onStatusChange('error');
+        return;
+      }
       const payload = result.chatStarInterview;
       if (payload.isComplete && payload.draft && payload.extractionToken) {
         const suggestedTagIds = payload.suggestedTags.map(
@@ -204,7 +227,10 @@ function InterviewPanelContent({
       onAnswerChange('');
       onStatusChange('default');
     } catch (error) {
-      if (!isActiveRequest(requestId)) return;
+      if (!isActiveRequest(requestId)) {
+        if (statusRef.current === 'loading') onStatusChange('error');
+        return;
+      }
       onStatusChange(
         errorCode(error) === 'AI_QUOTA_EXCEEDED' ? 'quota' : 'error',
       );

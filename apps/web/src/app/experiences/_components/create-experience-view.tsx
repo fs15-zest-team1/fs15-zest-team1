@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, FileText, Folder, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
@@ -119,6 +119,7 @@ export function CreateExperienceView() {
       : {},
   );
   const [saveError, setSaveError] = useState<string | null>(null);
+  const saveActiveRef = useRef(true);
   const createMutation = useMutation({
     mutationFn: (next: ExperienceDraft) =>
       graphqlClient.request(CreateExperienceMutation, {
@@ -129,6 +130,12 @@ export function CreateExperienceView() {
         extractionToken: next.extractionToken,
       }),
   });
+  useEffect(() => {
+    saveActiveRef.current = true;
+    return () => {
+      saveActiveRef.current = false;
+    };
+  }, []);
   const { recommendFailed, recommending, recommend } = useTagRecommend({
     form,
     forceFail: tagRecommendFail,
@@ -205,6 +212,7 @@ export function CreateExperienceView() {
     try {
       await createMutation.mutateAsync(form);
       await queryClient.invalidateQueries({ queryKey: queryKeys.experiences });
+      if (!saveActiveRef.current) return;
       setDraft(null);
       if (isInternalPath(returnTo)) {
         leave(returnTo);
@@ -212,6 +220,7 @@ export function CreateExperienceView() {
       }
       leave('/experiences');
     } catch (error) {
+      if (!saveActiveRef.current) return;
       setErrors(pickFormErrors(fieldErrors(error)));
       setSaveError(failureMessage(error));
     }
