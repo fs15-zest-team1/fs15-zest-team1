@@ -226,11 +226,12 @@ export class GithubClient {
   }
 
   private async readJson<T>(response: Response): Promise<T> {
+    const text = await this.readText(response);
     try {
-      return (await response.json()) as T;
+      return JSON.parse(text) as T;
     } catch {
       throw this.denied(
-        'GitHub에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+        'GitHub 응답을 읽지 못했습니다. 잠시 후 다시 시도해 주세요.',
       );
     }
   }

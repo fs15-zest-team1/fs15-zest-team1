@@ -228,6 +228,25 @@ describe('GithubClient', () => {
     });
   });
 
+  it('JSON이 아닌 응답은 GitHub 응답 읽기 실패로 처리한다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('<html>error</html>', { status: 200 })),
+    );
+    await expect(
+      client.collectPublicContribution({
+        owner: 'zest-demo',
+        repo: 'workspace-web',
+        username: 'octocat',
+        prLimit: 15,
+        issueLimit: 15,
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'GITHUB_ACCESS_DENIED' },
+      message: 'GitHub 응답을 읽지 못했습니다. 잠시 후 다시 시도해 주세요.',
+    });
+  });
+
   it('Rate Limit 응답은 접근 거절로 처리한다', async () => {
     vi.stubGlobal(
       'fetch',

@@ -27,7 +27,7 @@ import { buildNewExperienceHref } from '../_lib/format';
 import { EMPTY_DRAFT } from '../_lib/mock-data';
 import { useExperienceStore } from '../_lib/store';
 import type { ExperienceDraft } from '../_lib/types';
-import { UnsavedGuard, useLeave } from './unsaved-guard';
+import { UnsavedGuard, useLeave, useRequestLeave } from './unsaved-guard';
 
 type ExtractPayload = ExtractGithubExperienceResult['extractGithubExperience'];
 
@@ -159,6 +159,7 @@ function GithubPanelContent({
   session: string | null;
 }) {
   const leave = useLeave();
+  const requestLeave = useRequestLeave();
   const { setDraft } = useExperienceStore();
   const { me, isPending } = useMe();
   const githubLogin = me?.oauthAccount?.provider === 'GITHUB';
@@ -283,7 +284,7 @@ function GithubPanelContent({
   }
 
   function continueReview(duplicate: boolean) {
-    if (!result) return;
+    if (!result || extracting) return;
     const nextSession = session || crypto.randomUUID();
     const nextDraft = {
       ...result.draft,
@@ -300,13 +301,15 @@ function GithubPanelContent({
   }
 
   function goMethod(method: 'manual' | 'interview') {
-    leave(buildNewExperienceHref(searchParams, { method, review: null }));
+    requestLeave(
+      buildNewExperienceHref(searchParams, { method, review: null }),
+    );
   }
 
   function openExistingExperience() {
     if (!existingExperienceId) return;
     setDuplicateOpen(false);
-    leave(`/experiences/${existingExperienceId}/edit`);
+    requestLeave(`/experiences/${existingExperienceId}/edit`);
   }
 
   return (
@@ -363,6 +366,7 @@ function GithubPanelContent({
             <h2 className="text-heading-2">{resultTitle}</h2>
             {result && !extractError && (
               <Button
+                disabled={extracting}
                 onClick={() =>
                   continueReview(keptDuplicate || result.draft.githubDuplicate)
                 }
@@ -398,6 +402,7 @@ function GithubPanelContent({
                   </div>
                   <Button
                     variant="secondary"
+                    disabled={extracting}
                     onClick={() =>
                       continueReview(
                         keptDuplicate || result.draft.githubDuplicate,
