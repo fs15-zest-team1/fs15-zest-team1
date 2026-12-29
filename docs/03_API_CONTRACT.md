@@ -3,7 +3,7 @@
 - **상위 기준**: [`docs/02_ERD.md`](./02_ERD.md) · [`docs/01_SPEC.md`](./01_SPEC.md) · 화면 라우트/UX [`docs/06_UI_FLOW.md`](./06_UI_FLOW.md) · 미결 항목 [`docs/04_DECISIONS.md`](./04_DECISIONS.md)
 - **구현 기반**: `NestJS (Express 어댑터)` `GraphQL Code-First` + `apps/web` `GraphQL Code Generator` + `REST/SSE`
 - **SSOT 전환 원칙**: 2주차 백엔드 초기화 이후부터는 실제 NestJS Code-First GraphQL 스키마·Codegen 산출물과 `packages/shared/src/ai-schemas.ts`가 최우선 단일 소스(SSOT)입니다.
-- **미결 항목(`OPEN`) 주의**: `OPEN-02` ~ `OPEN-17`, `OPEN-20`의 세부 임계값·정책(타임아웃·수집 상한 등)은 서버 환경변수/설정 상수로 분리하며 스키마에 하드코딩하지 않습니다. AI STAR 인터뷰 후속 질문 상한은 `6회`로 확정했으며, 이 값도 서버 설정 상수로 둡니다.
+- **미결 항목(`OPEN`) 주의**: `OPEN-02` ~ `OPEN-17`, `OPEN-20`의 세부 임계값·정책(타임아웃·수집 상한 등)은 서버 환경변수/설정 상수로 분리하며 스키마에 하드코딩하지 않습니다. AI STAR 인터뷰 후속 질문 상한은 `6회`, GitHub 레포당 PR·이슈 수집 상한은 각 `50건`으로 확정했으며, 이 값들도 서버 설정 상수로 둡니다.
 - **컨텍스트 조회 팁**: 작업 시 담당 도메인 SDL과 `2장(가드·에러)`, `4장(HTTP/SSE)`, `6장(리졸버 불변 규칙)` 위주로 부분 참조하세요.
 
 ---
@@ -425,7 +425,7 @@ type StarInterviewChatPayload {
 }
 
 input ExtractGithubExperienceInput {
-  repoUrl: String!                 # PR·이슈 최대 수집 상한은 [OPEN-04]
+  repoUrl: String!                 # PR·이슈 최대 수집 상한은 각 50건 (`GITHUB_PR_FETCH_LIMIT`, `GITHUB_ISSUE_FETCH_LIMIT`)
   githubUsername: String           # GitHub 로그인: 입력값과 무관하게 oauth_accounts.provider_username 고정 / Google 로그인: 입력값 -> users.github_username 순 적용, 둘 다 없으면 VALIDATION_ERROR
 }
 
@@ -433,6 +433,7 @@ type ExtractGithubExperiencePayload {
   draft: StarExperienceDraft!
   suggestedTags: [Tag!]!
   sourceMetadata: ExperienceSourceMetadata!
+  sourceUrl: String!               # GitHub API 정규화 URL (`https://github.com/{owner}/{repo}`)
   isDuplicateRepo: Boolean!        # 활성 경험 중 동일 (user_id, source_url) 존재 경고 플래그
   existingExperienceId: ID
   extractionToken: String!         # 서버 서명 토큰(GITHUB + sourceUrl + sourceMetadata)
@@ -1264,7 +1265,7 @@ type Mutation {
 ## 4. 비-GraphQL HTTP / SSE 엔드포인트 정밀 규약
 
 ### 4.1 OAuth 및 세션 토큰 Rotation (`/auth/*`)
-- **필요 환경변수** *(OAuth 착수 시 `apps/api/.env.example`에 추가)*: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` *(GitHub 공개 레포 수집 Rate Limit 완화용 `GITHUB_API_TOKEN` 선택)*
+- **필요 환경변수** *(OAuth 착수 시 `apps/api/.env.example`에 추가)*: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` *(GitHub 공개 레포 수집 Rate Limit 완화용 `GITHUB_API_TOKEN` 선택, 레포당 PR·이슈 수집 상한 `GITHUB_PR_FETCH_LIMIT`·`GITHUB_ISSUE_FETCH_LIMIT` 기본 각 `50`)*
 - **OAuth 시작**: `GET /auth/{google|github}?returnTo=/jobs/123`
   - `returnTo`는 [`docs/06_UI_FLOW.md`](./06_UI_FLOW.md) 기준의 `/`로 시작하고 `//`로 시작하지 않는 내부 상대 경로만 허용(Open Redirect 차단).
 - **OAuth 콜백**: `GET /auth/{google|github}/callback`

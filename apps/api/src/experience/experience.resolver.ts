@@ -21,6 +21,8 @@ import {
   Experience,
   ExperienceFilterInput,
   ExperienceTagMapping,
+  ExtractGithubExperienceInput,
+  ExtractGithubExperiencePayload,
   StarInterviewChatInput,
   StarInterviewChatPayload,
   SuggestExperienceTagsInput,
@@ -97,6 +99,15 @@ export class ExperienceResolver {
     @Args('input') input: StarInterviewChatInput,
   ) {
     return this.service.chatStarInterview(user.id, input);
+  }
+
+  @RequireUser()
+  @Mutation(() => ExtractGithubExperiencePayload)
+  extractGithubExperience(
+    @CurrentUser() user: AuthUser,
+    @Args('input') input: ExtractGithubExperienceInput,
+  ) {
+    return this.service.extractGithubExperience(user.id, input);
   }
 
   @RequireUser()

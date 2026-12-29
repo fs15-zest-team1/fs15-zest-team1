@@ -211,6 +211,22 @@ type ExperienceTagMapping {
   tag: Tag!
 }
 
+input ExtractGithubExperienceInput {
+  githubUsername: String
+  repoUrl: String!
+}
+
+type ExtractGithubExperiencePayload {
+  draft: StarExperienceDraft!
+  existingExperienceId: ID
+  extractionToken: String!
+  isDuplicateRepo: Boolean!
+  remainingAiQuota: Int!
+  sourceMetadata: ExperienceSourceMetadata!
+  sourceUrl: String!
+  suggestedTags: [Tag!]!
+}
+
 type ExtractJobPostingUrlPayload {
   characterCount: Int!
   existingApplicationId: ID
@@ -266,6 +282,7 @@ type Mutation {
   deleteExperience(id: ID!): Boolean!
   deleteJobPosting(id: ID!): Boolean!
   deleteSchedule(id: ID!): Boolean!
+  extractGithubExperience(input: ExtractGithubExperienceInput!): ExtractGithubExperiencePayload!
   extractJobPostingUrl(url: String!): ExtractJobPostingUrlPayload!
   parseJobPosting(rawContent: String!, sourceUrl: String): ParseJobPostingPayload!
   suggestExperienceTags(input: SuggestExperienceTagsInput!): SuggestExperienceTagsPayload!

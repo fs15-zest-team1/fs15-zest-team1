@@ -4,6 +4,8 @@ import { ExperienceService } from './experience.service.js';
 import type { ExperienceRepository } from './experience.repository.js';
 import type { AiService } from '../common/ai/ai.service.js';
 import type { ExtractionTokenService } from './extraction-token.service.js';
+import type { UserRepository } from '../user/user.repository.js';
+import type { GithubClient } from './github.client.js';
 
 const star = {
   title: '공통 폼 접근성 개선',
@@ -24,11 +26,14 @@ function createService(overrides?: {
   repo?: Partial<ExperienceRepository>;
   ai?: Partial<AiService>;
   extractionTokens?: Partial<ExtractionTokenService>;
+  users?: Partial<UserRepository>;
+  github?: Partial<GithubClient>;
 }) {
   const repo = {
     findOwnedUndeletedById: async () => undefined,
     existsUndeletedById: async () => false,
     findOwnedUndeleted: async () => [],
+    findOwnedUndeletedBySourceUrl: async () => undefined,
     insertExperience: async (
       _tx: unknown,
       values: Record<string, unknown>,
@@ -59,13 +64,41 @@ function createService(overrides?: {
   } as unknown as AiService;
   const extractionTokens = {
     signInterviewChat: () => 'interview-token',
+    signGithub: () => 'github-token',
     verify: () => {
       throw new AppError('VALIDATION_ERROR', '추출 토큰이 올바르지 않습니다.');
     },
     assertSourceType: () => undefined,
     ...overrides?.extractionTokens,
   } as unknown as ExtractionTokenService;
-  return new ExperienceService(repo, ai, extractionTokens);
+  const users = {
+    findActiveById: async () => ({
+      id: 'user-1',
+      githubUsername: 'google-user',
+    }),
+    findOAuthAccount: async () => ({
+      provider: 'GOOGLE',
+      providerUsername: null,
+    }),
+    ...overrides?.users,
+  } as unknown as UserRepository;
+  const github = {
+    collectPublicContribution: async () => ({
+      owner: 'zest-demo',
+      repo: 'workspace-web',
+      sourceUrl: 'https://github.com/zest-demo/workspace-web',
+      description: 'demo',
+      language: 'TypeScript',
+      topics: [],
+      readme: 'readme',
+      pullRequests: [
+        { number: 1, title: 'Fix', body: 'body', author: 'google-user' },
+      ],
+      issues: [],
+    }),
+    ...overrides?.github,
+  } as unknown as GithubClient;
+  return new ExperienceService(repo, ai, extractionTokens, users, github);
 }
 
 describe('ExperienceService', () => {
@@ -101,6 +134,45 @@ describe('ExperienceService', () => {
     });
   });
 
+  it('유효한 GitHub 토큰이면 토큰의 sourceUrl만 저장한다', async () => {
+    const insertExperience = vi.fn(async (_tx: unknown, values: object) => ({
+      id: 'exp-1',
+      ...values,
+    }));
+    const service = createService({
+      repo: {
+        insertExperience:
+          insertExperience as unknown as ExperienceRepository['insertExperience'],
+      },
+      extractionTokens: {
+        verify: () => ({
+          sub: 'user-1',
+          sourceType: 'GITHUB',
+          sourceUrl: 'https://github.com/zest-demo/workspace-web',
+          sourceMetadata: {
+            githubAuthor: 'google-user',
+            isVerifiedOwner: false,
+            analyzedPrCount: 1,
+            analyzedIssueCount: 0,
+          },
+        }),
+      },
+    });
+
+    await service.createExperience(
+      'user-1',
+      { ...star, sourceUrl: 'https://github.com/other/repo' },
+      'github-token',
+    );
+    expect(insertExperience).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({
+        sourceType: 'GITHUB',
+        sourceUrl: 'https://github.com/zest-demo/workspace-web',
+      }),
+    );
+  });
+
   it('유효한 인터뷰 토큰이면 INTERVIEW_CHAT으로 저장한다', async () => {
     const insertExperience = vi.fn(async (_tx: unknown, values: object) => ({
       id: 'exp-1',
@@ -127,6 +199,218 @@ describe('ExperienceService', () => {
       {},
       expect.objectContaining({ sourceType: 'INTERVIEW_CHAT' }),
     );
+  });
+
+  it('GitHub 로그인 ID는 입력값보다 우선하고 검증된 소유자로 표시한다', async () => {
+    const collectPublicContribution = vi.fn(async () => ({
+      owner: 'zest-demo',
+      repo: 'workspace-web',
+      sourceUrl: 'https://github.com/zest-demo/workspace-web',
+      description: null,
+      language: null,
+      topics: [],
+      readme: null,
+      pullRequests: [{ number: 3, title: 'PR', body: null, author: 'octocat' }],
+      issues: [],
+    }));
+    const generate = vi.fn(async ({ mock }: { mock: unknown }) => ({
+      data: mock,
+      remainingAiQuota: 29,
+    }));
+    const service = createService({
+      users: {
+        findOAuthAccount: async () => ({
+          provider: 'GITHUB',
+          providerUsername: 'octocat',
+          createdAt: new Date(),
+        }),
+      },
+      github: {
+        collectPublicContribution:
+          collectPublicContribution as unknown as GithubClient['collectPublicContribution'],
+      },
+      ai: { generate: generate as unknown as AiService['generate'] },
+    });
+
+    await expect(
+      service.extractGithubExperience('user-1', {
+        repoUrl: 'https://github.com/zest-demo/workspace-web.git',
+        githubUsername: 'ignored-id',
+      }),
+    ).resolves.toMatchObject({
+      extractionToken: 'github-token',
+      isDuplicateRepo: false,
+      sourceMetadata: {
+        githubAuthor: 'octocat',
+        isVerifiedOwner: true,
+        analyzedPrCount: 1,
+        analyzedIssueCount: 0,
+      },
+    });
+    expect(collectPublicContribution).toHaveBeenCalledWith(
+      expect.objectContaining({ username: 'octocat' }),
+    );
+  });
+
+  it('Google 로그인은 입력 GitHub ID가 없으면 프로필 값을 쓴다', async () => {
+    const collectPublicContribution = vi.fn(async () => ({
+      owner: 'zest-demo',
+      repo: 'workspace-web',
+      sourceUrl: 'https://github.com/zest-demo/workspace-web',
+      description: null,
+      language: null,
+      topics: [],
+      readme: null,
+      pullRequests: [],
+      issues: [
+        { number: 8, title: 'Issue', body: null, author: 'google-user' },
+      ],
+    }));
+    const service = createService({
+      github: {
+        collectPublicContribution:
+          collectPublicContribution as unknown as GithubClient['collectPublicContribution'],
+      },
+      ai: {
+        generate: (async ({ mock }: { mock: unknown }) => ({
+          data: mock,
+          remainingAiQuota: 30,
+        })) as AiService['generate'],
+      },
+    });
+
+    await service.extractGithubExperience('user-1', {
+      repoUrl: 'https://github.com/zest-demo/workspace-web',
+    });
+    expect(collectPublicContribution).toHaveBeenCalledWith(
+      expect.objectContaining({ username: 'google-user' }),
+    );
+  });
+
+  it('Google 로그인에 GitHub ID가 없으면 추출을 거절한다', async () => {
+    const service = createService({
+      users: {
+        findActiveById: async () =>
+          ({
+            id: 'user-1',
+            githubUsername: null,
+          }) as Awaited<ReturnType<UserRepository['findActiveById']>>,
+      },
+    });
+    await expect(
+      service.extractGithubExperience('user-1', {
+        repoUrl: 'https://github.com/zest-demo/workspace-web',
+      }),
+    ).rejects.toMatchObject({
+      extensions: {
+        code: 'VALIDATION_ERROR',
+        fieldErrors: { githubUsername: 'GitHub ID를 입력해 주세요.' },
+      },
+    });
+  });
+
+  it('형식이 잘못된 GitHub ID는 형식 오류로 거절한다', async () => {
+    const service = createService();
+    await expect(
+      service.extractGithubExperience('user-1', {
+        repoUrl: 'https://github.com/zest-demo/workspace-web',
+        githubUsername: '@octocat',
+      }),
+    ).rejects.toMatchObject({
+      extensions: {
+        code: 'VALIDATION_ERROR',
+        fieldErrors: {
+          githubUsername: 'GitHub 사용자 ID 형식을 확인해 주세요.',
+        },
+      },
+    });
+  });
+
+  it('같은 저장소의 활성 경험이 있으면 중복 정보를 반환한다', async () => {
+    const service = createService({
+      repo: {
+        findOwnedUndeletedBySourceUrl: async () =>
+          ({
+            id: '11111111-1111-4111-8111-111111111111',
+          }) as Awaited<
+            ReturnType<ExperienceRepository['findOwnedUndeletedBySourceUrl']>
+          >,
+      },
+      ai: {
+        generate: (async ({ mock }: { mock: unknown }) => ({
+          data: mock,
+          remainingAiQuota: 30,
+        })) as AiService['generate'],
+      },
+    });
+
+    await expect(
+      service.extractGithubExperience('user-1', {
+        repoUrl: 'https://github.com/zest-demo/workspace-web',
+        githubUsername: 'google-user',
+      }),
+    ).resolves.toMatchObject({
+      isDuplicateRepo: true,
+      existingExperienceId: '11111111-1111-4111-8111-111111111111',
+      extractionToken: 'github-token',
+    });
+  });
+
+  it('공개 저장소가 아니거나 활동이 없으면 추출을 거절한다', async () => {
+    const denied = createService({
+      github: {
+        collectPublicContribution: async () => {
+          throw new AppError(
+            'GITHUB_ACCESS_DENIED',
+            '공개 저장소를 찾을 수 없습니다. URL과 공개 여부를 확인해 주세요.',
+          );
+        },
+      },
+    });
+    await expect(
+      denied.extractGithubExperience('user-1', {
+        repoUrl: 'https://github.com/zest-demo/missing',
+        githubUsername: 'google-user',
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'GITHUB_ACCESS_DENIED' },
+    });
+
+    const empty = createService({
+      github: {
+        collectPublicContribution: async () => ({
+          owner: 'zest-demo',
+          repo: 'workspace-web',
+          sourceUrl: 'https://github.com/zest-demo/workspace-web',
+          description: null,
+          language: null,
+          topics: [],
+          readme: null,
+          pullRequests: [],
+          issues: [],
+        }),
+      },
+    });
+    await expect(
+      empty.extractGithubExperience('user-1', {
+        repoUrl: 'https://github.com/zest-demo/workspace-web',
+        githubUsername: 'google-user',
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'GITHUB_ACCESS_DENIED' },
+    });
+  });
+
+  it('다른 호스트 URL은 GitHub 추출을 거절한다', async () => {
+    const service = createService();
+    await expect(
+      service.extractGithubExperience('user-1', {
+        repoUrl: 'https://gitlab.com/zest-demo/workspace-web',
+        githubUsername: 'google-user',
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'GITHUB_ACCESS_DENIED' },
+    });
   });
 
   it('인터뷰 대화가 없으면 첫 질문만 반환한다', async () => {
@@ -526,5 +810,51 @@ describe('ExperienceService', () => {
       [mapping],
       [{ tagId, isAiSuggested: false }],
     );
+  });
+
+  it('GITHUB 경험의 sourceUrl 변경은 거절한다', async () => {
+    const current = {
+      id: '22222222-2222-4222-8222-222222222222',
+      userId: 'user-1',
+      title: 'GitHub 경험',
+      roleTitle: null,
+      periodStart: null,
+      periodEnd: null,
+      isOngoing: false,
+      toolsAndSkills: [],
+      situation: '상황',
+      task: '과제',
+      action: '행동',
+      result: '결과',
+      sourceType: 'GITHUB' as const,
+      sourceUrl: 'https://github.com/zest-demo/workspace-web',
+      sourceMetadata: {
+        githubAuthor: 'octocat',
+        isVerifiedOwner: false,
+        analyzedPrCount: 1,
+        analyzedIssueCount: 0,
+      },
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      deletedAt: null,
+    };
+    const service = createService({
+      repo: {
+        findOwnedUndeletedById: async () => current,
+      },
+    });
+
+    await expect(
+      service.updateExperience('user-1', current.id, {
+        sourceUrl: 'https://github.com/facebook/react',
+      }),
+    ).rejects.toMatchObject({
+      extensions: {
+        code: 'VALIDATION_ERROR',
+        fieldErrors: {
+          sourceUrl: '추출된 경험의 출처 URL은 변경할 수 없습니다.',
+        },
+      },
+    });
   });
 });

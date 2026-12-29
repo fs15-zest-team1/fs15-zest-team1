@@ -11,7 +11,6 @@
 | ID | 결정 시점 | 항목 | 결정할 세부 내용 (후보 기준) | 반영 대상 SSOT |
 | :--- | :---: | :--- | :--- | :--- |
 | `OPEN-02` | 태그 시드 전 | 초기 표준 역량 태그 시드 & 추천 수 | 6대 역량 축별 초기 태그 목록(후보: 축당 3~4개, 총 18~24개) 및 경험당 AI 최대 추천 개수(후보: `4개`) | `docs/01_SPEC.md` (4.2)<br>`apps/api/src/db/seed` |
-| `OPEN-04` | EXP 구현 전 | GitHub PR·이슈 수집 상한 & 인증 토큰 | 레포당 PR·이슈 최대 수집 건수(후보: 최근 각 `15건`) 및 서버 GitHub API 토큰 Rate Limit 운영 방식 | `docs/01_SPEC.md` (4.2)<br>`docs/03_API_CONTRACT.md` (3.2) |
 | `OPEN-05` | GAP·INT 구현 전 | 갭 분석 6축 점수 · 면접 STAR 채점 프롬프트 | 갭 분석 6축 `0~100` 산출 프롬프트 기준 및 면접 피드백 STAR `1~5점` 세부 루브릭 | `docs/01_SPEC.md` (4.3·4.6)<br>`docs/03_API_CONTRACT.md` (3.6) |
 | `OPEN-06` | 배포·CI 구성 전 | AWS 세부 배포·CI 인프라 및 공공 API 최종 공급처 | **확정**: AWS, 중간발표(2027-01-06)까지 EC2 + Docker Compose, DB는 RDS PostgreSQL 18.3, CI는 GitHub Actions / **미정**: 중간발표 이후 ECS Fargate 이전 여부, ECR 사용 여부, 공공 채용 API 최종 공급처 | `AGENTS.md` (1장)<br>배포/인프라 설정 |
 

@@ -12,8 +12,6 @@ function NewExperienceRoute() {
     searchParams.get('review') ?? '0',
     searchParams.get('error') ?? '0',
     searchParams.get('interview') ?? 'default',
-    searchParams.get('github') ?? 'input',
-    searchParams.get('login') ?? 'github',
     searchParams.get('tagRecommend') ?? 'ok',
     searchParams.get('connectCoverLetterId') ?? '',
   ].join('-');

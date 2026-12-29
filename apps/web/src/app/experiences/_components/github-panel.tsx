@@ -1,124 +1,299 @@
 'use client';
 
-import { ChevronRight } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose } from '@/components/ui/dialog';
-import { EmptyState } from '@/components/ui/empty-state';
 import { FormField } from '@/components/ui/form-field';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { Input } from '@/components/ui/input';
-import { buildNewExperienceHref } from '../_lib/format';
+import { useMe } from '@/features/account/use-me';
+import { TagFieldsFragment } from '@/features/experience/fragments';
 import {
-  GITHUB_REVIEW_DRAFT,
-  MOCK_GITHUB_ID,
-  MOCK_GITHUB_URL,
-} from '../_lib/mock-data';
-import { parseGithubPreview, parseLoginMode } from '../_lib/preview';
+  errorCode,
+  failureMessage,
+  fieldErrors,
+} from '@/features/experience/graphql-error';
+import { ExtractGithubExperienceMutation } from '@/features/experience/mutations';
+import { TagsQuery } from '@/features/experience/queries';
+import { useFragment as readFragment } from '@/gql/fragment-masking';
+import type { ExtractGithubExperienceMutation as ExtractGithubExperienceResult } from '@/gql/graphql';
+import { graphqlClient } from '@/lib/graphql-client';
+import { queryKeys } from '@/lib/query-keys';
+import { buildNewExperienceHref } from '../_lib/format';
+import { EMPTY_DRAFT } from '../_lib/mock-data';
 import { useExperienceStore } from '../_lib/store';
+import type { ExperienceDraft } from '../_lib/types';
+import { UnsavedGuard, useLeave, useRequestLeave } from './unsaved-guard';
+
+type ExtractPayload = ExtractGithubExperienceResult['extractGithubExperience'];
+
+type GithubResult = {
+  draft: ExperienceDraft;
+  tags: { id: string; name: string }[];
+};
+
+function payloadToResult(payload: ExtractPayload): GithubResult {
+  const suggestedTagIds = payload.suggestedTags.map(
+    (tag) => readFragment(TagFieldsFragment, tag).id,
+  );
+  return {
+    tags: payload.suggestedTags.map((tag) => {
+      const fields = readFragment(TagFieldsFragment, tag);
+      return { id: fields.id, name: fields.name };
+    }),
+    draft: {
+      ...EMPTY_DRAFT,
+      title: payload.draft.title,
+      roleTitle: payload.draft.roleTitle ?? '',
+      toolsAndSkillsText: payload.draft.toolsAndSkills.join(', '),
+      situation: payload.draft.situation,
+      task: payload.draft.task,
+      action: payload.draft.action,
+      result: payload.draft.result,
+      sourceType: 'GITHUB',
+      sourceUrl: payload.sourceUrl,
+      tagIds: suggestedTagIds,
+      aiSuggestedTagIds: suggestedTagIds,
+      githubDuplicate: payload.isDuplicateRepo,
+      extractionToken: payload.extractionToken,
+      githubAuthor: payload.sourceMetadata.githubAuthor,
+      isVerifiedOwner: Boolean(payload.sourceMetadata.isVerifiedOwner),
+      analyzedPrCount: payload.sourceMetadata.analyzedPrCount,
+      analyzedIssueCount: payload.sourceMetadata.analyzedIssueCount,
+      existingExperienceId: payload.existingExperienceId,
+    },
+  };
+}
+
+function draftToResult(draft: ExperienceDraft): GithubResult | null {
+  if (draft.sourceType !== 'GITHUB' || !draft.extractionToken) return null;
+  return {
+    draft,
+    tags: [],
+  };
+}
+
+function extractErrorTitle(code: unknown) {
+  if (code === 'VALIDATION_ERROR') return '입력값을 확인해 주세요';
+  if (code === 'AI_QUOTA_EXCEEDED') {
+    return '오늘의 AI 이용 한도를 모두 사용했어요';
+  }
+  if (code === 'AI_UPSTREAM_ERROR') return '경험 초안을 만들지 못했어요';
+  if (code === 'GITHUB_ACCESS_DENIED') {
+    return '지금 저장소에 접근할 수 없어요';
+  }
+  return '경험을 추출하지 못했어요';
+}
 
 export function GithubPanel() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const preview = parseGithubPreview(searchParams.get('github'));
-  const loginMode = parseLoginMode(searchParams.get('login'));
-  const { draft, findBySourceUrl, setDraft } = useExperienceStore();
-  const draftGithubUrl =
-    draft?.sourceType === 'GITHUB' && draft.sourceUrl ? draft.sourceUrl : null;
-  const initialUrl = draftGithubUrl ?? MOCK_GITHUB_URL;
-  const [url, setUrl] = useState(initialUrl);
-  const [githubId, setGithubId] = useState(MOCK_GITHUB_ID);
-  const [githubIdError, setGithubIdError] = useState<string | null>(null);
-  const [status, setStatus] = useState(preview);
-  const [duplicateOpen, setDuplicateOpen] = useState(
-    preview === 'duplicate' && !draft?.githubDuplicate,
-  );
-  const [keptDuplicate, setKeptDuplicate] = useState(
-    Boolean(draft?.sourceType === 'GITHUB' && draft.githubDuplicate),
-  );
-  const [extractedUrl, setExtractedUrl] = useState(
-    draftGithubUrl ??
-      (preview === 'success' || preview === 'duplicate' || preview === 'error'
-        ? MOCK_GITHUB_URL
-        : null),
-  );
-  const existingResult = findBySourceUrl(extractedUrl ?? url);
-  const existingExperienceId =
-    existingResult &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-      existingResult.id,
-    )
-      ? existingResult.id
+  const session = searchParams.get('session');
+  const { draft, draftSession } = useExperienceStore();
+  const { me } = useMe();
+  const githubLogin = me?.oauthAccount?.provider === 'GITHUB';
+  const defaultGithubId = githubLogin
+    ? (me?.oauthAccount?.providerUsername?.trim() ?? '')
+    : (me?.githubUsername?.trim() ?? '');
+  const restoredDraft =
+    draft?.sourceType === 'GITHUB' &&
+    Boolean(session) &&
+    draftSession === session
+      ? draft
       : null;
+  const [url, setUrl] = useState(restoredDraft?.sourceUrl ?? '');
+  const [githubId, setGithubId] = useState(restoredDraft?.githubAuthor ?? '');
+  const [githubIdTouched, setGithubIdTouched] = useState(false);
+  const [result, setResult] = useState<GithubResult | null>(
+    restoredDraft ? draftToResult(restoredDraft) : null,
+  );
+  const githubIdDirty =
+    githubIdTouched && !githubLogin && githubId.trim() !== defaultGithubId;
+  const dirty = Boolean(url.trim() || githubIdDirty || result);
 
-  const githubReadOnly = loginMode === 'github';
+  return (
+    <UnsavedGuard dirty={dirty}>
+      <GithubPanelContent
+        url={url}
+        githubId={githubId}
+        result={result}
+        restored={Boolean(restoredDraft)}
+        onUrlChange={setUrl}
+        onGithubIdChange={(value) => {
+          setGithubIdTouched(true);
+          setGithubId(value);
+        }}
+        onGithubIdPrefill={setGithubId}
+        onResultChange={setResult}
+        searchParams={searchParams}
+        session={session}
+      />
+    </UnsavedGuard>
+  );
+}
 
-  const helper = githubReadOnly
+function GithubPanelContent({
+  url,
+  githubId,
+  result,
+  restored,
+  onUrlChange,
+  onGithubIdChange,
+  onGithubIdPrefill,
+  onResultChange,
+  searchParams,
+  session,
+}: {
+  url: string;
+  githubId: string;
+  result: GithubResult | null;
+  restored: boolean;
+  onUrlChange: (value: string) => void;
+  onGithubIdChange: (value: string) => void;
+  onGithubIdPrefill: (value: string) => void;
+  onResultChange: (value: GithubResult | null) => void;
+  searchParams: ReturnType<typeof useSearchParams>;
+  session: string | null;
+}) {
+  const leave = useLeave();
+  const requestLeave = useRequestLeave();
+  const { setDraft } = useExperienceStore();
+  const { me, isPending } = useMe();
+  const githubLogin = me?.oauthAccount?.provider === 'GITHUB';
+  const verifiedId = me?.oauthAccount?.providerUsername?.trim() ?? '';
+  const [githubIdError, setGithubIdError] = useState<string | null>(null);
+  const [urlError, setUrlError] = useState<string | null>(null);
+  const [extractError, setExtractError] = useState<string | null>(null);
+  const [extractErrorCode, setExtractErrorCode] = useState<unknown>(null);
+  const [duplicateOpen, setDuplicateOpen] = useState(false);
+  const [keptDuplicate, setKeptDuplicate] = useState(
+    Boolean(result?.draft.githubDuplicate),
+  );
+  const prefilledRef = useRef(Boolean(githubId) || restored);
+  const needsTagCatalog = Boolean(
+    result && result.tags.length === 0 && result.draft.tagIds.length > 0,
+  );
+  const { data: tagsData } = useQuery({
+    queryKey: [...queryKeys.tags, { onlyActive: false }],
+    queryFn: ({ signal }) =>
+      graphqlClient.request({
+        document: TagsQuery,
+        variables: { onlyActive: false },
+        signal,
+      }),
+    enabled: needsTagCatalog,
+  });
+  const displayedTags = useMemo(() => {
+    if (!result) return [];
+    if (result.tags.length > 0) return result.tags;
+    const catalog = (tagsData?.tags ?? []).map((tag) => {
+      const fields = readFragment(TagFieldsFragment, tag);
+      return { id: fields.id, name: fields.name };
+    });
+    return result.draft.tagIds.flatMap((id) => {
+      const tag = catalog.find((item) => item.id === id);
+      return tag ? [tag] : [];
+    });
+  }, [result, tagsData]);
+
+  useEffect(() => {
+    if (!me) return;
+    if (githubLogin) {
+      onGithubIdPrefill(verifiedId);
+      return;
+    }
+    if (prefilledRef.current || githubId) return;
+    if (me.githubUsername) {
+      prefilledRef.current = true;
+      onGithubIdPrefill(me.githubUsername);
+    }
+  }, [githubId, githubLogin, me, onGithubIdPrefill, verifiedId]);
+
+  const extractMutation = useMutation({
+    mutationFn: (input: { repoUrl: string; githubUsername?: string }) =>
+      graphqlClient.request(ExtractGithubExperienceMutation, { input }),
+  });
+  const extracting = extractMutation.isPending;
+
+  const helper = githubLogin
     ? 'GitHub 로그인으로 본인 계정이 확인되었어요.'
     : '입력한 GitHub ID 기준이며, 본인 계정 확인은 되지 않았어요.';
 
-  const showResult =
-    status === 'success' || status === 'duplicate' || keptDuplicate;
+  const existingExperienceId = result?.draft.existingExperienceId ?? null;
+  const showDuplicate = Boolean(
+    result && (keptDuplicate || result.draft.githubDuplicate),
+  );
+  const quotaExceeded = extractErrorCode === 'AI_QUOTA_EXCEEDED';
 
-  const resultTitle = useMemo(() => {
-    if (status === 'error') return '지금 저장소에 접근할 수 없어요';
-    return '추출 결과';
-  }, [status]);
+  const resultTitle = extractError
+    ? extractErrorTitle(extractErrorCode)
+    : '추출 결과';
 
-  function extract() {
-    if (!githubId.trim()) {
+  const activitySummary = useMemo(() => {
+    if (!result) return '';
+    const pr = result.draft.analyzedPrCount ?? 0;
+    const issue = result.draft.analyzedIssueCount ?? 0;
+    return `확인한 개인 PR ${pr}건 · 이슈 ${issue}건`;
+  }, [result]);
+
+  async function extract() {
+    if (!url.trim()) {
+      setUrlError('공개 저장소 URL을 입력해 주세요.');
+      return;
+    }
+    if (!githubLogin && !githubId.trim()) {
       setGithubIdError('GitHub ID를 입력해 주세요.');
       return;
     }
+    setUrlError(null);
     setGithubIdError(null);
-    if (!url.trim()) return;
-    const value = url.trim().toLowerCase();
-    if (value.includes('error')) {
-      setStatus('error');
-      return;
+    setExtractError(null);
+    setExtractErrorCode(null);
+
+    try {
+      const response = await extractMutation.mutateAsync({
+        repoUrl: url.trim(),
+        ...(githubLogin ? {} : { githubUsername: githubId.trim() }),
+      });
+      const next = payloadToResult(response.extractGithubExperience);
+      onUrlChange(next.draft.sourceUrl ?? url.trim());
+      onResultChange(next);
+      setKeptDuplicate(false);
+      setDuplicateOpen(next.draft.githubDuplicate);
+    } catch (error) {
+      const code = errorCode(error);
+      const fields = fieldErrors(error);
+      if (fields.githubUsername) setGithubIdError(fields.githubUsername);
+      if (fields.repoUrl) setUrlError(fields.repoUrl);
+      setExtractErrorCode(code);
+      setExtractError(
+        code === 'AI_QUOTA_EXCEEDED'
+          ? failureMessage(
+              error,
+              '오늘 사용할 수 있는 AI 횟수를 모두 썼어요. 입력값은 유지했어요.',
+            )
+          : failureMessage(
+              error,
+              '저장소에서 경험을 추출하지 못했어요. 입력값은 유지했어요.',
+            ),
+      );
     }
-    if (value.includes('empty')) {
-      setStatus('empty');
-      return;
-    }
-    setDraft(null);
-    const nextUrl = url.trim();
-    if (value.includes('duplicate') || findBySourceUrl(nextUrl)) {
-      setExtractedUrl(nextUrl);
-      setStatus('duplicate');
-      setDuplicateOpen(true);
-      return;
-    }
-    setExtractedUrl(nextUrl);
-    setKeptDuplicate(false);
-    setStatus('success');
   }
 
   function continueReview(duplicate: boolean) {
-    // A remaining draft means no new extraction happened on this screen.
-    const reviewUrl = (
-      (draft?.sourceType === 'GITHUB' && draft.sourceUrl) ||
-      extractedUrl ||
-      MOCK_GITHUB_URL
-    ).trim();
-    setDraft(
-      draft?.sourceType === 'GITHUB'
-        ? {
-            ...draft,
-            githubDuplicate: duplicate,
-            sourceUrl: reviewUrl,
-          }
-        : {
-            ...GITHUB_REVIEW_DRAFT,
-            githubDuplicate: duplicate,
-            sourceUrl: reviewUrl,
-          },
-    );
-    router.push(
+    if (!result || extracting) return;
+    const nextSession = session || crypto.randomUUID();
+    const nextDraft = {
+      ...result.draft,
+      githubDuplicate: duplicate,
+    };
+    setDraft(nextDraft, nextSession);
+    leave(
       buildNewExperienceHref(searchParams, {
+        session: nextSession,
         method: 'github',
         review: '1',
       }),
@@ -126,7 +301,15 @@ export function GithubPanel() {
   }
 
   function goMethod(method: 'manual' | 'interview') {
-    router.push(buildNewExperienceHref(searchParams, { method, review: null }));
+    requestLeave(
+      buildNewExperienceHref(searchParams, { method, review: null }),
+    );
+  }
+
+  function openExistingExperience() {
+    if (!existingExperienceId) return;
+    setDuplicateOpen(false);
+    requestLeave(`/experiences/${existingExperienceId}/edit`);
   }
 
   return (
@@ -140,147 +323,128 @@ export function GithubPanel() {
       <div className="flex flex-col gap-6 lg:flex-row">
         <section className="w-full max-w-[388px] space-y-3 rounded-card bg-surface-page p-4">
           <h2 className="text-heading-3">저장소와 계정</h2>
-          <FormField label="공개 저장소 URL">
+          <FormField label="공개 저장소 URL" error={urlError ?? undefined}>
             <Input
               value={url}
-              onChange={(event) => setUrl(event.target.value)}
+              invalid={Boolean(urlError)}
+              disabled={extracting}
+              onChange={(event) => {
+                onUrlChange(event.target.value);
+                if (urlError) setUrlError(null);
+              }}
             />
           </FormField>
           <FormField
             label={
-              githubReadOnly ? '본인 GitHub ID (읽기 전용)' : '본인 GitHub ID'
+              githubLogin ? '본인 GitHub ID (읽기 전용)' : '본인 GitHub ID'
             }
-            description={helper}
+            description={isPending ? '로그인 정보를 확인하고 있어요.' : helper}
             error={githubIdError ?? undefined}
           >
             <Input
-              value={githubId}
-              readOnly={githubReadOnly}
+              value={githubLogin ? verifiedId || githubId : githubId}
+              readOnly={githubLogin}
+              disabled={extracting}
               invalid={Boolean(githubIdError)}
               onChange={(event) => {
-                setGithubId(event.target.value);
+                onGithubIdChange(event.target.value);
                 if (githubIdError) setGithubIdError(null);
               }}
             />
           </FormField>
-          <div className="flex flex-col items-start gap-2">
-            <Button
-              variant={showResult ? 'secondary' : 'primary'}
-              onClick={extract}
-            >
-              {status === 'input' ? '추출하기' : '다시 추출'}
-            </Button>
-            <button
-              type="button"
-              className="text-caption text-content-secondary"
-              onClick={() =>
-                router.push(
-                  buildNewExperienceHref(searchParams, {
-                    method: 'github',
-                    github: status,
-                    login: loginMode === 'github' ? 'google' : 'github',
-                  }),
-                )
-              }
-            >
-              {loginMode === 'github'
-                ? 'Google 로그인 화면 보기'
-                : 'GitHub 로그인 화면 보기'}
-            </button>
-          </div>
+          <Button
+            variant={result ? 'secondary' : 'primary'}
+            onClick={() => void extract()}
+            loading={extracting}
+            disabled={isPending || extracting}
+          >
+            {result || extractError ? '다시 추출' : '추출하기'}
+          </Button>
         </section>
         <section className="min-w-0 flex-1 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-heading-2">{resultTitle}</h2>
-            {showResult && (
+            {result && !extractError && (
               <Button
+                disabled={extracting}
                 onClick={() =>
-                  continueReview(keptDuplicate || status === 'duplicate')
+                  continueReview(keptDuplicate || result.draft.githubDuplicate)
                 }
               >
                 검수 계속
               </Button>
             )}
           </div>
-          {status === 'input' && (
+          {!result && !extractError && (
             <p className="text-body-small text-content-secondary">
               저장소를 입력하고 추출하면 개인 PR·이슈를 바탕으로 검수할 수
               있어요.
             </p>
           )}
-          {status === 'error' && (
+          {extractError && (
             <>
               <InlineFeedback
                 variant="warning"
-                title="공개 여부와 URL을 확인한 뒤 다시 시도해 주세요."
-                description="URL과 GitHub ID는 유지했어요. 가장 최근 추출 결과도 검수할 수 있어요."
+                title={extractErrorTitle(extractErrorCode)}
+                description={
+                  quotaExceeded
+                    ? '내일 00:00 (KST)에 초기화돼요. URL과 GitHub ID는 유지했어요. AI 없이 직접 작성으로 이어서 등록할 수 있어요.'
+                    : `${extractError} URL과 GitHub ID는 유지했어요. AI STAR 인터뷰나 직접 작성으로 이어서 등록할 수 있어요.`
+                }
               />
-              <div className="flex items-center justify-between rounded-card border border-line px-4 py-3">
-                <div>
-                  <p className="text-label">이전 추출 결과</p>
-                  <p className="text-body-small text-content-secondary">
-                    API 오류 처리 통합 · PR #24 / 요청 실패 시 폼 입력 유지
-                  </p>
+              {result && (
+                <div className="flex items-center justify-between rounded-card border border-line px-4 py-3">
+                  <div>
+                    <p className="text-label">이전 추출 결과</p>
+                    <p className="text-body-small text-content-secondary">
+                      {result.draft.title}
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    disabled={extracting}
+                    onClick={() =>
+                      continueReview(
+                        keptDuplicate || result.draft.githubDuplicate,
+                      )
+                    }
+                  >
+                    이전 결과 검수
+                  </Button>
                 </div>
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1 text-label"
-                  onClick={() => continueReview(false)}
-                >
-                  이전 결과 검수
-                  <ChevronRight aria-hidden="true" className="size-4" />
-                </button>
-              </div>
+              )}
               <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="secondary"
-                  onClick={() => goMethod('interview')}
-                >
-                  AI STAR 인터뷰
-                </Button>
-                <Button variant="secondary" onClick={() => goMethod('manual')}>
-                  직접 작성
-                </Button>
+                {quotaExceeded ? (
+                  <Button onClick={() => goMethod('manual')}>직접 작성</Button>
+                ) : (
+                  <>
+                    <Button
+                      variant="secondary"
+                      onClick={() => goMethod('interview')}
+                    >
+                      AI STAR 인터뷰
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => goMethod('manual')}
+                    >
+                      직접 작성
+                    </Button>
+                  </>
+                )}
               </div>
             </>
           )}
-          {status === 'empty' && (
-            <EmptyState
-              layout="compact"
-              title="이 저장소에서 개인 활동을 찾지 못했어요"
-              description="입력값은 유지했어요. AI STAR 인터뷰나 직접 작성으로 이어서 등록할 수 있어요."
-              actions={
-                <>
-                  <Button
-                    variant="secondary"
-                    onClick={() => goMethod('interview')}
-                  >
-                    AI STAR 인터뷰
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    onClick={() => goMethod('manual')}
-                  >
-                    직접 작성
-                  </Button>
-                </>
-              }
-            />
-          )}
-          {showResult && (
+          {result && !extractError && (
             <>
-              {(keptDuplicate || status === 'duplicate') && (
+              {showDuplicate && (
                 <InlineFeedback
                   title="이미 저장한 경험이 있어요."
                   actions={
                     existingExperienceId ? (
                       <Button
                         variant="secondary"
-                        onClick={() =>
-                          router.push(
-                            `/experiences/${existingExperienceId}/edit`,
-                          )
-                        }
+                        onClick={openExistingExperience}
                       >
                         기존 경험 보기
                       </Button>
@@ -289,34 +453,39 @@ export function GithubPanel() {
                 />
               )}
               <div className="space-y-2 rounded-card bg-surface-page p-3.5">
-                <p className="text-emphasis">API 오류 처리 통합</p>
-                <p className="text-body-small">
-                  요청이 실패해도 입력이 유지되도록 공통 처리 흐름을 정리했어요.
-                  다음 단계에서 STAR별 내용을 검수할 수 있어요.
-                </p>
+                <p className="text-emphasis">{result.draft.title}</p>
+                <p className="text-body-small">{result.draft.situation}</p>
                 <div className="flex flex-wrap gap-2">
-                  {['React', 'TypeScript', 'API 연동', '오류 처리'].map(
-                    (label) => (
+                  {result.draft.toolsAndSkillsText
+                    .split(',')
+                    .map((item) => item.trim())
+                    .filter(Boolean)
+                    .map((label) => (
                       <Badge key={label}>{label}</Badge>
-                    ),
-                  )}
+                    ))}
+                  {displayedTags.map((tag) => (
+                    <Badge key={tag.id}>{tag.name}</Badge>
+                  ))}
                 </div>
               </div>
               <div className="grid gap-3.5 md:grid-cols-[1.3fr_1fr]">
                 <div className="space-y-2.5 rounded-card border border-line p-3.5">
                   <h3 className="text-heading-3">확인된 개인 활동</h3>
-                  <p className="text-label">PR #24 · 오류 처리 흐름 통합</p>
-                  <p className="text-label">이슈 #18 · 입력 복구 검토</p>
-                  <p className="inline-flex items-center gap-1 text-label">
-                    원본 근거 보기
-                    <ChevronRight aria-hidden="true" className="size-4" />
-                  </p>
+                  <p className="text-label">{activitySummary}</p>
+                  {result.draft.githubAuthor && (
+                    <p className="text-body-small text-content-secondary">
+                      GitHub ID {result.draft.githubAuthor}
+                      {result.draft.isVerifiedOwner
+                        ? ' · 본인 계정 확인됨'
+                        : ' · 입력한 ID 기준'}
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-2.5 rounded-card border border-line p-3.5">
                   <h3 className="text-heading-3">팀 프로젝트 맥락</h3>
                   <p className="text-body-small text-content-secondary">
-                    팀은 입력 흐름의 안정성을 높이는 작업을 진행했어요. 팀
-                    작업은 개인 기여와 구분해 보여 줍니다.
+                    팀 작업은 개인 기여와 구분해 초안에 반영했어요. 검수에서
+                    필요한 내용을 수정할 수 있어요.
                   </p>
                 </div>
               </div>
@@ -336,13 +505,7 @@ export function GithubPanel() {
         actions={
           <>
             {existingExperienceId && (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setDuplicateOpen(false);
-                  router.push(`/experiences/${existingExperienceId}/edit`);
-                }}
-              >
+              <Button variant="secondary" onClick={openExistingExperience}>
                 기존 경험 보기
               </Button>
             )}
@@ -350,7 +513,6 @@ export function GithubPanel() {
               <Button
                 onClick={() => {
                   setKeptDuplicate(true);
-                  setStatus('success');
                 }}
               >
                 그래도 검수하기

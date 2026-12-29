@@ -66,6 +66,14 @@ export const StarInterviewResultSchema = z.object({
 export type StarInterviewResult = z.infer<typeof StarInterviewResultSchema>;
 export type StarExperienceDraft = z.infer<typeof StarExperienceDraftSchema>;
 
+// extractGithubExperience LLM output. Reuses the STAR draft shape.
+export const GithubStarResultSchema = z.object({
+  draft: StarExperienceDraftSchema,
+  suggestedTagIds: z.array(z.string().uuid()),
+});
+
+export type GithubStarResult = z.infer<typeof GithubStarResultSchema>;
+
 // 2. job_gap_analyses (radar_scores, requirement_checks, recommended_experiences)
 export const RadarAxisScoreSchema = z.object({
   axis: CompetencyAxisSchema,
