@@ -266,6 +266,15 @@ function InterviewPanelContent({
     if (status === 'error') onStatusChange('default');
   }
 
+  function handleAnswerKeyDown(
+    event: React.KeyboardEvent<HTMLTextAreaElement>,
+  ) {
+    if (event.key !== 'Enter' || event.shiftKey || event.repeat) return;
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    sendCurrentAnswer();
+  }
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -339,11 +348,12 @@ function InterviewPanelContent({
             value={answer}
             disabled={status === 'quota' || status === 'loading'}
             onChange={(event) => handleAnswerChange(event.target.value)}
+            onKeyDown={handleAnswerKeyDown}
             className="mt-2 w-full resize-y bg-transparent text-body outline-none disabled:text-action-disabled-foreground"
           />
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-caption text-content-secondary">
-              답변이 충분하면 검수할 수 있는 STAR 초안을 만들어요.
+              Enter로 전송하고, Shift+Enter로 줄을 바꿀 수 있어요.
             </p>
             <Button
               onClick={sendCurrentAnswer}
