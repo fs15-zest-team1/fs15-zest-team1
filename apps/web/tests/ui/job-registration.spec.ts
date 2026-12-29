@@ -41,6 +41,23 @@ test.beforeEach(async ({ page }) => {
     }
     if (query.includes('mutation ParseJob')) {
       const text = variables.rawContent;
+      if (text === '쿼터 소진 후 원문')
+        return route.fulfill({
+          headers,
+          json: {
+            errors: [
+              {
+                message: '한도 초과',
+                extensions: {
+                  code: 'AI_QUOTA_EXCEEDED',
+                  quotaUsed: 3,
+                  quotaLimit: 3,
+                  quotaResetAt: '2028-01-12T15:00:00Z',
+                },
+              },
+            ],
+          },
+        });
       if (text === '직접 입력한 원문') return fail('AI_UPSTREAM_ERROR');
       const deadlineAt = text.includes('2028-11-05')
         ? '2028-11-05T06:30:47.123Z'
@@ -75,6 +92,24 @@ test.beforeEach(async ({ page }) => {
   });
   await page.goto('/applications/new');
   await expect(page.getByRole('heading', { name: '공고 등록' })).toBeVisible();
+});
+
+test('사용 한도와 한국 시간 초기화 시각을 표시하고 직접 입력할 원문을 보존한다', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: '본문 붙여넣기' }).click();
+  await page
+    .getByRole('textbox', { name: '공고 본문' })
+    .fill('쿼터 소진 후 원문');
+  await page.getByRole('checkbox', { name: /외부 AI/ }).check();
+  await page.getByRole('button', { name: 'AI 분석하기' }).click();
+  await expect(
+    page.getByText(/3\/3회.*1월 13일.*00:00.*한국 시간/),
+  ).toBeVisible();
+  await expect(page.getByRole('textbox', { name: '공고 본문' })).toHaveValue(
+    '쿼터 소진 후 원문',
+  );
+  await expect(page.getByRole('textbox', { name: '기업명' })).toBeEditable();
 });
 
 test('공고 분석은 동의 후 진행하고 검수한 값만 저장한다', async ({ page }) => {
