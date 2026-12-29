@@ -8,7 +8,13 @@ import { env } from '../../env.js';
 import { AppError, ErrorCode } from '../app-error.js';
 import { AiQuotaService } from './ai-quota.service.js';
 import { AiUsageRepository } from './ai-usage.repository.js';
-import type { AiGenerateInput, AiGenerateResult } from './ai.types.js';
+import type {
+  AiGenerateInput,
+  AiGenerateResult,
+  AiStreamEvent,
+  AiStreamInput,
+  AiStreamStart,
+} from './ai.types.js';
 
 const MAX_ATTEMPTS = 2;
 
@@ -71,6 +77,107 @@ export class AiService {
         ErrorCode.AI_UPSTREAM_ERROR,
         'AI 응답을 가져오지 못했습니다. 다시 시도해 주세요.',
       );
+    }
+  }
+
+  async stream(input: AiStreamInput): Promise<AiStreamStart> {
+    const { date, remaining } = await this.quota.consume(input.userId);
+    return (signal) => this.runStream(input, signal, date, remaining);
+  }
+
+  private async *runStream(
+    input: AiStreamInput,
+    signal: AbortSignal,
+    date: string,
+    remaining: number,
+  ): AsyncGenerator<AiStreamEvent> {
+    try {
+      let text = '';
+      const deltas = this.client
+        ? this.streamClaude(this.client, input, signal)
+        : [input.mock];
+      for await (const delta of deltas) {
+        text += delta;
+        yield { type: 'delta', text: delta };
+      }
+      if (signal.aborted) return;
+      yield { type: 'done', text, remainingAiQuota: remaining };
+    } catch (error) {
+      if (signal.aborted) return;
+      this.logger.error(
+        `${input.feature} 스트리밍 실패: ${describeError(error).errorMessage}`,
+      );
+      await this.quota
+        .restore(input.userId, date)
+        .catch(() => this.logger.error('AI 사용 횟수 복구 실패'));
+      throw new AppError(
+        ErrorCode.AI_UPSTREAM_ERROR,
+        'AI 응답이 중단되었습니다. 다시 시도해 주세요.',
+      );
+    }
+  }
+
+  private async *streamClaude(
+    client: Anthropic,
+    { userId, feature, system, messages }: AiStreamInput,
+    signal: AbortSignal,
+  ): AsyncGenerator<string> {
+    const startedAt = Date.now();
+    const timeout = AbortSignal.timeout(env.AI_TIMEOUT_MS);
+    let tokensIn = 0;
+    let tokensOut = 0;
+    let stopReason: string | null = null;
+    let result: Pick<
+      Parameters<AiUsageRepository['create']>[0],
+      'status' | 'httpStatusCode' | 'errorMessage'
+    > = { status: 'ERROR', errorMessage: '사용자 중단' };
+    try {
+      const events = await client.messages.create(
+        {
+          model: env.ANTHROPIC_MODEL,
+          max_tokens: 16000,
+          system,
+          messages,
+          stream: true,
+        },
+        { signal: AbortSignal.any([signal, timeout]) },
+      );
+      for await (const event of events) {
+        if (event.type === 'message_start') {
+          tokensIn = event.message.usage.input_tokens;
+          tokensOut = event.message.usage.output_tokens;
+        }
+        if (event.type === 'message_delta') {
+          tokensOut = event.usage.output_tokens;
+          stopReason = event.delta.stop_reason;
+        }
+        if (
+          event.type === 'content_block_delta' &&
+          event.delta.type === 'text_delta'
+        )
+          yield event.delta.text;
+      }
+      if (stopReason !== 'end_turn')
+        throw new Error(`stop_reason: ${stopReason}`);
+      result = { status: 'SUCCESS', httpStatusCode: 200 };
+    } catch (error) {
+      if (!signal.aborted) {
+        const { status, httpStatusCode, errorMessage } = describeError(error);
+        result = timeout.aborted
+          ? { status: 'TIMEOUT', errorMessage: 'StreamTimeout' }
+          : { status, httpStatusCode, errorMessage };
+      }
+      throw error;
+    } finally {
+      await this.saveLog({
+        userId,
+        featureType: feature,
+        modelName: env.ANTHROPIC_MODEL,
+        tokensIn,
+        tokensOut,
+        latencyMs: Date.now() - startedAt,
+        ...result,
+      });
     }
   }
 

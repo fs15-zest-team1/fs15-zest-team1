@@ -1386,6 +1386,7 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
      ```
    - `0 rows` 반환 시 `AI_QUOTA_EXCEEDED` 발생.
    - 외부 LLM 실패(429·타임아웃·Zod 검증 실패) 시 **반드시 `WHERE id = $userId AND quota_reset_date = $chargedDate AND daily_ai_quota_used > 0` 조건으로 `-1` 복구** 후 `ai_usage_logs` 기록(`error_message` 내 사용자 원문·이메일·토큰 마스킹 필수).
+   - 사용자가 연결을 끊어 스트리밍이 중단된 경우 쿼터를 복구하지 않으며, `ai_usage_logs`에는 `ERROR`와 `사용자 중단`으로 기록합니다.
 2. **`extractionToken` 서명 검증 (`createExperience`)**:
    - AI 추출(`chatStarInterview`, `extractGithubExperience`, `extractPortfolioExperience`) 성공 시 서버 비밀키로 서명된 단기 토큰(TTL 1시간, payload: `{ sub: userId, sourceType, sourceUrl, sourceMetadata }`) 발급.
    - `createExperience`는 `extractionToken`이 없거나 `MANUAL` 입력이면 `source_type = 'MANUAL'`, `source_metadata = NULL`로 강제하고, 서명 또는 `sub` 불일치 토큰이 전달되면 `VALIDATION_ERROR` 반환.
