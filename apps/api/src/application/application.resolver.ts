@@ -26,7 +26,10 @@ import {
   ApplicationStatusEnum,
   ApplicationStatusHistory,
 } from './application.model.js';
-import type { ApplicationRow } from './application.repository.js';
+import type {
+  ApplicationRow,
+  ListedApplicationRow,
+} from './application.repository.js';
 import {
   ApplicationService,
   ApplicationStateError,
@@ -121,9 +124,11 @@ export class ApplicationResolver {
   @ResolveField(() => JobPosting)
   async jobPosting(
     @CurrentUser() user: AuthUser,
-    @Parent() application: ApplicationRow,
+    @Parent() application: ApplicationRow | ListedApplicationRow,
     @Context() context: GqlContext,
   ) {
+    // The list already carries its postings.
+    if ('jobPosting' in application) return application.jobPosting;
     const posting = await context.loaders.jobPostingById.load({
       userId: user.id,
       jobPostingId: application.jobPostingId,

@@ -22,6 +22,10 @@ import {
 import type { ApplicationStatus } from './application-status.js';
 
 export type ApplicationRow = typeof applications.$inferSelect;
+// A listed application with its posting, read in the same statement.
+export type ListedApplicationRow = ApplicationRow & {
+  jobPosting: typeof jobPostings.$inferSelect;
+};
 export type ApplicationStatusHistoryRow =
   typeof applicationStatusHistories.$inferSelect;
 export type ApplicationTransaction = Parameters<
@@ -69,17 +73,29 @@ export class ApplicationRepository {
     return row;
   }
 
-  // job_postings belongs to JOB; APP only reads it to search and filter.
+  // job_postings belongs to JOB; APP only reads it. The posting comes from the
+  // same statement as the application, so a linked delete that commits while the
+  // list is being resolved cannot leave a listed application without it.
   async findOwnedUndeleted(
     userId: string,
     filter: ApplicationListFilter = {},
-  ): Promise<ApplicationRow[]> {
+  ): Promise<ListedApplicationRow[]> {
     const query = filter.query?.trim();
     const pattern = query ? containsPattern(query) : undefined;
-    return this.db
-      .select(getTableColumns(applications))
+    const rows = await this.db
+      .select({
+        application: getTableColumns(applications),
+        jobPosting: getTableColumns(jobPostings),
+      })
       .from(applications)
-      .innerJoin(jobPostings, eq(jobPostings.id, applications.jobPostingId))
+      .innerJoin(
+        jobPostings,
+        and(
+          eq(jobPostings.id, applications.jobPostingId),
+          eq(jobPostings.userId, applications.userId),
+          isNull(jobPostings.deletedAt),
+        ),
+      )
       .where(
         and(
           eq(applications.userId, userId),
@@ -99,6 +115,10 @@ export class ApplicationRepository {
         ),
       )
       .orderBy(desc(applications.createdAt), desc(applications.id));
+    return rows.map(({ application, jobPosting }) => ({
+      ...application,
+      jobPosting,
+    }));
   }
 
   countOwnedUndeletedByStatus(
