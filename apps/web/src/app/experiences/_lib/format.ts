@@ -63,3 +63,15 @@ export function buildNewExperienceHref(
   const query = params.toString();
   return query ? `/experiences/new?${query}` : '/experiences/new';
 }
+
+export function createNewExperienceHref(
+  patch: Record<string, string | null | undefined> = {},
+): string {
+  const params = new URLSearchParams();
+  params.set('session', crypto.randomUUID());
+  for (const [key, value] of Object.entries(patch)) {
+    if (value == null || value === '') continue;
+    params.set(key, value);
+  }
+  return `/experiences/new?${params.toString()}`;
+}

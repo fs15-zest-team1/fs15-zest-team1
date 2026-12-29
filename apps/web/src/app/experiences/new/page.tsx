@@ -7,6 +7,7 @@ import { CreateExperienceView } from '../_components/create-experience-view';
 function NewExperienceRoute() {
   const searchParams = useSearchParams();
   const key = [
+    searchParams.get('session') ?? '',
     searchParams.get('method') ?? 'manual',
     searchParams.get('review') ?? '0',
     searchParams.get('error') ?? '0',

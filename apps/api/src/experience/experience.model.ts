@@ -8,7 +8,7 @@ import {
   registerEnumType,
 } from '@nestjs/graphql';
 import { GraphQLDate } from './graphql-date.js';
-import { CompetencyAxisSchema } from '@zest/shared';
+import { CompetencyAxisSchema, StarElementSchema } from '@zest/shared';
 import type { z } from 'zod';
 import {
   JobRoleCategoryEnum,
@@ -33,6 +33,20 @@ export const ExperienceSourceTypeEnum = Object.fromEntries(
   EXPERIENCE_SOURCE_TYPES.map((type) => [type, type]),
 ) as { [K in ExperienceSourceType]: K };
 registerEnumType(ExperienceSourceTypeEnum, { name: 'ExperienceSourceType' });
+
+export const STAR_CHAT_ACTORS = ['USER', 'ASSISTANT'] as const;
+export type StarChatActor = (typeof STAR_CHAT_ACTORS)[number];
+export const StarChatActorEnum = Object.fromEntries(
+  STAR_CHAT_ACTORS.map((actor) => [actor, actor]),
+) as { [K in StarChatActor]: K };
+registerEnumType(StarChatActorEnum, { name: 'StarChatActor' });
+
+export const STAR_ELEMENTS = StarElementSchema.options;
+export type StarElement = (typeof STAR_ELEMENTS)[number];
+export const StarElementEnum = Object.fromEntries(
+  STAR_ELEMENTS.map((element) => [element, element]),
+) as { [K in StarElement]: K };
+registerEnumType(StarElementEnum, { name: 'StarElement' });
 
 @ObjectType()
 export class Tag {
@@ -149,5 +163,41 @@ export class SuggestExperienceTagsInput {
 @ObjectType()
 export class SuggestExperienceTagsPayload {
   @Field(() => [Tag]) suggestedTags!: Tag[];
+  @Field(() => Int) remainingAiQuota!: number;
+}
+
+@ObjectType()
+export class StarExperienceDraft {
+  @Field(() => String) title!: string;
+  @Field(() => String, { nullable: true }) roleTitle!: string | null;
+  @Field(() => [String]) toolsAndSkills!: string[];
+  @Field(() => String) situation!: string;
+  @Field(() => String) task!: string;
+  @Field(() => String) action!: string;
+  @Field(() => String) result!: string;
+}
+
+@InputType()
+export class StarChatMessageInput {
+  @Field(() => StarChatActorEnum) role!: StarChatActor;
+  @Field(() => String) content!: string;
+}
+
+@InputType()
+export class StarInterviewChatInput {
+  @Field(() => [StarChatMessageInput]) messages!: StarChatMessageInput[];
+  @Field(() => Boolean, { nullable: true, defaultValue: false })
+  forceGenerateDraft!: boolean | null;
+}
+
+@ObjectType()
+export class StarInterviewChatPayload {
+  @Field(() => Boolean) isComplete!: boolean;
+  @Field(() => String, { nullable: true }) nextQuestion!: string | null;
+  @Field(() => [StarElementEnum]) missingElements!: StarElement[];
+  @Field(() => StarExperienceDraft, { nullable: true })
+  draft!: StarExperienceDraft | null;
+  @Field(() => [Tag]) suggestedTags!: Tag[];
+  @Field(() => String, { nullable: true }) extractionToken!: string | null;
   @Field(() => Int) remainingAiQuota!: number;
 }

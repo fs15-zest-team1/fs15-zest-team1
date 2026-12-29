@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { TagSuggestionResultSchema, ToolsAndSkillsSchema } from '@zest/shared';
+import {
+  StarInterviewResultSchema,
+  TagSuggestionResultSchema,
+  ToolsAndSkillsSchema,
+  type StarInterviewResult,
+} from '@zest/shared';
 import { z } from 'zod';
 import { AiService } from '../common/ai/ai.service.js';
 import { AppError, ErrorCode } from '../common/app-error.js';
@@ -8,6 +13,8 @@ import type {
   CreateExperienceInput,
   ExperienceFilterInput,
   ExperienceTagInput,
+  StarChatMessageInput,
+  StarInterviewChatInput,
   SuggestExperienceTagsInput,
   UpdateExperienceInput,
 } from './experience.model.js';
@@ -18,7 +25,23 @@ import {
   type ExperienceTransaction,
   type TagRow,
 } from './experience.repository.js';
+import { ExtractionTokenService } from './extraction-token.service.js';
 import { isCalendarDate } from './graphql-date.js';
+
+export const STAR_INTERVIEW_OPENING_QUESTION =
+  '어떤 프로젝트에서 어떤 문제를 발견했나요? 경험의 배경을 먼저 알려 주세요.';
+
+const STAR_INTERVIEW_MOCK_DRAFT = {
+  title: '컴포넌트 검토 기준 정리',
+  roleTitle: '프론트엔드 개발',
+  toolsAndSkills: ['React', 'TypeScript'],
+  situation:
+    '팀 프로젝트에서 공통 컴포넌트의 검토 기준을 정리했어요. 리뷰 때 버튼과 입력창의 일부 상태가 누락되는 문제를 발견했습니다.',
+  task: '누락을 줄이기 위해 리뷰에서 확인할 버튼·입력창 상태를 팀과 합의해야 했어요.',
+  action:
+    '리뷰에서 확인할 버튼·입력창 상태를 팀과 합의하고, 체크 기준을 문서로 정리했어요.',
+  result: '리뷰에 같은 기준을 적용해 누락된 상태를 확인할 수 있었어요.',
+};
 
 const requiredText = (label: string, max?: number) => {
   let schema = z.string().trim().min(1, `${label}을 입력해 주세요.`);
@@ -53,6 +76,7 @@ export class ExperienceService {
   constructor(
     private readonly repo: ExperienceRepository,
     private readonly ai: AiService,
+    private readonly extractionTokens: ExtractionTokenService,
   ) {}
 
   private async denyAccess(experienceId: string): Promise<never> {
@@ -109,12 +133,22 @@ export class ExperienceService {
     input: CreateExperienceInput,
     extractionToken?: string | null,
   ) {
-    if (extractionToken) {
+    if (input.connectCoverLetterId) {
       throw new AppError(
         ErrorCode.VALIDATION_ERROR,
-        '추출 토큰이 올바르지 않습니다.',
+        '자소서 문항 연결은 아직 지원하지 않습니다.',
       );
     }
+
+    let sourceType: 'MANUAL' | 'INTERVIEW_CHAT' = 'MANUAL';
+    let sourceMetadata = null;
+    if (extractionToken) {
+      const payload = this.extractionTokens.verify(extractionToken, userId);
+      this.extractionTokens.assertSourceType(payload, 'INTERVIEW_CHAT');
+      sourceType = 'INTERVIEW_CHAT';
+      sourceMetadata = payload.sourceMetadata;
+    }
+
     const values = this.parseWritableFields(input, true);
     const tags = await this.resolveTagMappings(input.tags ?? [], []);
 
@@ -122,12 +156,75 @@ export class ExperienceService {
       const created = await this.repo.insertExperience(tx, {
         userId,
         ...values,
-        sourceType: 'MANUAL',
-        sourceMetadata: null,
+        sourceType,
+        sourceUrl: sourceType === 'INTERVIEW_CHAT' ? null : values.sourceUrl,
+        sourceMetadata,
       });
       await this.repo.replaceTags(tx, created.id, tags);
       return created;
     });
+  }
+
+  async chatStarInterview(userId: string, input: StarInterviewChatInput) {
+    const messages = this.parseStarChatMessages(input.messages ?? []);
+    if (messages.length === 0) {
+      return {
+        isComplete: false,
+        nextQuestion: STAR_INTERVIEW_OPENING_QUESTION,
+        missingElements: ['SITUATION', 'TASK', 'ACTION', 'RESULT'] as const,
+        draft: null,
+        suggestedTags: [],
+        extractionToken: null,
+        remainingAiQuota: 30,
+      };
+    }
+
+    const followUpsAsked = this.countFollowUpQuestions(messages);
+    const mustComplete =
+      Boolean(input.forceGenerateDraft) ||
+      followUpsAsked >= env.STAR_INTERVIEW_MAX_FOLLOW_UPS;
+    const activeTags = await this.repo.listActiveTags();
+    const mock = this.buildStarInterviewMock(
+      messages,
+      mustComplete,
+      activeTags,
+    );
+    const tagCatalog = activeTags.map((tag) => ({
+      id: tag.id,
+      name: tag.name,
+      axis: tag.axis,
+      description: tag.description,
+    }));
+
+    const result = await this.ai.generate({
+      userId,
+      feature: 'STAR_CHAT',
+      system: [
+        '당신은 IT 취업 준비용 STAR 경험 인터뷰어다.',
+        '사용자 답변만으로 Situation, Task, Action, Result를 채울 수 있으면 초안을 만든다.',
+        '사용자 답변에 없는 역할·수치·성과를 만들지 않는다.',
+        mustComplete
+          ? '이번 응답에서는 추가 질문을 하지 말고, 지금까지의 사용자 답변에 있는 사실만으로 isComplete=true 와 STAR 초안을 반환한다. 답변에서 확인되지 않은 STAR 항목은 빈 문자열을 쓰지 말고 "답변에서 확인되지 않았어요. 직접 입력해 주세요."로 채우고, 그 항목만 missingElements에 넣는다. 답변으로 채운 항목은 missingElements에 넣지 않는다.'
+          : 'STAR가 충분하면 isComplete=true, 부족하면 한 번에 후속 질문 하나만 하고 isComplete=false 와 nextQuestion을 반환한다.',
+        '추천 태그는 아래 활성 표준 태그 ID만 사용한다.',
+        env.TAG_SUGGEST_LIMIT
+          ? `추천 태그는 최대 ${env.TAG_SUGGEST_LIMIT}개까지 고른다.`
+          : '관련 있는 태그만 추천한다.',
+        `활성 표준 태그 목록: ${JSON.stringify(tagCatalog)}`,
+        'JSON으로 { isComplete, nextQuestion, missingElements, draft, suggestedTagIds } 만 반환한다.',
+      ].join(' '),
+      messages: this.toStarInterviewLlmMessages(messages),
+      schema: StarInterviewResultSchema,
+      mock,
+    });
+
+    return this.toStarInterviewPayload(
+      userId,
+      result.data,
+      result.remainingAiQuota,
+      mustComplete,
+      activeTags,
+    );
   }
 
   async updateExperience(
@@ -269,6 +366,176 @@ export class ExperienceService {
     return {
       suggestedTags,
       remainingAiQuota: result.remainingAiQuota,
+    };
+  }
+
+  private parseStarChatMessages(messages: StarChatMessageInput[]) {
+    const maxMessages = (env.STAR_INTERVIEW_MAX_FOLLOW_UPS + 1) * 2;
+    if (messages.length > maxMessages) {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        '입력값을 확인해 주세요.',
+        {
+          fieldErrors: {
+            messages: '인터뷰 대화가 허용된 길이를 넘었습니다.',
+          },
+        },
+      );
+    }
+
+    const parsed = messages.map((message, index) => {
+      const content = message.content.trim();
+      if (!content) {
+        throw new AppError(
+          ErrorCode.VALIDATION_ERROR,
+          '입력값을 확인해 주세요.',
+          { fieldErrors: { messages: '대화 내용을 입력해 주세요.' } },
+        );
+      }
+      const expected = index % 2 === 0 ? 'ASSISTANT' : 'USER';
+      if (message.role !== expected) {
+        throw new AppError(
+          ErrorCode.VALIDATION_ERROR,
+          '입력값을 확인해 주세요.',
+          {
+            fieldErrors: {
+              messages: '인터뷰 대화는 질문과 답변이 번갈아 이어져야 합니다.',
+            },
+          },
+        );
+      }
+      return { role: message.role, content };
+    });
+
+    if (parsed.length > 0 && parsed[parsed.length - 1]?.role !== 'USER') {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        '입력값을 확인해 주세요.',
+        {
+          fieldErrors: {
+            messages: '마지막 메시지는 사용자 답변이어야 합니다.',
+          },
+        },
+      );
+    }
+    return parsed;
+  }
+
+  private countFollowUpQuestions(
+    messages: { role: StarChatMessageInput['role'] }[],
+  ) {
+    const assistantCount = messages.filter(
+      (message) => message.role === 'ASSISTANT',
+    ).length;
+    return Math.max(0, assistantCount - 1);
+  }
+
+  private toStarInterviewLlmMessages(
+    messages: { role: StarChatMessageInput['role']; content: string }[],
+  ) {
+    const [opening, firstAnswer, ...rest] = messages;
+    return [
+      {
+        role: 'user' as const,
+        content: `인터뷰 질문: ${opening?.content ?? ''}\n사용자 답변: ${firstAnswer?.content ?? ''}`,
+      },
+      ...rest.map((message) => ({
+        role:
+          message.role === 'USER' ? ('user' as const) : ('assistant' as const),
+        content: message.content,
+      })),
+    ];
+  }
+
+  private buildStarInterviewMock(
+    messages: { role: StarChatMessageInput['role']; content: string }[],
+    mustComplete: boolean,
+    activeTags: TagRow[],
+  ): StarInterviewResult {
+    const userAnswers = messages
+      .filter((message) => message.role === 'USER')
+      .map((message) => message.content);
+    const complete = mustComplete;
+    if (!complete) {
+      return {
+        isComplete: false,
+        nextQuestion: '본인이 직접 한 행동과 그 결과는 무엇이었나요?',
+        missingElements: ['ACTION', 'RESULT'],
+        draft: null,
+        suggestedTagIds: [],
+      };
+    }
+    return {
+      isComplete: true,
+      nextQuestion: null,
+      missingElements: [],
+      draft: {
+        ...STAR_INTERVIEW_MOCK_DRAFT,
+        situation: userAnswers[0] ?? STAR_INTERVIEW_MOCK_DRAFT.situation,
+        action:
+          userAnswers[1] ?? userAnswers[0] ?? STAR_INTERVIEW_MOCK_DRAFT.action,
+      },
+      suggestedTagIds: activeTags
+        .slice(0, env.TAG_SUGGEST_LIMIT ?? 1)
+        .map((tag) => tag.id),
+    };
+  }
+
+  private toStarInterviewPayload(
+    userId: string,
+    data: StarInterviewResult,
+    remainingAiQuota: number,
+    mustComplete: boolean,
+    activeTags: TagRow[],
+  ) {
+    const complete = mustComplete || data.isComplete;
+    if (!complete) {
+      if (!data.nextQuestion) {
+        throw new AppError(
+          ErrorCode.AI_UPSTREAM_ERROR,
+          'AI 응답을 가져오지 못했습니다. 다시 시도해 주세요.',
+        );
+      }
+      return {
+        isComplete: false,
+        nextQuestion: data.nextQuestion,
+        missingElements: data.missingElements,
+        draft: null,
+        suggestedTags: [],
+        extractionToken: null,
+        remainingAiQuota,
+      };
+    }
+
+    if (!data.draft) {
+      throw new AppError(
+        ErrorCode.AI_UPSTREAM_ERROR,
+        'AI 응답을 가져오지 못했습니다. 다시 시도해 주세요.',
+      );
+    }
+
+    const allowed = new Map(activeTags.map((tag) => [tag.id, tag]));
+    const suggestedTags: TagRow[] = [];
+    for (const tagId of data.suggestedTagIds) {
+      const tag = allowed.get(tagId);
+      if (!tag || suggestedTags.some((item) => item.id === tag.id)) continue;
+      suggestedTags.push(tag);
+      if (
+        env.TAG_SUGGEST_LIMIT &&
+        suggestedTags.length >= env.TAG_SUGGEST_LIMIT
+      ) {
+        break;
+      }
+    }
+
+    return {
+      isComplete: true,
+      nextQuestion: null,
+      missingElements: data.missingElements,
+      draft: data.draft,
+      suggestedTags,
+      extractionToken: this.extractionTokens.signInterviewChat(userId),
+      remainingAiQuota,
     };
   }
 

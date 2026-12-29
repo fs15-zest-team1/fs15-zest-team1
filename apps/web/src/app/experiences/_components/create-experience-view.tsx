@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, FileText, Folder, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
@@ -17,11 +17,7 @@ import { graphqlClient } from '@/lib/graphql-client';
 import { queryKeys } from '@/lib/query-keys';
 import { buildNewExperienceHref, isInternalPath } from '../_lib/format';
 import { draftToWriteInput } from '../_lib/map';
-import {
-  EMPTY_DRAFT,
-  GITHUB_REVIEW_DRAFT,
-  INTERVIEW_REVIEW_DRAFT,
-} from '../_lib/mock-data';
+import { EMPTY_DRAFT, GITHUB_REVIEW_DRAFT } from '../_lib/mock-data';
 import { parseMethod } from '../_lib/preview';
 import { useExperienceStore } from '../_lib/store';
 import type {
@@ -85,7 +81,7 @@ export function CreateExperienceView() {
   const returnTo = searchParams.get('returnTo');
   const previewError = searchParams.get('error') === '1';
   const tagRecommendFail = searchParams.get('tagRecommend') === 'fail';
-  const { draft, setDraft } = useExperienceStore();
+  const { draft, setDraft, clearDraftIfSame } = useExperienceStore();
   const [form, setForm] = useState<ExperienceDraft>(() => {
     if (previewError) {
       return {
@@ -99,13 +95,15 @@ export function CreateExperienceView() {
       };
     }
     if (reviewing && draft?.sourceType === METHOD_SOURCE[method]) return draft;
+    if (reviewing && method === 'interview') {
+      return { ...EMPTY_DRAFT, sourceType: 'INTERVIEW_CHAT' };
+    }
     if (reviewing && method === 'github') {
       return {
         ...GITHUB_REVIEW_DRAFT,
         githubDuplicate: searchParams.get('github') === 'duplicate',
       };
     }
-    if (reviewing && method === 'interview') return INTERVIEW_REVIEW_DRAFT;
     return { ...EMPTY_DRAFT };
   });
   const [errors, setErrors] = useState<ExperienceFormErrors>(
@@ -121,12 +119,25 @@ export function CreateExperienceView() {
       : {},
   );
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const saveActiveRef = useRef(true);
   const createMutation = useMutation({
     mutationFn: (next: ExperienceDraft) =>
       graphqlClient.request(CreateExperienceMutation, {
-        input: draftToWriteInput(next),
+        input: {
+          ...draftToWriteInput(next),
+          ...(connectCoverLetterId ? { connectCoverLetterId } : {}),
+        },
+        extractionToken: next.extractionToken,
       }),
   });
+  const formLocked = createMutation.isPending || saved;
+  useEffect(() => {
+    saveActiveRef.current = true;
+    return () => {
+      saveActiveRef.current = false;
+    };
+  }, []);
   const { recommendFailed, recommending, recommend } = useTagRecommend({
     form,
     forceFail: tagRecommendFail,
@@ -144,9 +155,17 @@ export function CreateExperienceView() {
 
   const showInterview = method === 'interview' && !reviewing;
   const showGithub = method === 'github' && !reviewing;
-  const persistToApi = form.sourceType === 'MANUAL';
+  const missingInterviewDraft =
+    reviewing &&
+    method === 'interview' &&
+    form.sourceType === 'INTERVIEW_CHAT' &&
+    !form.extractionToken;
+  const persistToApi =
+    form.sourceType === 'MANUAL' ||
+    (form.sourceType === 'INTERVIEW_CHAT' && Boolean(form.extractionToken));
   const dirty = useMemo(
     () =>
+      !saved &&
       Boolean(
         form.title ||
         form.situation ||
@@ -160,10 +179,11 @@ export function CreateExperienceView() {
         form.toolsAndSkillsText ||
         form.tagIds.length,
       ),
-    [form],
+    [form, saved],
   );
 
   function updateForm(patch: Partial<ExperienceDraft>) {
+    if (formLocked) return;
     const next = { ...form, ...patch };
     setForm(next);
     if (hasFormErrors(errors)) {
@@ -179,6 +199,7 @@ export function CreateExperienceView() {
   }
 
   async function handleSave() {
+    if (formLocked) return;
     const nextErrors = validateExperienceDraft(form);
     setErrors(nextErrors);
     if (hasFormErrors(nextErrors)) return;
@@ -186,15 +207,20 @@ export function CreateExperienceView() {
 
     if (!persistToApi) {
       setSaveError(
-        '인터뷰·GitHub 추출 경험은 아직 저장할 수 없어요. 작성한 내용은 그대로 두었어요.',
+        form.sourceType === 'INTERVIEW_CHAT'
+          ? '인터뷰 초안이 만료되었거나 없습니다. 인터뷰를 다시 진행해 주세요. 작성한 내용은 그대로 두었어요.'
+          : 'GitHub 추출 경험은 아직 저장할 수 없어요. 작성한 내용은 그대로 두었어요.',
       );
       return;
     }
 
+    const savingForm = form;
     try {
-      await createMutation.mutateAsync(form);
+      await createMutation.mutateAsync(savingForm);
       await queryClient.invalidateQueries({ queryKey: queryKeys.experiences });
-      setDraft(null);
+      setSaved(true);
+      clearDraftIfSame(savingForm);
+      if (!saveActiveRef.current) return;
       if (isInternalPath(returnTo)) {
         leave(returnTo);
         return;
@@ -206,8 +232,70 @@ export function CreateExperienceView() {
     }
   }
 
+  function convertToManual() {
+    setDraft({
+      ...form,
+      sourceType: 'MANUAL',
+      extractionToken: null,
+    });
+    leave(
+      buildNewExperienceHref(searchParams, {
+        method: 'manual',
+        review: '1',
+      }),
+    );
+  }
+
   if (showInterview) return <InterviewPanel />;
   if (showGithub) return <GithubPanel />;
+  if (missingInterviewDraft) {
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title="경험 등록·검수"
+          description="인터뷰 초안이 없거나 만료되었어요. 인터뷰를 다시 진행하거나 직접 작성으로 이어서 저장할 수 있어요."
+          descriptionSize="small"
+        />
+        <InlineFeedback
+          variant="warning"
+          title="인터뷰 초안을 불러오지 못했어요"
+          description="페이지를 새로고침하면 검수 중인 초안이 사라질 수 있어요. 작성 중이던 내용이 있으면 직접 작성으로 옮겨 저장하세요."
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={() =>
+              leave(
+                buildNewExperienceHref(searchParams, {
+                  method: 'interview',
+                  review: null,
+                }),
+              )
+            }
+          >
+            인터뷰 다시 하기
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setDraft({
+                ...form,
+                sourceType: 'MANUAL',
+                extractionToken: null,
+              });
+              leave(
+                buildNewExperienceHref(searchParams, {
+                  method: 'manual',
+                  review: '1',
+                }),
+              );
+            }}
+          >
+            직접 작성으로 전환
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   const githubReview = form.sourceType === 'GITHUB';
 
@@ -225,7 +313,7 @@ export function CreateExperienceView() {
           actions={
             <Button
               onClick={() => void handleSave()}
-              disabled={hasFormErrors(errors)}
+              disabled={hasFormErrors(errors) || saved}
               loading={createMutation.isPending}
             >
               저장
@@ -267,10 +355,31 @@ export function CreateExperienceView() {
         {form.githubDuplicate && (
           <InlineFeedback title="이미 저장한 경험이 있어요. 추출한 내용을 검수한 뒤 저장할 수 있어요." />
         )}
-        {saveError && <InlineFeedback title={saveError} />}
+        {saveError && (
+          <InlineFeedback
+            title={saveError}
+            actions={
+              form.sourceType === 'INTERVIEW_CHAT' ? (
+                <button
+                  type="button"
+                  className="text-label text-brand-subtle-foreground"
+                  disabled={formLocked}
+                  onClick={convertToManual}
+                >
+                  직접 작성으로 전환 →
+                </button>
+              ) : undefined
+            }
+          />
+        )}
         <div className="h-px bg-line" />
         <div className="flex flex-col gap-6 lg:flex-row">
-          <ExperienceForm draft={form} errors={errors} onChange={updateForm} />
+          <ExperienceForm
+            draft={form}
+            errors={errors}
+            disabled={formLocked}
+            onChange={updateForm}
+          />
           <aside className="flex w-full max-w-[408px] flex-col gap-3">
             <section className="space-y-2 rounded-card bg-surface-page p-3.5">
               <h2 className="text-heading-3">
@@ -296,6 +405,7 @@ export function CreateExperienceView() {
                   <button
                     type="button"
                     className="inline-flex items-center gap-1 text-label"
+                    disabled={formLocked}
                     onClick={() => {
                       setDraft(form);
                       router.push(
@@ -319,6 +429,7 @@ export function CreateExperienceView() {
               tagIds={form.tagIds}
               recommendFailed={recommendFailed}
               recommending={recommending}
+              disabled={formLocked}
               onChange={(tagIds) =>
                 updateForm({
                   tagIds,
