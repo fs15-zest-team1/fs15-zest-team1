@@ -52,6 +52,13 @@ import { OAuthModule } from './auth/oauth.module.js';
               ...(err.extensions?.fieldErrors
                 ? { fieldErrors: err.extensions.fieldErrors }
                 : {}),
+              ...(code === 'AI_QUOTA_EXCEEDED'
+                ? {
+                    quotaLimit: err.extensions?.quotaLimit,
+                    quotaUsed: err.extensions?.quotaUsed,
+                    quotaResetAt: err.extensions?.quotaResetAt,
+                  }
+                : {}),
             },
           };
         },

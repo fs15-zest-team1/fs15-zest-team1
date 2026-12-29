@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { AiQuotaService } from './ai-quota.service.js';
 import { AiService } from './ai.service.js';
+import { AiUsageRepository } from './ai-usage.repository.js';
 
 const input = {
   userId: 'test',
@@ -9,16 +11,32 @@ const input = {
   schema: z.object({ company: z.string().min(1) }),
 };
 
+function setup() {
+  const consume = vi.fn(async () => ({ date: '2026-12-29', remaining: 29 }));
+  const restore = vi.fn(async () => {});
+  const create = vi.fn(async () => {});
+  const service = new AiService(
+    { consume, restore } as unknown as AiQuotaService,
+    { create } as unknown as AiUsageRepository,
+  );
+  return { service, consume, restore };
+}
+
 describe('AiService', () => {
-  it('테스트 환경에서는 mock을 돌려준다', async () => {
+  it('성공하면 1회 차감하고 남은 횟수를 돌려준다', async () => {
+    const { service, consume, restore } = setup();
     const mock = { company: '제스트' };
-    const result = await new AiService().generate({ ...input, mock });
-    expect(result.data).toEqual(mock);
+    const result = await service.generate({ ...input, mock });
+    expect(result).toEqual({ data: mock, remainingAiQuota: 29 });
+    expect(consume).toHaveBeenCalledTimes(1);
+    expect(restore).not.toHaveBeenCalled();
   });
 
-  it('스키마에 맞지 않는 mock은 AI_UPSTREAM_ERROR로 거절한다', async () => {
+  it('실패하면 AI_UPSTREAM_ERROR를 내고 1회 돌려준다', async () => {
+    const { service, restore } = setup();
     await expect(
-      new AiService().generate({ ...input, mock: { company: '' } }),
+      service.generate({ ...input, mock: { company: '' } }),
     ).rejects.toMatchObject({ extensions: { code: 'AI_UPSTREAM_ERROR' } });
+    expect(restore).toHaveBeenCalledWith('test', '2026-12-29');
   });
 });
