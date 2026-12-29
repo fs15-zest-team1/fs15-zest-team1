@@ -137,3 +137,68 @@ test('타인 공고는 조회 중 스켈레톤을 표시하고 권한 안내 후
   await expect(page.getByText('공고를 찾을 수 없어요.')).toHaveCount(0);
   await expect(page).toHaveURL(/\/applications$/, { timeout: 15000 });
 });
+
+test('편집 중 다른 탭에서 공고가 삭제돼도 미저장 이탈 확인 후 지원함으로 돌아간다', async ({
+  page,
+}) => {
+  let deleted = false;
+  const data: GetJobQuery = {
+    application: {
+      id: 'editing-app',
+      isClosed: false,
+      jobPosting: {
+        id: 'editing-job',
+        companyName: '오솔지도',
+        positionTitle: '개발자',
+        roleCategory: 'DEV',
+        sourceUrl: null,
+        rawContent: '지도 서비스 개발',
+        requiredSkills: [],
+        mainTasks: [],
+        qualifications: [],
+        preferredQualifications: [],
+        deadlineAt: null,
+      },
+    },
+  };
+  await page.route('**/graphql', async (route) => {
+    if (isMeRequest(route)) return route.fallback();
+    const headers = {
+      ...corsHeaders,
+      'access-control-allow-headers': 'content-type,authorization',
+    };
+    if (route.request().method() === 'OPTIONS')
+      return route.fulfill({ headers, status: 204 });
+    const { query } = route.request().postDataJSON();
+    if (query.includes('query JobViewer'))
+      return route.fulfill({
+        headers,
+        json: { data: { me: { role: 'USER' } } },
+      });
+    if (query.includes('query GetJob') && !deleted)
+      return route.fulfill({ headers, json: { data } });
+    return route.fulfill({
+      headers,
+      json: {
+        errors: [{ message: '삭제된 공고', extensions: { code: 'NOT_FOUND' } }],
+      },
+    });
+  });
+  await page.goto('/applications/editing-app/job');
+  await page.getByRole('button', { name: '공고 수정' }).click();
+  await page.getByRole('textbox', { name: '기업명' }).fill('수정 중');
+  deleted = true;
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event('visibilitychange')),
+  );
+  const link = page.getByRole('link', { name: '지원함으로 돌아가기' });
+  await expect(link).toBeVisible({ timeout: 10000 });
+  await link.click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toContainText('저장하지 않은 검수 내용');
+  await dialog.getByRole('button', { name: '계속 검수하기' }).click();
+  await expect(link).toBeVisible();
+  await link.click();
+  await dialog.getByRole('button', { name: '나가기' }).click();
+  await expect(page).toHaveURL(/\/applications$/);
+});

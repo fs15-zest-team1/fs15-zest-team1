@@ -95,8 +95,11 @@ export function JobDetail({ appId }: { appId: string }) {
       started.current = false;
     },
   });
+  const error = jobError(query.error, '공고를 불러오지 못했어요.');
+  const missing = error.code === 'NOT_FOUND';
+  const denied = error.code === 'FORBIDDEN' || error.code === 'UNAUTHENTICATED';
   const exit = useReviewExit(
-    Boolean(edit),
+    Boolean(edit) && !denied && !query.isPending && !remove.isSuccess,
     () => {
       save.reset();
       setEdit(undefined);
@@ -106,8 +109,6 @@ export function JobDetail({ appId }: { appId: string }) {
   const failure = save.error
     ? jobError(save.error, '수정하지 못했어요. 다시 시도해 주세요.')
     : undefined;
-  const error = jobError(query.error, '공고를 불러오지 못했어요.');
-  const missing = error.code === 'NOT_FOUND';
   if (error.code === 'FORBIDDEN') return <JobForbidden />;
   if (error.code === 'UNAUTHENTICATED')
     return <InlineFeedback variant="error" title="로그인이 필요해요." />;
@@ -116,19 +117,22 @@ export function JobDetail({ appId }: { appId: string }) {
   if (query.isPending) return <JobDetailSkeleton />;
   if (!query.data || missing)
     return (
-      <InlineFeedback
-        variant="error"
-        title={missing ? '공고를 찾을 수 없어요.' : error.message}
-        actions={
-          missing ? (
-            <Link className={link} href="/applications">
-              지원함으로 돌아가기
-            </Link>
-          ) : (
-            <Button onClick={() => void query.refetch()}>다시 시도</Button>
-          )
-        }
-      />
+      <>
+        <InlineFeedback
+          variant="error"
+          title={missing ? '공고를 찾을 수 없어요.' : error.message}
+          actions={
+            missing ? (
+              <Link className={link} href="/applications">
+                지원함으로 돌아가기
+              </Link>
+            ) : (
+              <Button onClick={() => void query.refetch()}>다시 시도</Button>
+            )
+          }
+        />
+        {exit.dialog}
+      </>
     );
   const { jobPosting: job, isClosed } = query.data.application;
   const detailHref = '/applications/' + appId;
