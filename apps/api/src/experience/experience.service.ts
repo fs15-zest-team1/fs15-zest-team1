@@ -204,7 +204,7 @@ export class ExperienceService {
         '사용자 답변만으로 Situation, Task, Action, Result를 채울 수 있으면 초안을 만든다.',
         '사용자 답변에 없는 역할·수치·성과를 만들지 않는다.',
         mustComplete
-          ? '이번 응답에서는 추가 질문을 하지 말고, 지금까지의 사용자 답변에 있는 사실만으로 isComplete=true 와 STAR 초안을 반환한다.'
+          ? '이번 응답에서는 추가 질문을 하지 말고, 지금까지의 사용자 답변에 있는 사실만으로 isComplete=true 와 STAR 초안을 반환한다. 답변에서 확인되지 않은 STAR 항목은 빈 문자열을 쓰지 말고 "답변에서 확인되지 않았어요. 직접 입력해 주세요."로 채우고, 그 항목만 missingElements에 넣는다. 답변으로 채운 항목은 missingElements에 넣지 않는다.'
           : 'STAR가 충분하면 isComplete=true, 부족하면 한 번에 후속 질문 하나만 하고 isComplete=false 와 nextQuestion을 반환한다.',
         '추천 태그는 아래 활성 표준 태그 ID만 사용한다.',
         env.TAG_SUGGEST_LIMIT
