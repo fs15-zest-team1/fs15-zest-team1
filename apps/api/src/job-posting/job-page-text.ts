@@ -12,7 +12,7 @@ const named: Record<string, string> = {
   middot: '·',
 };
 const hidden = new Set([
-  'head',
+  'title',
   'style',
   'script',
   'template',
@@ -96,7 +96,10 @@ export function jobPageText(html: string) {
       } else if (ch === '"' || ch === "'") quote = ch;
       else if (ch === '>') break;
     }
+    // Scan head children individually. HTML allows an omitted </head>, and
+    // script/style contents may themselves contain a literal <body> tag.
     if (!match[1] && hidden.has(tag)) {
+      if (tag === 'svg' && html[i - 2] === '/') continue;
       const end = new RegExp('</' + tag + '\\s*>', 'ig');
       end.lastIndex = i;
       if (!end.exec(html)) break;
