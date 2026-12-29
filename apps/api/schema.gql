@@ -197,6 +197,22 @@ type ExperienceTagMapping {
   tag: Tag!
 }
 
+input ExtractGithubExperienceInput {
+  githubUsername: String
+  repoUrl: String!
+}
+
+type ExtractGithubExperiencePayload {
+  draft: StarExperienceDraft!
+  existingExperienceId: ID
+  extractionToken: String!
+  isDuplicateRepo: Boolean!
+  remainingAiQuota: Int!
+  sourceMetadata: ExperienceSourceMetadata!
+  sourceUrl: String!
+  suggestedTags: [Tag!]!
+}
+
 type JobPosting {
   companyName: String!
   createdAt: DateTime!
@@ -231,6 +247,7 @@ type Mutation {
   deleteCoverLetter(id: ID!): Boolean!
   deleteExperience(id: ID!): Boolean!
   deleteSchedule(id: ID!): Boolean!
+  extractGithubExperience(input: ExtractGithubExperienceInput!): ExtractGithubExperiencePayload!
   suggestExperienceTags(input: SuggestExperienceTagsInput!): SuggestExperienceTagsPayload!
   transitionApplicationStatus(id: ID!, memo: String, toStatus: ApplicationStatus!): Application!
   updateApplicationNotes(id: ID!, notes: String): Application!

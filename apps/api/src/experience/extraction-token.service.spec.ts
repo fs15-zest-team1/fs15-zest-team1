@@ -49,6 +49,30 @@ describe('ExtractionTokenService', () => {
     expect(() => service.verify(token, userId)).toThrow();
   });
 
+  it('GitHub 토큰을 발급하고 sourceUrl과 metadata를 담는다', () => {
+    const token = service.signGithub(
+      userId,
+      'https://github.com/zest-demo/workspace-web',
+      {
+        githubAuthor: 'octocat',
+        isVerifiedOwner: true,
+        analyzedPrCount: 2,
+        analyzedIssueCount: 1,
+      },
+    );
+    expect(service.verify(token, userId)).toMatchObject({
+      sub: userId,
+      sourceType: 'GITHUB',
+      sourceUrl: 'https://github.com/zest-demo/workspace-web',
+      sourceMetadata: {
+        githubAuthor: 'octocat',
+        isVerifiedOwner: true,
+        analyzedPrCount: 2,
+        analyzedIssueCount: 1,
+      },
+    });
+  });
+
   it('허용하지 않은 sourceType 토큰을 거절한다', () => {
     const token = jwt.sign(
       {

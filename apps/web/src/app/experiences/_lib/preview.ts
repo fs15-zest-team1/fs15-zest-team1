@@ -1,9 +1,4 @@
-import type {
-  CreateMethod,
-  GithubLoginMode,
-  GithubPreview,
-  InterviewPreview,
-} from './types';
+import type { CreateMethod, InterviewPreview } from './types';
 
 export function firstParam(
   value: string | string[] | undefined,
@@ -23,21 +18,4 @@ export function parseInterviewPreview(value: string | null): InterviewPreview {
     return value;
   }
   return 'default';
-}
-
-export function parseGithubPreview(value: string | null): GithubPreview {
-  if (
-    value === 'success' ||
-    value === 'error' ||
-    value === 'duplicate' ||
-    value === 'empty' ||
-    value === 'input'
-  ) {
-    return value;
-  }
-  return 'input';
-}
-
-export function parseLoginMode(value: string | null): GithubLoginMode {
-  return value === 'google' ? 'google' : 'github';
 }

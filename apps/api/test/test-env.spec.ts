@@ -6,6 +6,19 @@ describe('test database environment', () => {
     expect(testEnvSchema.parse({})).toEqual({});
   });
 
+  it.each(['true', '1'])('requires a test database in CI (%s)', (CI) => {
+    const missing = testEnvSchema.safeParse({ CI });
+    expect(missing.error?.issues[0].path).toEqual(['TEST_DATABASE_URL']);
+    const url = 'postgres://tester:fixture@127.0.0.1:5433/zst57_test';
+    expect(
+      testEnvSchema.parse({ CI, TEST_DATABASE_URL: url }).TEST_DATABASE_URL,
+    ).toBe(url);
+  });
+
+  it('allows an unset URL when CI is explicitly disabled', () => {
+    expect(testEnvSchema.safeParse({ CI: 'false' }).success).toBe(true);
+  });
+
   it.each([
     'postgres://tester:fixture@127.0.0.1:5433/zst57_test',
     'postgresql://tester:fixture@127.0.0.1:5433/zst57_test_local_2',

@@ -190,6 +190,25 @@ export class StarInterviewChatInput {
   forceGenerateDraft!: boolean | null;
 }
 
+@InputType()
+export class ExtractGithubExperienceInput {
+  @Field(() => String) repoUrl!: string;
+  @Field(() => String, { nullable: true }) githubUsername?: string | null;
+}
+
+@ObjectType()
+export class ExtractGithubExperiencePayload {
+  @Field(() => StarExperienceDraft) draft!: StarExperienceDraft;
+  @Field(() => [Tag]) suggestedTags!: Tag[];
+  @Field(() => ExperienceSourceMetadata)
+  sourceMetadata!: ExperienceSourceMetadata;
+  @Field(() => String) sourceUrl!: string;
+  @Field(() => Boolean) isDuplicateRepo!: boolean;
+  @Field(() => ID, { nullable: true }) existingExperienceId!: string | null;
+  @Field(() => String) extractionToken!: string;
+  @Field(() => Int) remainingAiQuota!: number;
+}
+
 @ObjectType()
 export class StarInterviewChatPayload {
   @Field(() => Boolean) isComplete!: boolean;
