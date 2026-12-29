@@ -53,6 +53,11 @@ export type ExperienceDraft = {
   aiSuggestedTagIds: string[];
   githubDuplicate: boolean;
   extractionToken: string | null;
+  githubAuthor: string | null;
+  isVerifiedOwner: boolean;
+  analyzedPrCount: number | null;
+  analyzedIssueCount: number | null;
+  existingExperienceId: string | null;
 };
 
 export type ExperienceFormErrors = {
@@ -66,9 +71,4 @@ export type ExperienceFormErrors = {
 
 export type CreateMethod = 'manual' | 'interview' | 'github';
 
-export type GithubLoginMode = 'github' | 'google';
-
 export type InterviewPreview = 'default' | 'error' | 'loading' | 'quota';
-
-export type GithubPreview =
-  'input' | 'success' | 'error' | 'duplicate' | 'empty';

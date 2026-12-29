@@ -1,7 +1,10 @@
 import { createHmac } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { ExperienceSourceMetadataSchema } from '@zest/shared';
+import {
+  ExperienceSourceMetadataSchema,
+  type ExperienceSourceMetadata,
+} from '@zest/shared';
 import { z } from 'zod';
 import { AppError, ErrorCode } from '../common/app-error.js';
 import { env } from '../env.js';
@@ -34,6 +37,22 @@ export class ExtractionTokenService {
         sourceType: 'INTERVIEW_CHAT',
         sourceUrl: null,
         sourceMetadata: null,
+      } satisfies ExtractionTokenPayload,
+      { expiresIn: '1h', secret: extractionTokenSecret() },
+    );
+  }
+
+  signGithub(
+    userId: string,
+    sourceUrl: string,
+    sourceMetadata: ExperienceSourceMetadata,
+  ): string {
+    return this.jwt.sign(
+      {
+        sub: userId,
+        sourceType: 'GITHUB',
+        sourceUrl,
+        sourceMetadata,
       } satisfies ExtractionTokenPayload,
       { expiresIn: '1h', secret: extractionTokenSecret() },
     );

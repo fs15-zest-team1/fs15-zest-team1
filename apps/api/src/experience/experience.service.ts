@@ -1,18 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import {
+  GithubStarResultSchema,
   StarInterviewResultSchema,
   TagSuggestionResultSchema,
   ToolsAndSkillsSchema,
+  type ExperienceSourceMetadata,
+  type GithubStarResult,
   type StarInterviewResult,
 } from '@zest/shared';
 import { z } from 'zod';
 import { AiService } from '../common/ai/ai.service.js';
 import { AppError, ErrorCode } from '../common/app-error.js';
 import { env } from '../env.js';
+import { UserRepository } from '../user/user.repository.js';
 import type {
   CreateExperienceInput,
   ExperienceFilterInput,
   ExperienceTagInput,
+  ExtractGithubExperienceInput,
   StarChatMessageInput,
   StarInterviewChatInput,
   SuggestExperienceTagsInput,
@@ -26,10 +31,26 @@ import {
   type TagRow,
 } from './experience.repository.js';
 import { ExtractionTokenService } from './extraction-token.service.js';
+import { requireGithubFetchLimits } from './github-fetch-limits.js';
+import { GithubClient } from './github.client.js';
+import { parseGithubRepoUrl, parseGithubUsername } from './github-url.js';
 import { isCalendarDate } from './graphql-date.js';
 
 export const STAR_INTERVIEW_OPENING_QUESTION =
   '어떤 프로젝트에서 어떤 문제를 발견했나요? 경험의 배경을 먼저 알려 주세요.';
+
+const GITHUB_STAR_MOCK_DRAFT = {
+  title: '공개 저장소 개인 기여 정리',
+  roleTitle: '개발',
+  toolsAndSkills: ['GitHub'],
+  situation:
+    '공개 저장소에서 확인한 개인 PR·이슈를 바탕으로 기여 내용을 정리해야 했어요.',
+  task: '팀 전체 성과와 구분되는 본인 작업을 STAR로 정리하는 것이 과제였어요.',
+  action:
+    '수집된 PR·이슈에서 본인이 수행한 변경과 논의를 골라 개인 기여로 정리했어요.',
+  result:
+    '검수할 수 있는 STAR 초안이 만들어졌고, 확인되지 않은 내용은 직접 보완하면 돼요.',
+};
 
 const STAR_INTERVIEW_MOCK_DRAFT = {
   title: '컴포넌트 검토 기준 정리',
@@ -77,6 +98,8 @@ export class ExperienceService {
     private readonly repo: ExperienceRepository,
     private readonly ai: AiService,
     private readonly extractionTokens: ExtractionTokenService,
+    private readonly users: UserRepository,
+    private readonly github: GithubClient,
   ) {}
 
   private async denyAccess(experienceId: string): Promise<never> {
@@ -140,24 +163,47 @@ export class ExperienceService {
       );
     }
 
-    let sourceType: 'MANUAL' | 'INTERVIEW_CHAT' = 'MANUAL';
-    let sourceMetadata = null;
+    let sourceType: 'MANUAL' | 'INTERVIEW_CHAT' | 'GITHUB' = 'MANUAL';
+    let sourceMetadata: ExperienceSourceMetadata | null = null;
+    let tokenSourceUrl: string | null = null;
     if (extractionToken) {
       const payload = this.extractionTokens.verify(extractionToken, userId);
-      this.extractionTokens.assertSourceType(payload, 'INTERVIEW_CHAT');
-      sourceType = 'INTERVIEW_CHAT';
-      sourceMetadata = payload.sourceMetadata;
+      if (payload.sourceType === 'INTERVIEW_CHAT') {
+        sourceType = 'INTERVIEW_CHAT';
+        sourceMetadata = payload.sourceMetadata;
+      } else if (payload.sourceType === 'GITHUB') {
+        if (!payload.sourceUrl) {
+          throw new AppError(
+            ErrorCode.VALIDATION_ERROR,
+            '추출 토큰이 올바르지 않습니다.',
+          );
+        }
+        sourceType = 'GITHUB';
+        sourceMetadata = payload.sourceMetadata;
+        tokenSourceUrl = payload.sourceUrl;
+      } else {
+        throw new AppError(
+          ErrorCode.VALIDATION_ERROR,
+          '추출 토큰이 올바르지 않습니다.',
+        );
+      }
     }
 
     const values = this.parseWritableFields(input, true);
     const tags = await this.resolveTagMappings(input.tags ?? [], []);
+    const sourceUrl =
+      sourceType === 'INTERVIEW_CHAT'
+        ? null
+        : sourceType === 'GITHUB'
+          ? tokenSourceUrl
+          : values.sourceUrl;
 
     return this.repo.transaction(async (tx) => {
       const created = await this.repo.insertExperience(tx, {
         userId,
         ...values,
         sourceType,
-        sourceUrl: sourceType === 'INTERVIEW_CHAT' ? null : values.sourceUrl,
+        sourceUrl,
         sourceMetadata,
       });
       await this.repo.replaceTags(tx, created.id, tags);
@@ -227,6 +273,127 @@ export class ExperienceService {
     );
   }
 
+  async extractGithubExperience(
+    userId: string,
+    input: ExtractGithubExperienceInput,
+  ) {
+    const { prLimit, issueLimit } = requireGithubFetchLimits();
+    const repo = parseGithubRepoUrl(input.repoUrl);
+    if (!repo) {
+      throw new AppError(
+        ErrorCode.GITHUB_ACCESS_DENIED,
+        '공개 GitHub 저장소 URL만 추출할 수 있습니다.',
+      );
+    }
+
+    const identity = await this.resolveGithubIdentity(
+      userId,
+      input.githubUsername,
+    );
+    const contribution = await this.github.collectPublicContribution({
+      owner: repo.owner,
+      repo: repo.repo,
+      username: identity.username,
+      prLimit,
+      issueLimit,
+    });
+    if (
+      contribution.pullRequests.length === 0 &&
+      contribution.issues.length === 0
+    ) {
+      throw new AppError(
+        ErrorCode.GITHUB_ACCESS_DENIED,
+        '이 저장소에서 해당 GitHub ID의 PR·이슈 활동을 찾지 못했습니다.',
+      );
+    }
+
+    const sourceUrl = contribution.sourceUrl || repo.sourceUrl;
+    const existing = await this.repo.findOwnedUndeletedBySourceUrl(
+      userId,
+      sourceUrl,
+    );
+    const sourceMetadata: ExperienceSourceMetadata = {
+      githubAuthor: identity.username,
+      isVerifiedOwner: identity.isVerifiedOwner,
+      analyzedPrCount: contribution.pullRequests.length,
+      analyzedIssueCount: contribution.issues.length,
+    };
+
+    const activeTags = await this.repo.listActiveTags();
+    const tagCatalog = activeTags.map((tag) => ({
+      id: tag.id,
+      name: tag.name,
+      axis: tag.axis,
+      description: tag.description,
+    }));
+    const mock: GithubStarResult = {
+      draft: GITHUB_STAR_MOCK_DRAFT,
+      suggestedTagIds: activeTags
+        .slice(0, env.TAG_SUGGEST_LIMIT ?? 1)
+        .map((tag) => tag.id),
+    };
+
+    const result = await this.ai.generate({
+      userId,
+      feature: 'GITHUB_STAR',
+      system: [
+        '당신은 IT 취업 준비용 GitHub 경험 추출기다.',
+        '공개 저장소의 팀 성과와 대상 GitHub ID의 개인 기여를 구분한다.',
+        '제공된 저장소 설명, README, PR, 이슈에 있는 사실만 사용한다.',
+        '확인되지 않은 역할·수치·성과를 만들지 않는다.',
+        'pullRequests와 issues는 githubUsername이 작성한 활동이다. 이 목록을 개인 기여의 근거로 사용한다.',
+        'author가 githubUsername과 같으면 해당 PR·이슈를 개인 작성 활동으로 본다.',
+        '개인이 작성하거나 담당한 PR·이슈를 중심으로 STAR 초안을 만든다.',
+        '추천 태그는 아래 활성 표준 태그 ID만 사용한다.',
+        env.TAG_SUGGEST_LIMIT
+          ? `추천 태그는 최대 ${env.TAG_SUGGEST_LIMIT}개까지 고른다.`
+          : '관련 있는 태그만 추천한다.',
+        `활성 표준 태그 목록: ${JSON.stringify(tagCatalog)}`,
+        'JSON으로 { draft, suggestedTagIds } 만 반환한다.',
+      ].join(' '),
+      messages: [
+        {
+          role: 'user',
+          content: JSON.stringify({
+            repoUrl: sourceUrl,
+            githubUsername: identity.username,
+            isVerifiedOwner: identity.isVerifiedOwner,
+            repository: {
+              description: contribution.description,
+              language: contribution.language,
+              topics: contribution.topics,
+              readme: contribution.readme,
+            },
+            pullRequests: contribution.pullRequests,
+            issues: contribution.issues,
+          }),
+        },
+      ],
+      schema: GithubStarResultSchema,
+      mock,
+    });
+
+    const suggestedTags = this.pickSuggestedTags(
+      result.data.suggestedTagIds,
+      activeTags,
+    );
+
+    return {
+      draft: result.data.draft,
+      suggestedTags,
+      sourceMetadata,
+      sourceUrl,
+      isDuplicateRepo: Boolean(existing),
+      existingExperienceId: existing?.id ?? null,
+      extractionToken: this.extractionTokens.signGithub(
+        userId,
+        sourceUrl,
+        sourceMetadata,
+      ),
+      remainingAiQuota: result.remainingAiQuota,
+    };
+  }
+
   async updateExperience(
     userId: string,
     experienceId: string,
@@ -249,8 +416,7 @@ export class ExperienceService {
       task: input.task ?? current.task,
       action: input.action ?? current.action,
       result: input.result ?? current.result,
-      sourceUrl:
-        input.sourceUrl === undefined ? current.sourceUrl : input.sourceUrl,
+      sourceUrl: this.resolveUpdatedSourceUrl(current, input.sourceUrl),
     };
     const values = this.parseWritableFields(next, true);
 
@@ -367,6 +533,103 @@ export class ExperienceService {
       suggestedTags,
       remainingAiQuota: result.remainingAiQuota,
     };
+  }
+
+  private async resolveGithubIdentity(
+    userId: string,
+    requestedUsername?: string | null,
+  ) {
+    const user = await this.users.findActiveById(userId);
+    if (!user) {
+      throw new AppError(ErrorCode.UNAUTHENTICATED, '로그인이 필요합니다.');
+    }
+    const oauth = await this.users.findOAuthAccount(userId);
+    if (oauth?.provider === 'GITHUB') {
+      const username = parseGithubUsername(oauth.providerUsername);
+      if (!username) {
+        throw new AppError(
+          ErrorCode.VALIDATION_ERROR,
+          '입력값을 확인해 주세요.',
+          {
+            fieldErrors: {
+              githubUsername: 'GitHub 로그인 계정의 ID를 확인할 수 없습니다.',
+            },
+          },
+        );
+      }
+      return { username, isVerifiedOwner: true };
+    }
+
+    const requested = requestedUsername?.trim() ?? '';
+    if (requested) {
+      const username = parseGithubUsername(requested);
+      if (!username) {
+        throw new AppError(
+          ErrorCode.VALIDATION_ERROR,
+          '입력값을 확인해 주세요.',
+          {
+            fieldErrors: {
+              githubUsername: 'GitHub 사용자 ID 형식을 확인해 주세요.',
+            },
+          },
+        );
+      }
+      return { username, isVerifiedOwner: false };
+    }
+
+    const username = parseGithubUsername(user.githubUsername);
+    if (!username) {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        '입력값을 확인해 주세요.',
+        {
+          fieldErrors: {
+            githubUsername: 'GitHub ID를 입력해 주세요.',
+          },
+        },
+      );
+    }
+    return { username, isVerifiedOwner: false };
+  }
+
+  private resolveUpdatedSourceUrl(
+    current: ExperienceRow,
+    requested: string | null | undefined,
+  ) {
+    if (current.sourceType === 'MANUAL') {
+      return requested === undefined ? current.sourceUrl : requested;
+    }
+    if (requested === undefined) return current.sourceUrl;
+    const next = requested?.trim() || null;
+    if (next !== (current.sourceUrl ?? null)) {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        '입력값을 확인해 주세요.',
+        {
+          fieldErrors: {
+            sourceUrl: '추출된 경험의 출처 URL은 변경할 수 없습니다.',
+          },
+        },
+      );
+    }
+    return current.sourceUrl;
+  }
+
+  private pickSuggestedTags(tagIds: string[], activeTags: TagRow[]) {
+    const allowed = new Map(activeTags.map((tag) => [tag.id, tag]));
+    const suggestedTags: TagRow[] = [];
+    for (const tagId of tagIds) {
+      const tag = allowed.get(tagId);
+      if (!tag || suggestedTags.some((item) => item.id === tag.id)) continue;
+      suggestedTags.push(tag);
+      if (
+        env.TAG_SUGGEST_LIMIT &&
+        suggestedTags.length >= env.TAG_SUGGEST_LIMIT
+      ) {
+        break;
+      }
+    }
+    return suggestedTags;
   }
 
   private parseStarChatMessages(messages: StarChatMessageInput[]) {

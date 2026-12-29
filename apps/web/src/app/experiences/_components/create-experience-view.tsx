@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, FileText, Folder, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,7 @@ import { graphqlClient } from '@/lib/graphql-client';
 import { queryKeys } from '@/lib/query-keys';
 import { buildNewExperienceHref, isInternalPath } from '../_lib/format';
 import { draftToWriteInput } from '../_lib/map';
-import { EMPTY_DRAFT, GITHUB_REVIEW_DRAFT } from '../_lib/mock-data';
+import { EMPTY_DRAFT } from '../_lib/mock-data';
 import { parseMethod } from '../_lib/preview';
 import { useExperienceStore } from '../_lib/store';
 import type {
@@ -71,7 +71,6 @@ const METHODS: {
 ];
 
 export function CreateExperienceView() {
-  const router = useRouter();
   const leave = useLeave();
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
@@ -81,7 +80,9 @@ export function CreateExperienceView() {
   const returnTo = searchParams.get('returnTo');
   const previewError = searchParams.get('error') === '1';
   const tagRecommendFail = searchParams.get('tagRecommend') === 'fail';
-  const { draft, setDraft, clearDraftIfSame } = useExperienceStore();
+  const session = searchParams.get('session');
+  const { draft, draftSession, setDraft, clearDraftIfSame } =
+    useExperienceStore();
   const [form, setForm] = useState<ExperienceDraft>(() => {
     if (previewError) {
       return {
@@ -90,19 +91,20 @@ export function CreateExperienceView() {
         periodEnd: '2026-11-30',
         roleTitle: '프론트엔드 개발',
         toolsAndSkillsText: 'React, TypeScript',
-        sourceType: 'GITHUB',
-        sourceUrl: GITHUB_REVIEW_DRAFT.sourceUrl,
       };
     }
-    if (reviewing && draft?.sourceType === METHOD_SOURCE[method]) return draft;
+    if (
+      reviewing &&
+      draft?.sourceType === METHOD_SOURCE[method] &&
+      (method !== 'github' || (Boolean(session) && draftSession === session))
+    ) {
+      return draft;
+    }
     if (reviewing && method === 'interview') {
       return { ...EMPTY_DRAFT, sourceType: 'INTERVIEW_CHAT' };
     }
     if (reviewing && method === 'github') {
-      return {
-        ...GITHUB_REVIEW_DRAFT,
-        githubDuplicate: searchParams.get('github') === 'duplicate',
-      };
+      return { ...EMPTY_DRAFT, sourceType: 'GITHUB' };
     }
     return { ...EMPTY_DRAFT };
   });
@@ -160,9 +162,15 @@ export function CreateExperienceView() {
     method === 'interview' &&
     form.sourceType === 'INTERVIEW_CHAT' &&
     !form.extractionToken;
+  const missingGithubDraft =
+    reviewing &&
+    method === 'github' &&
+    form.sourceType === 'GITHUB' &&
+    !form.extractionToken;
   const persistToApi =
     form.sourceType === 'MANUAL' ||
-    (form.sourceType === 'INTERVIEW_CHAT' && Boolean(form.extractionToken));
+    ((form.sourceType === 'INTERVIEW_CHAT' || form.sourceType === 'GITHUB') &&
+      Boolean(form.extractionToken));
   const dirty = useMemo(
     () =>
       !saved &&
@@ -207,9 +215,9 @@ export function CreateExperienceView() {
 
     if (!persistToApi) {
       setSaveError(
-        form.sourceType === 'INTERVIEW_CHAT'
-          ? '인터뷰 초안이 만료되었거나 없습니다. 인터뷰를 다시 진행해 주세요. 작성한 내용은 그대로 두었어요.'
-          : 'GitHub 추출 경험은 아직 저장할 수 없어요. 작성한 내용은 그대로 두었어요.',
+        form.sourceType === 'GITHUB'
+          ? 'GitHub 추출 초안이 만료되었거나 없습니다. 다시 추출해 주세요. 작성한 내용은 그대로 두었어요.'
+          : '인터뷰 초안이 만료되었거나 없습니다. 인터뷰를 다시 진행해 주세요. 작성한 내용은 그대로 두었어요.',
       );
       return;
     }
@@ -248,6 +256,54 @@ export function CreateExperienceView() {
 
   if (showInterview) return <InterviewPanel />;
   if (showGithub) return <GithubPanel />;
+  if (missingGithubDraft) {
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title="경험 등록·검수"
+          description="GitHub 추출 초안이 없거나 만료되었어요. 다시 추출하거나 직접 작성으로 이어서 저장할 수 있어요."
+          descriptionSize="small"
+        />
+        <InlineFeedback
+          variant="warning"
+          title="GitHub 추출 초안을 불러오지 못했어요"
+          description="페이지를 새로고침하면 검수 중인 초안이 사라질 수 있어요. 작성 중이던 내용이 있으면 직접 작성으로 옮겨 저장하세요."
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={() =>
+              leave(
+                buildNewExperienceHref(searchParams, {
+                  method: 'github',
+                  review: null,
+                }),
+              )
+            }
+          >
+            다시 추출하기
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setDraft({
+                ...form,
+                sourceType: 'MANUAL',
+                extractionToken: null,
+              });
+              leave(
+                buildNewExperienceHref(searchParams, {
+                  method: 'manual',
+                  review: '1',
+                }),
+              );
+            }}
+          >
+            직접 작성으로 전환
+          </Button>
+        </div>
+      </div>
+    );
+  }
   if (missingInterviewDraft) {
     return (
       <div className="space-y-4">
@@ -359,7 +415,8 @@ export function CreateExperienceView() {
           <InlineFeedback
             title={saveError}
             actions={
-              form.sourceType === 'INTERVIEW_CHAT' ? (
+              form.sourceType === 'INTERVIEW_CHAT' ||
+              form.sourceType === 'GITHUB' ? (
                 <button
                   type="button"
                   className="text-label text-brand-subtle-foreground"
@@ -391,7 +448,7 @@ export function CreateExperienceView() {
               </h2>
               <p className="text-label">
                 {githubReview
-                  ? '공개 저장소 · seojian-demo'
+                  ? form.sourceUrl || '공개 저장소'
                   : form.sourceType === 'INTERVIEW_CHAT'
                     ? '대화로 정리한 STAR 초안'
                     : '직접 입력한 STAR 경험'}
@@ -399,21 +456,21 @@ export function CreateExperienceView() {
               {githubReview && (
                 <>
                   <p className="text-body-small text-content-secondary">
-                    개인 PR·커밋을 확인한 뒤, 팀 작업과 구분해 필요한 내용을
-                    수정하세요.
+                    확인한 개인 PR {form.analyzedPrCount ?? 0}건 · 이슈{' '}
+                    {form.analyzedIssueCount ?? 0}건을 바탕으로 만들었어요. 팀
+                    작업과 구분해 필요한 내용을 수정하세요.
                   </p>
                   <button
                     type="button"
                     className="inline-flex items-center gap-1 text-label"
                     disabled={formLocked}
                     onClick={() => {
-                      setDraft(form);
-                      router.push(
+                      const nextSession = session || crypto.randomUUID();
+                      setDraft(form, nextSession);
+                      leave(
                         buildNewExperienceHref(searchParams, {
+                          session: nextSession,
                           method: 'github',
-                          github: form.githubDuplicate
-                            ? 'duplicate'
-                            : 'success',
                           review: null,
                         }),
                       );

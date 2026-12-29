@@ -49,6 +49,8 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
     vi.stubEnv('NODE_ENV', 'test');
     vi.stubEnv('WEB_URL', 'http://127.0.0.1:3000');
     vi.stubEnv('JWT_ACCESS_SECRET', 'zst58-api-test-only-secret-value-000');
+    vi.stubEnv('GITHUB_PR_FETCH_LIMIT', '50');
+    vi.stubEnv('GITHUB_ISSUE_FETCH_LIMIT', '50');
 
     pool = new Pool({ connectionString, connectionTimeoutMillis: 5000 });
     db = drizzle(pool, { schema });
@@ -487,5 +489,168 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
       },
     );
     expect(errorCode(linked)).toBe('VALIDATION_ERROR');
+  });
+
+  it('extracts a public GitHub repo, flags duplicates, and saves with the token', async () => {
+    await db
+      .update(users)
+      .set({ githubUsername: 'octocat' })
+      .where(inArray(users.id, [ownerId]));
+
+    const fetchMock = vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      if (url.includes('/repos/zest-demo/workspace-web/readme')) {
+        return new Response('# Demo', { status: 200 });
+      }
+      if (url.includes('/repos/zest-demo/workspace-web')) {
+        return new Response(
+          JSON.stringify({
+            private: false,
+            description: 'demo',
+            language: 'TypeScript',
+            topics: [],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.includes('/search/issues') && url.includes('type%3Apr')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                number: 24,
+                title: '오류 처리',
+                body: '통합',
+                pull_request: {},
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.includes('/search/issues')) {
+        return new Response(JSON.stringify({ items: [] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.includes('/repos/zest-demo/missing')) {
+        return new Response(JSON.stringify({ message: 'Not Found' }), {
+          status: 404,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 500 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const extracted = await gql(
+        `mutation ($input: ExtractGithubExperienceInput!) {
+          extractGithubExperience(input: $input) {
+            extractionToken
+            isDuplicateRepo
+            existingExperienceId
+            remainingAiQuota
+            sourceMetadata { githubAuthor isVerifiedOwner analyzedPrCount analyzedIssueCount }
+            draft { title situation task action result }
+            suggestedTags { id }
+          }
+        }`,
+        {
+          input: {
+            repoUrl: 'https://github.com/zest-demo/workspace-web',
+          },
+        },
+      );
+      expect(extracted.errors).toBeUndefined();
+      expect(extracted.data.extractGithubExperience).toMatchObject({
+        isDuplicateRepo: false,
+        existingExperienceId: null,
+        sourceMetadata: {
+          githubAuthor: 'octocat',
+          isVerifiedOwner: false,
+          analyzedPrCount: 1,
+          analyzedIssueCount: 0,
+        },
+      });
+
+      const extractionToken = extracted.data.extractGithubExperience
+        .extractionToken as string;
+      const draft = extracted.data.extractGithubExperience.draft as {
+        title: string;
+        situation: string;
+        task: string;
+        action: string;
+        result: string;
+      };
+
+      const saved = await gql(
+        `mutation ($input: CreateExperienceInput!, $extractionToken: String) {
+          createExperience(input: $input, extractionToken: $extractionToken) {
+            id sourceType sourceUrl
+            sourceMetadata { githubAuthor analyzedPrCount }
+          }
+        }`,
+        {
+          extractionToken,
+          input: {
+            ...createInput(),
+            title: draft.title,
+            situation: draft.situation,
+            task: draft.task,
+            action: draft.action,
+            result: draft.result,
+            sourceUrl: 'https://github.com/other/repo',
+          },
+        },
+      );
+      expect(saved.errors).toBeUndefined();
+      expect(saved.data.createExperience).toMatchObject({
+        sourceType: 'GITHUB',
+        sourceUrl: 'https://github.com/zest-demo/workspace-web',
+        sourceMetadata: { githubAuthor: 'octocat', analyzedPrCount: 1 },
+      });
+
+      const duplicate = await gql(
+        `mutation ($input: ExtractGithubExperienceInput!) {
+          extractGithubExperience(input: $input) {
+            isDuplicateRepo
+            existingExperienceId
+            extractionToken
+          }
+        }`,
+        {
+          input: {
+            repoUrl: 'https://github.com/zest-demo/workspace-web',
+          },
+        },
+      );
+      expect(duplicate.errors).toBeUndefined();
+      expect(duplicate.data.extractGithubExperience).toMatchObject({
+        isDuplicateRepo: true,
+        existingExperienceId: saved.data.createExperience.id,
+      });
+
+      const missing = await gql(
+        `mutation ($input: ExtractGithubExperienceInput!) {
+          extractGithubExperience(input: $input) { extractionToken }
+        }`,
+        {
+          input: { repoUrl: 'https://github.com/zest-demo/missing' },
+        },
+      );
+      expect(errorCode(missing)).toBe('GITHUB_ACCESS_DENIED');
+
+      const forged = await gql(
+        `mutation ($input: CreateExperienceInput!, $extractionToken: String) {
+          createExperience(input: $input, extractionToken: $extractionToken) { id }
+        }`,
+        { input: createInput(), extractionToken: 'forged-github-token' },
+      );
+      expect(errorCode(forged)).toBe('VALIDATION_ERROR');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

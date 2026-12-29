@@ -11,6 +11,36 @@ export const CreateExperienceMutation = graphql(`
   }
 `);
 
+export const ExtractGithubExperienceMutation = graphql(`
+  mutation ExtractGithubExperience($input: ExtractGithubExperienceInput!) {
+    extractGithubExperience(input: $input) {
+      extractionToken
+      isDuplicateRepo
+      existingExperienceId
+      remainingAiQuota
+      sourceUrl
+      sourceMetadata {
+        githubAuthor
+        isVerifiedOwner
+        analyzedPrCount
+        analyzedIssueCount
+      }
+      suggestedTags {
+        ...TagFields
+      }
+      draft {
+        title
+        roleTitle
+        toolsAndSkills
+        situation
+        task
+        action
+        result
+      }
+    }
+  }
+`);
+
 export const ChatStarInterviewMutation = graphql(`
   mutation ChatStarInterview($input: StarInterviewChatInput!) {
     chatStarInterview(input: $input) {
