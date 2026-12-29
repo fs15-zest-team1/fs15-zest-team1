@@ -1,6 +1,7 @@
 export const queryKeys = {
   health: ['health'] as const,
   me: ['me'] as const,
+  jobViewer: ['me', 'job-viewer'] as const,
   applications: ['applications'] as const,
   application: (id: string) => ['applications', 'detail', id] as const,
   jobPosting: (appId: string) =>

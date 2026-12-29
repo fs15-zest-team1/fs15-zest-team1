@@ -23,6 +23,8 @@ test.beforeEach(async ({ page }) => {
         },
       });
     const reply = (data: object) => route.fulfill({ headers, json: { data } });
+    if (query.includes('query JobViewer'))
+      return reply({ me: { role: 'USER' } });
     if (query.includes('mutation ExtractJobUrl')) {
       const duplicate = variables.url === duplicateUrl;
       if (!duplicate && variables.url !== exampleUrl)
@@ -40,11 +42,13 @@ test.beforeEach(async ({ page }) => {
     if (query.includes('mutation ParseJob')) {
       const text = variables.rawContent;
       if (text === '직접 입력한 원문') return fail('AI_UPSTREAM_ERROR');
-      const deadlineAt = text.includes('2028-02-29')
-        ? await page.evaluate(() => new Date(2028, 1, 29, 18).toISOString())
-        : text.includes('2027-02-30')
-          ? null
-          : '2027-01-20T09:00:00.000Z';
+      const deadlineAt = text.includes('2028-11-05')
+        ? '2028-11-05T06:30:47.123Z'
+        : text.includes('2028-02-29')
+          ? await page.evaluate(() => new Date(2028, 1, 29, 18).toISOString())
+          : text.includes('2027-02-30')
+            ? null
+            : '2027-01-20T09:00:00.000Z';
       return reply({
         parseJobPosting: {
           draft: {
@@ -217,40 +221,53 @@ test('마감 일시 일부만 입력하면 저장을 막고 수정 후 다시 �
   await expect(page.getByRole('heading', { name: '검수 완료' })).toBeVisible();
 });
 
-for (const direction of ['back', 'forward'] as const) {
-  test(`검수 중 기록 이동(${direction})을 취소하면 입력을 보존하고 확인하면 목적지로 이동한다`, async ({
-    page,
-  }) => {
-    await page.evaluate(() => {
-      history.pushState(null, '', '?step=review');
-      history.pushState(null, '', '?step=next');
-      history.back();
+for (const legacy of [false, true]) {
+  for (const direction of ['back', 'forward'] as const) {
+    test(`검수 중 기록 이동(${direction}, ${legacy ? 'History' : 'Navigation'})을 취소하면 입력을 보존하고 확인하면 목적지로 이동한다`, async ({
+      page,
+    }) => {
+      if (legacy) {
+        await page.addInitScript(() =>
+          Object.defineProperty(window, 'navigation', { value: undefined }),
+        );
+        await page.reload();
+        await expect(
+          page.getByRole('heading', { name: '공고 등록' }),
+        ).toBeVisible();
+      }
+      await page.evaluate(() => {
+        history.pushState(null, '', '?step=review');
+        history.pushState(null, '', '?step=next');
+        history.back();
+      });
+      await expect(page).toHaveURL(/\?step=review$/);
+      const length = await page.evaluate(() => history.length);
+      await page.getByRole('button', { name: '수동 등록' }).click();
+      const company = page.getByRole('textbox', { name: '기업명' });
+      await company.fill('검수 중인 회사');
+      // Browser history traversals only complete once the user allows navigation.
+      const move = () =>
+        direction === 'back' ? page.goBack() : page.goForward();
+      const first = move();
+      await page
+        .getByRole('button', { name: '계속 검수하기' })
+        .click({ timeout: 4000 });
+      await expect(page).toHaveURL(/\?step=review$/);
+      await expect(company).toHaveValue('검수 중인 회사');
+      expect(await page.evaluate(() => history.length)).toBe(length);
+      const second = move();
+      await page
+        .getByRole('button', { name: '나가기', exact: true })
+        .click({ timeout: 4000 });
+      await Promise.all([first, second]);
+      await expect(page).toHaveURL(
+        direction === 'back' ? /\/applications\/new$/ : /\?step=next$/,
+      );
+      await expect(
+        page.getByRole('heading', { name: '공고 등록' }),
+      ).toBeVisible();
     });
-    await expect(page).toHaveURL(/\?step=review$/);
-    await page.getByRole('button', { name: '수동 등록' }).click();
-    const company = page.getByRole('textbox', { name: '기업명' });
-    await company.fill('검수 중인 회사');
-    // Browser history traversals only complete once the user allows navigation.
-    const move = () =>
-      direction === 'back' ? page.goBack() : page.goForward();
-    const first = move();
-    await page
-      .getByRole('button', { name: '계속 검수하기' })
-      .click({ timeout: 4000 });
-    await expect(page).toHaveURL(/\?step=review$/);
-    await expect(company).toHaveValue('검수 중인 회사');
-    const second = move();
-    await page
-      .getByRole('button', { name: '나가기', exact: true })
-      .click({ timeout: 4000 });
-    await Promise.all([first, second]);
-    await expect(page).toHaveURL(
-      direction === 'back' ? /\/applications\/new$/ : /\?step=next$/,
-    );
-    await expect(
-      page.getByRole('heading', { name: '공고 등록' }),
-    ).toBeVisible();
-  });
+  }
 }
 
 test('윤년 마감 일시는 기기 시간대 기준으로 검수하고 저장한다', async ({
@@ -347,7 +364,7 @@ test('저장 실패 시 같은 내용만 같은 키로 재전송한다', async (
     requests.push(
       route.request().postDataJSON().variables.input.clientRequestId,
     );
-    if (requests.length === 3) return route.fallback();
+    if (requests.length === 4) return route.fallback();
     return route.fulfill({ headers: corsHeaders, status: 503, body: 'error' });
   });
   await page.getByRole('textbox', { name: '채용 공고 URL' }).fill(exampleUrl);
@@ -360,9 +377,76 @@ test('저장 실패 시 같은 내용만 같은 키로 재전송한다', async (
     await expect.poll(() => requests.length).toBe(i + 1);
     await expect(page.getByText(/저장 결과를 확인하지/)).toBeVisible();
   }
-  await page.getByRole('textbox', { name: '기업명' }).fill('변경 후');
+  const company = page.getByRole('textbox', { name: '기업명' });
+  await company.fill('변경 후');
+  await company.fill('오솔지도  ');
+  await save.click();
+  await expect(page.getByText(/저장 결과를 확인하지/)).toBeVisible();
+  await company.fill('변경 후');
   await save.click();
   await expect(page.getByRole('heading', { name: '검수 완료' })).toBeVisible();
   expect(requests[1]).toBe(requests[0]);
-  expect(requests[2]).not.toBe(requests[0]);
+  expect(requests[2]).toBe(requests[0]);
+  expect(requests[3]).not.toBe(requests[0]);
+});
+
+test.describe('일광 절약 시간 종료 시각', () => {
+  test.use({ timezoneId: 'America/New_York' });
+  test('다른 항목만 편집하면 중복되는 현지 시각의 원래 초와 오프셋을 보존한다', async ({
+    page,
+  }) => {
+    await page.getByRole('button', { name: '본문 붙여넣기' }).click();
+    await page
+      .getByRole('textbox', { name: '공고 본문' })
+      .fill('2028-11-05 마감');
+    await page.getByRole('checkbox', { name: /외부 AI/ }).check();
+    await page.getByRole('button', { name: 'AI 분석하기' }).click();
+    await expect(page.getByLabel('마감 일시 (선택)')).toHaveValue(
+      '2028-11-05T01:30',
+    );
+    await page.getByRole('textbox', { name: '기업명' }).fill('변경한 회사');
+    await page.getByRole('button', { name: '검수 완료 및 저장' }).click();
+    await expect(
+      page.getByRole('heading', { name: '검수 완료' }),
+    ).toBeVisible();
+    expect(saved[0].deadlineAt).toBe('2028-11-05T06:30:47.123Z');
+  });
+});
+
+test('최신 동의가 확인되면 원문과 URL을 바꾸지 않고 같은 분석을 재시도한다', async ({
+  page,
+}) => {
+  const attempts: unknown[] = [];
+  await page.route('**/graphql', async (route) => {
+    if (!route.request().postData()?.includes('mutation ParseJob'))
+      return route.fallback();
+    attempts.push(route.request().postDataJSON().variables);
+    if (attempts.length > 1) return route.fallback();
+    return route.fulfill({
+      headers: corsHeaders,
+      json: {
+        errors: [
+          { message: '동의 필요', extensions: { code: 'AI_CONSENT_REQUIRED' } },
+        ],
+      },
+    });
+  });
+  await page.getByRole('textbox', { name: '채용 공고 URL' }).fill(exampleUrl);
+  await page.getByRole('button', { name: '공고 불러오기' }).click();
+  await page.getByRole('checkbox', { name: /외부 AI/ }).check();
+  await page.getByRole('button', { name: 'AI 분석하기' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('최신 AI 이용 동의');
+  await dialog
+    .getByRole('button', { name: '동의 상태 다시 확인하고 분석' })
+    .click();
+  await expect(page.getByRole('textbox', { name: '기업명' })).toHaveValue(
+    '오솔지도',
+  );
+  expect(attempts).toEqual(
+    Array(2).fill({
+      rawContent: '오솔지도 프론트엔드 개발',
+      sourceUrl: exampleUrl,
+    }),
+  );
 });

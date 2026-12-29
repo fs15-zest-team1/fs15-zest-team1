@@ -73,6 +73,7 @@ test('미동의 회원은 외부 AI 호출 없이 입력한 본문으로 검수�
   await page.getByRole('checkbox', { name: /외부 AI/ }).check();
   await page.getByRole('button', { name: 'AI 분석하기' }).click();
   await expect(page.getByText(/최신 AI 이용 동의/)).toBeVisible();
+  await page.getByRole('button', { name: '직접 입력하기' }).click();
   await expect(text).toHaveValue('QA 엔지니어를 채용합니다.');
   await expect(page.getByRole('textbox', { name: '기업명' })).toBeEditable();
 });

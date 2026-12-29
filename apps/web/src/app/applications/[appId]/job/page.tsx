@@ -3,6 +3,8 @@ import type { Metadata } from 'next';
 import { MemberShell } from '@/components/layout/member-shell';
 import { Breadcrumb } from '@/components/layout/breadcrumb';
 import { JobDetail } from './job-detail';
+import { JobAccess } from '../../new/job-access';
+import { JobDetailSkeleton } from './job-detail-skeleton';
 
 export const metadata: Metadata = { title: '공고 상세 · Zest' };
 
@@ -26,9 +28,11 @@ export default function Page({
         />
       }
     >
-      <Suspense fallback={<p role="status">공고를 불러오고 있어요.</p>}>
-        <Content params={params} />
-      </Suspense>
+      <JobAccess pending={<JobDetailSkeleton />}>
+        <Suspense fallback={<JobDetailSkeleton />}>
+          <Content params={params} />
+        </Suspense>
+      </JobAccess>
     </MemberShell>
   );
 }

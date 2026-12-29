@@ -14,6 +14,7 @@ import { TypedDocumentNode as DocumentNode } from '@graphql-typed-document-node/
  * Learn more about it here: https://the-guild.dev/graphql/codegen/plugins/presets/preset-client#reducing-bundle-size
  */
 type Documents = {
+    "\n  query JobViewer {\n    me {\n      role\n    }\n  }\n": typeof types.JobViewerDocument,
     "\n  mutation ExtractJobUrl($url: String!) {\n    extractJobPostingUrl(url: $url) {\n      url\n      extractedText\n      characterCount\n      isDuplicateUrl\n      existingApplicationId\n    }\n  }\n": typeof types.ExtractJobUrlDocument,
     "\n  mutation ParseJob($rawContent: String!, $sourceUrl: String) {\n    parseJobPosting(rawContent: $rawContent, sourceUrl: $sourceUrl) {\n      draft {\n        companyName\n        positionTitle\n        roleCategory\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n        deadlineAt\n      }\n      isDuplicateUrl\n      existingApplicationId\n      remainingAiQuota\n    }\n  }\n": typeof types.ParseJobDocument,
     "\n  mutation CreateJob($input: CreateJobPostingInput!) {\n    createJobPosting(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateJobDocument,
@@ -45,6 +46,7 @@ type Documents = {
     "\n  query Health {\n    health\n  }\n": typeof types.HealthDocument,
 };
 const documents: Documents = {
+    "\n  query JobViewer {\n    me {\n      role\n    }\n  }\n": types.JobViewerDocument,
     "\n  mutation ExtractJobUrl($url: String!) {\n    extractJobPostingUrl(url: $url) {\n      url\n      extractedText\n      characterCount\n      isDuplicateUrl\n      existingApplicationId\n    }\n  }\n": types.ExtractJobUrlDocument,
     "\n  mutation ParseJob($rawContent: String!, $sourceUrl: String) {\n    parseJobPosting(rawContent: $rawContent, sourceUrl: $sourceUrl) {\n      draft {\n        companyName\n        positionTitle\n        roleCategory\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n        deadlineAt\n      }\n      isDuplicateUrl\n      existingApplicationId\n      remainingAiQuota\n    }\n  }\n": types.ParseJobDocument,
     "\n  mutation CreateJob($input: CreateJobPostingInput!) {\n    createJobPosting(input: $input) {\n      id\n    }\n  }\n": types.CreateJobDocument,
@@ -90,6 +92,10 @@ const documents: Documents = {
  */
 export function graphql(source: string): unknown;
 
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query JobViewer {\n    me {\n      role\n    }\n  }\n"): (typeof documents)["\n  query JobViewer {\n    me {\n      role\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

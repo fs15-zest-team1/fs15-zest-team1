@@ -38,7 +38,9 @@ export function emptyDraft(rawContent = '', sourceUrl = '') {
     preferredQualifications: '',
   };
 }
-export type Draft = ReturnType<typeof emptyDraft>;
+export type Draft = ReturnType<typeof emptyDraft> & {
+  originalDeadline?: { local: string; iso: string };
+};
 
 // Date가 2월 30일 같은 입력을 다음 달로 자동 보정해도 원문과 다르면 거절한다.
 export function localDeadline(value: string) {
@@ -109,7 +111,11 @@ export function reviewedJob(draft: Draft) {
     ...job,
     rawContent: draft.rawContent,
     sourceUrl: draft.sourceUrl.trim() || null,
-    deadlineAt: deadline?.toISOString() ?? null,
+    // datetime-local omits seconds and cannot distinguish a repeated DST hour.
+    deadlineAt:
+      draft.originalDeadline?.local === draft.deadline
+        ? draft.originalDeadline.iso
+        : (deadline?.toISOString() ?? null),
   };
 }
 
@@ -118,19 +124,21 @@ export function toDraft(
   rawContent: string,
   sourceUrl?: string | null,
 ): Draft {
-  const draft = emptyDraft(rawContent, sourceUrl ?? '');
+  const draft: Draft = emptyDraft(rawContent, sourceUrl ?? '');
   draft.companyName = job.companyName;
   draft.positionTitle = job.positionTitle;
   draft.roleCategory = job.roleCategory;
   for (const key of sectionKeys) draft[key] = job[key].join('\n');
   if (typeof job.deadlineAt === 'string') {
     const date = new Date(job.deadlineAt);
-    if (Number.isFinite(date.getTime()))
+    if (Number.isFinite(date.getTime())) {
       draft.deadline = new Date(
         date.getTime() - date.getTimezoneOffset() * 60000,
       )
         .toISOString()
         .slice(0, 16);
+      draft.originalDeadline = { local: draft.deadline, iso: job.deadlineAt };
+    }
   }
   return draft;
 }

@@ -13,6 +13,8 @@ import { graphqlClient } from '@/lib/graphql-client';
 import { queryKeys } from '@/lib/query-keys';
 import { DeleteJob, GetJob, UpdateJob } from '../../new/job-operations';
 import { jobError } from '../../new/job-errors';
+import { JobForbidden } from '../../new/job-access';
+import { JobDetailSkeleton } from './job-detail-skeleton';
 import { ReviewForm } from '../../new/review-form';
 import {
   roles,
@@ -105,12 +107,13 @@ export function JobDetail({ appId }: { appId: string }) {
     ? jobError(save.error, '수정하지 못했어요. 다시 시도해 주세요.')
     : undefined;
   const error = jobError(query.error, '공고를 불러오지 못했어요.');
-  const missing = ['NOT_FOUND', 'FORBIDDEN', 'UNAUTHENTICATED'].includes(
-    String(error.code),
-  );
+  const missing = error.code === 'NOT_FOUND';
+  if (error.code === 'FORBIDDEN') return <JobForbidden />;
+  if (error.code === 'UNAUTHENTICATED')
+    return <InlineFeedback variant="error" title="로그인이 필요해요." />;
   if (remove.isSuccess)
     return <p role="status">공고를 삭제했어요. 지원함으로 이동합니다.</p>;
-  if (query.isPending) return <p role="status">공고를 불러오고 있어요.</p>;
+  if (query.isPending) return <JobDetailSkeleton />;
   if (!query.data || missing)
     return (
       <InlineFeedback

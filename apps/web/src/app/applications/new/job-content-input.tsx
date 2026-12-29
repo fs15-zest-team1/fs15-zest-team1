@@ -181,7 +181,7 @@ export function JobContentInput({
             />
           )}
           <Checkbox
-            label="공고 본문을 외부 AI에 보내 분석하는 데 동의합니다. 개인정보는 미리 지워 주세요."
+            label="이번 공고 본문을 외부 AI에 보내 분석하는 데 동의합니다. 개인정보는 미리 지워 주세요."
             checked={consent}
             onChange={(e) => setConsent(e.target.checked)}
           />

@@ -5,10 +5,40 @@ import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogAction } from '@/components/ui/dialog';
 type Exit = { back: true } | { href: string } | { resume: () => void };
 
+function entryIndex(): number | undefined {
+  return window.navigation?.currentEntry?.index ?? history.state?.zestJobIndex;
+}
+
+// Legacy popstate has no direction. Number same-document entries from the
+// moment this page opens, including entries created before editing starts.
+function trackLegacyEntries() {
+  if (window.navigation?.currentEntry) return;
+  const { pushState, replaceState } = history;
+  const push: History['pushState'] = (state, title, url) =>
+    pushState.call(
+      history,
+      { ...state, zestJobIndex: (entryIndex() ?? 0) + 1 },
+      title,
+      url,
+    );
+  const replace: History['replaceState'] = (state, title, url) =>
+    replaceState.call(
+      history,
+      { ...state, zestJobIndex: entryIndex() ?? 0 },
+      title,
+      url,
+    );
+  replace(history.state, '');
+  history.pushState = push;
+  history.replaceState = replace;
+  return () => {
+    if (history.pushState === push) history.pushState = pushState;
+    if (history.replaceState === replace) history.replaceState = replaceState;
+  };
+}
+
 function guardHistory(requestExit: (resume: () => void) => void) {
-  const reviewIndex = window.navigation?.currentEntry?.index;
-  const reviewUrl = location.href;
-  const reviewState = history.state;
+  const reviewIndex = entryIndex() ?? 0;
   let pendingDelta = 0;
   function interceptTraversal(event: NavigateEvent) {
     if (
@@ -29,20 +59,15 @@ function guardHistory(requestExit: (resume: () => void) => void) {
     // popstate fires after traversal. Restore the review entry before the
     // App Router renders the destination, preserving the forward stack.
     event.stopImmediatePropagation();
-    const index = window.navigation?.currentEntry?.index;
-    if (reviewIndex !== undefined && index !== undefined) {
-      if (index !== reviewIndex) {
-        pendingDelta = index - reviewIndex;
-        history.go(-pendingDelta);
-        return;
-      }
-      if (!pendingDelta) return;
-    } else {
-      // Older browsers expose no entry index. Keep the destination directly
-      // behind the restored review so confirmation can still reach it.
-      history.pushState(reviewState, '', reviewUrl);
-      pendingDelta = -1;
+    const index = entryIndex();
+    if (index !== reviewIndex) {
+      // An unmarked entry predates this page. Never push a duplicate review
+      // entry here, which would truncate the user's forward history.
+      pendingDelta = index === undefined ? -1 : index - reviewIndex;
+      history.go(-pendingDelta);
+      return;
     }
+    if (!pendingDelta) return;
     const delta = pendingDelta;
     pendingDelta = 0;
     requestExit(() => {
@@ -66,6 +91,7 @@ export function useReviewExit(
 ) {
   const router = useRouter();
   const [exit, setExit] = useState<Exit>();
+  useEffect(trackLegacyEntries, []);
   useEffect(() => {
     if (!reviewing) return;
     function warn(event: BeforeUnloadEvent) {

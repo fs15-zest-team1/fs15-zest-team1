@@ -1,5 +1,13 @@
 import { graphql } from '@/gql';
 
+export const JobViewer = graphql(`
+  query JobViewer {
+    me {
+      role
+    }
+  }
+`);
+
 export const ExtractJobUrl = graphql(`
   mutation ExtractJobUrl($url: String!) {
     extractJobPostingUrl(url: $url) {
