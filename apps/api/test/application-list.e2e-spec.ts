@@ -377,6 +377,7 @@ describe.skipIf(!connectionString)('Application list and stats API', () => {
       .where(eq(jobPostings.id, row.jobPostingId));
 
     expect(await listIds()).toEqual([kept]);
+    expect((await gql(STATS)).data.applicationStats.totalCount).toBe(1);
   });
 
   it('rejects anonymous and admin access', async () => {

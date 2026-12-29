@@ -127,6 +127,14 @@ export class ApplicationRepository {
     return this.db
       .select({ status: applications.currentStatus, count: count() })
       .from(applications)
+      .innerJoin(
+        jobPostings,
+        and(
+          eq(jobPostings.id, applications.jobPostingId),
+          eq(jobPostings.userId, applications.userId),
+          isNull(jobPostings.deletedAt),
+        ),
+      )
       .where(
         and(eq(applications.userId, userId), isNull(applications.deletedAt)),
       )

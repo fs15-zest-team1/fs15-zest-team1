@@ -2,6 +2,7 @@ import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo';
 import { Module } from '@nestjs/common';
 import { ApplicationModule } from './application/application.module.js';
+import { ApplicationDeletionModule } from './application-deletion/application-deletion.module.js';
 import { CoverLetterModule } from './cover-letter/cover-letter.module.js';
 import { ExperienceModule } from './experience/experience.module.js';
 import { HealthResolver } from './health.resolver.js';
@@ -23,6 +24,7 @@ import { OAuthModule } from './auth/oauth.module.js';
     DbModule,
     UserModule,
     ApplicationModule,
+    ApplicationDeletionModule,
     CoverLetterModule,
     ExperienceModule,
     ScheduleModule,
