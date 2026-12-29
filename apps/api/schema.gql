@@ -80,6 +80,30 @@ enum CompetencyAxis {
   PROBLEM_ANALYSIS
 }
 
+type CoverLetter {
+  applicationId: ID!
+  charCountWithSpaces: Int!
+  charCountWithoutSpaces: Int!
+  charLimit: Int!
+  content: String!
+  createdAt: DateTime!
+  generationCount: Int!
+  id: ID!
+  includeSpaces: Boolean!
+  isAiDraft: Boolean!
+  nextCitationNumber: Int!
+  questionOrder: Int!
+  questionText: String!
+  updatedAt: DateTime!
+}
+
+input CreateCoverLetterInput {
+  charLimit: Int = 700
+  includeSpaces: Boolean = true
+  questionOrder: Int
+  questionText: String!
+}
+
 input CreateExperienceInput {
   action: String!
   connectCoverLetterId: ID
@@ -200,13 +224,16 @@ enum JobRoleCategory {
 }
 
 type Mutation {
+  createCoverLetter(applicationId: ID!, input: CreateCoverLetterInput!): CoverLetter!
   createExperience(extractionToken: String, input: CreateExperienceInput!): Experience!
   createSchedule(applicationId: ID!, input: CreateScheduleInput!): ApplicationSchedule!
+  deleteCoverLetter(id: ID!): Boolean!
   deleteExperience(id: ID!): Boolean!
   deleteSchedule(id: ID!): Boolean!
   suggestExperienceTags(input: SuggestExperienceTagsInput!): SuggestExperienceTagsPayload!
   transitionApplicationStatus(id: ID!, memo: String, toStatus: ApplicationStatus!): Application!
   updateApplicationNotes(id: ID!, notes: String): Application!
+  updateCoverLetter(id: ID!, input: UpdateCoverLetterInput!): CoverLetter!
   updateExperience(id: ID!, input: UpdateExperienceInput!): Experience!
   updateProfile(input: UpdateProfileInput!): User!
   updateSchedule(id: ID!, input: UpdateScheduleInput!): ApplicationSchedule!
@@ -227,6 +254,8 @@ type Query {
   application(id: ID!): Application!
   applicationStats: ApplicationStats!
   applications(filter: ApplicationFilterInput): [Application!]!
+  coverLetter(id: ID!): CoverLetter!
+  coverLetters(applicationId: ID!): [CoverLetter!]!
   dashboardSummary: DashboardSummary!
   devToken(role: String!, userId: String!): String!
   experience(id: ID!): Experience!
@@ -279,6 +308,15 @@ type Tag {
   isActive: Boolean!
   name: String!
   targetCategory: JobRoleCategory
+}
+
+input UpdateCoverLetterInput {
+  charLimit: Int
+  content: String
+  includeSpaces: Boolean
+  isAiDraft: Boolean
+  questionOrder: Int
+  questionText: String
 }
 
 input UpdateExperienceInput {
