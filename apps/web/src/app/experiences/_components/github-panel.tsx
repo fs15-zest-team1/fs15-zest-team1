@@ -284,7 +284,7 @@ function GithubPanelContent({
 
   function continueReview(duplicate: boolean) {
     if (!result) return;
-    const nextSession = session ?? crypto.randomUUID();
+    const nextSession = session || crypto.randomUUID();
     const nextDraft = {
       ...result.draft,
       githubDuplicate: duplicate,

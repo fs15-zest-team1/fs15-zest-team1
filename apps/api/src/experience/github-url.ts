@@ -39,6 +39,12 @@ export function parseGithubRepoUrl(raw: string): GithubRepoRef | null {
 
 export function parseGithubUsername(raw: string | null | undefined) {
   const username = raw?.trim() ?? '';
-  if (!username || !GITHUB_USERNAME_PATTERN.test(username)) return null;
+  if (
+    !username ||
+    username.length > 39 ||
+    !GITHUB_USERNAME_PATTERN.test(username)
+  ) {
+    return null;
+  }
   return username;
 }

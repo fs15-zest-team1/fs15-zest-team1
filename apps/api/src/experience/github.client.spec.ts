@@ -199,6 +199,35 @@ describe('GithubClient', () => {
     });
   });
 
+  it('응답 본문 읽기 실패는 GitHub 연결 실패로 처리한다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        const stream = new ReadableStream({
+          start(controller) {
+            controller.error(new TypeError('body failed'));
+          },
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }),
+    );
+    await expect(
+      client.collectPublicContribution({
+        owner: 'zest-demo',
+        repo: 'workspace-web',
+        username: 'octocat',
+        prLimit: 15,
+        issueLimit: 15,
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'GITHUB_ACCESS_DENIED' },
+      message: 'GitHub에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+    });
+  });
+
   it('Rate Limit 응답은 접근 거절로 처리한다', async () => {
     vi.stubGlobal(
       'fetch',

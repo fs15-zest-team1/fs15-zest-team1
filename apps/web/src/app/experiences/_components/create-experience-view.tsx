@@ -465,7 +465,7 @@ export function CreateExperienceView() {
                     className="inline-flex items-center gap-1 text-label"
                     disabled={formLocked}
                     onClick={() => {
-                      const nextSession = session ?? crypto.randomUUID();
+                      const nextSession = session || crypto.randomUUID();
                       setDraft(form, nextSession);
                       leave(
                         buildNewExperienceHref(searchParams, {

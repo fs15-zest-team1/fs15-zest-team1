@@ -129,7 +129,7 @@ export class GithubClient {
     );
     if (response.status === 404) return null;
     this.assertOk(response);
-    const text = (await response.text()).trim();
+    const text = (await this.readText(response)).trim();
     if (!text) return null;
     return this.clipText(text, README_CHAR_LIMIT);
   }
@@ -153,7 +153,7 @@ export class GithubClient {
     }
     if (response.status === 404) return [];
     this.assertOk(response);
-    const payload = (await response.json()) as GithubSearchResponse;
+    const payload = await this.readJson<GithubSearchResponse>(response);
     const items = payload?.items ?? [];
     return items
       .filter((item) =>
@@ -187,7 +187,7 @@ export class GithubClient {
     const response = await this.request(path);
     if (response.status === 404) return null;
     this.assertOk(response);
-    return (await response.json()) as T;
+    return this.readJson<T>(response);
   }
 
   private async request(
@@ -208,6 +208,26 @@ export class GithubClient {
         headers,
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
+    } catch {
+      throw this.denied(
+        'GitHub에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+      );
+    }
+  }
+
+  private async readText(response: Response) {
+    try {
+      return await response.text();
+    } catch {
+      throw this.denied(
+        'GitHub에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+      );
+    }
+  }
+
+  private async readJson<T>(response: Response): Promise<T> {
+    try {
+      return (await response.json()) as T;
     } catch {
       throw this.denied(
         'GitHub에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',

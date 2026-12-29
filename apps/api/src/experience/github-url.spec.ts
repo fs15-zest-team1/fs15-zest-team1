@@ -37,5 +37,7 @@ describe('parseGithubUsername', () => {
     expect(parseGithubUsername(' octocat ')).toBe('octocat');
     expect(parseGithubUsername('bad_id')).toBe(null);
     expect(parseGithubUsername('')).toBe(null);
+    expect(parseGithubUsername('a'.repeat(39))).toBe('a'.repeat(39));
+    expect(parseGithubUsername(`${'a-'.repeat(20)}a`)).toBe(null);
   });
 });
