@@ -379,11 +379,18 @@ test('상태 변경이 서버 오류로 끝나면 지원 건을 다시 읽는다
 });
 
 test('지원 건을 삭제하면 지원함으로 돌아간다', async ({ page }) => {
-  const calls = await mock(page, (operation) =>
-    operation === 'DeleteApplication'
-      ? { data: { deleteApplication: true } }
-      : { data: { application: application() } },
-  );
+  const calls = await mock(page, (operation) => {
+    if (operation === 'DeleteApplication')
+      return { data: { deleteApplication: true } };
+    if (operation === 'Applications')
+      return {
+        data: {
+          applications: [],
+          applicationStats: { byStatus: [] },
+        },
+      };
+    return { data: { application: application() } };
+  });
   await page.goto(`/applications/${id}`);
   await page.getByRole('button', { name: '삭제', exact: true }).click();
   await page
@@ -392,6 +399,9 @@ test('지원 건을 삭제하면 지원함으로 돌아간다', async ({ page })
     .click();
 
   await expect(page).toHaveURL(/\/applications$/);
+  await expect(
+    page.getByRole('button', { name: '공고 탐색 (준비 중)' }),
+  ).toBeVisible();
   expect(
     calls.filter((call) => call.operation === 'DeleteApplication'),
   ).toEqual([{ operation: 'DeleteApplication', variables: { id } }]);
@@ -412,4 +422,36 @@ test('삭제하지 못하면 상세에 남아 사유를 보여 준다', async ({
 
   await expect(page.getByText(/삭제하지 못했어요/)).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/applications/${id}$`));
+});
+
+test('삭제 중에 다른 화면으로 가면 지원함으로 끌고 오지 않는다', async ({
+  page,
+}) => {
+  await mock(page, (operation) => {
+    if (operation === 'DeleteApplication')
+      return { data: { deleteApplication: true } };
+    return { data: { application: application() } };
+  });
+  let respond = () => {};
+  const held = new Promise<void>((resolve) => (respond = resolve));
+  await page.route('**/graphql', async (route) => {
+    if (route.request().postData()?.includes('mutation DeleteApplication'))
+      await held;
+    await route.fallback();
+  });
+  await page.goto(`/applications/${id}`);
+  await page.getByRole('button', { name: '삭제', exact: true }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: '삭제', exact: true })
+    .click();
+  await page.getByRole('link', { name: '전형 일정 보기' }).click();
+  await expect(page).toHaveURL(/\/schedules$/);
+  const deleted = page.waitForResponse((response) =>
+    Boolean(response.request().postData()?.includes('DeleteApplication')),
+  );
+  respond();
+  await deleted;
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(/\/schedules$/);
 });

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClientError } from 'graphql-request';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { useFragment as readFragment } from '@/gql/fragment-masking';
@@ -98,12 +98,22 @@ export function ApplicationRoute({
 
   const router = useRouter();
   const deleting = useRef(false);
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
   const remove = useMutation({
     retry: false,
     mutationFn: () =>
       graphqlClient.request(DeleteApplicationMutation, { id: applicationId }),
     onSuccess: () => {
-      // 보고 있지 않은 목록·일정 캐시를 버리고 지원함으로 돌아간다.
+      // 삭제한 건의 상세와 보고 있지 않은 목록·일정 캐시를 버린다.
+      queryClient.removeQueries({
+        queryKey: queryKeys.application(applicationId),
+      });
       queryClient.removeQueries({
         queryKey: queryKeys.applications,
         type: 'inactive',
@@ -112,7 +122,8 @@ export function ApplicationRoute({
         queryKey: queryKeys.applications,
         refetchType: 'none',
       });
-      router.replace('/applications');
+      // 응답을 기다리는 사이 다른 화면으로 갔으면 옮기지 않는다.
+      if (!left.current) router.replace('/applications');
     },
     // 반영 여부가 불확실할 수 있어 서버 상태를 다시 읽는다.
     onError: () =>
