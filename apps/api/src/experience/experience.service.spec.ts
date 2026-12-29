@@ -3,6 +3,7 @@ import { AppError } from '../common/app-error.js';
 import { ExperienceService } from './experience.service.js';
 import type { ExperienceRepository } from './experience.repository.js';
 import type { AiService } from '../common/ai/ai.service.js';
+import type { ExtractionTokenService } from './extraction-token.service.js';
 
 const star = {
   title: '공통 폼 접근성 개선',
@@ -22,6 +23,7 @@ const star = {
 function createService(overrides?: {
   repo?: Partial<ExperienceRepository>;
   ai?: Partial<AiService>;
+  extractionTokens?: Partial<ExtractionTokenService>;
 }) {
   const repo = {
     findOwnedUndeletedById: async () => undefined,
@@ -55,7 +57,15 @@ function createService(overrides?: {
     generate: async () => ({ data: { tagIds: [] }, remainingAiQuota: 30 }),
     ...overrides?.ai,
   } as unknown as AiService;
-  return new ExperienceService(repo, ai);
+  const extractionTokens = {
+    signInterviewChat: () => 'interview-token',
+    verify: () => {
+      throw new AppError('VALIDATION_ERROR', '추출 토큰이 올바르지 않습니다.');
+    },
+    assertSourceType: () => undefined,
+    ...overrides?.extractionTokens,
+  } as unknown as ExtractionTokenService;
+  return new ExperienceService(repo, ai, extractionTokens);
 }
 
 describe('ExperienceService', () => {
@@ -77,6 +87,279 @@ describe('ExperienceService', () => {
     await expect(
       service.createExperience('user-1', star, 'forged-token'),
     ).rejects.toBeInstanceOf(AppError);
+  });
+
+  it('connectCoverLetterId가 있으면 저장을 거절한다', async () => {
+    const service = createService();
+    await expect(
+      service.createExperience('user-1', {
+        ...star,
+        connectCoverLetterId: '11111111-1111-4111-8111-111111111111',
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'VALIDATION_ERROR' },
+    });
+  });
+
+  it('유효한 인터뷰 토큰이면 INTERVIEW_CHAT으로 저장한다', async () => {
+    const insertExperience = vi.fn(async (_tx: unknown, values: object) => ({
+      id: 'exp-1',
+      ...values,
+    }));
+    const service = createService({
+      repo: {
+        insertExperience:
+          insertExperience as unknown as ExperienceRepository['insertExperience'],
+      },
+      extractionTokens: {
+        verify: () => ({
+          sub: 'user-1',
+          sourceType: 'INTERVIEW_CHAT',
+          sourceUrl: null,
+          sourceMetadata: null,
+        }),
+        assertSourceType: () => undefined,
+      },
+    });
+
+    await service.createExperience('user-1', star, 'interview-token');
+    expect(insertExperience).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ sourceType: 'INTERVIEW_CHAT' }),
+    );
+  });
+
+  it('인터뷰 대화가 없으면 첫 질문만 반환한다', async () => {
+    const generate = vi.fn();
+    const service = createService({ ai: { generate } });
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages: [],
+        forceGenerateDraft: false,
+      }),
+    ).resolves.toMatchObject({
+      isComplete: false,
+      extractionToken: null,
+    });
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it('답변이 두 개여도 상한 전이면 후속 질문을 반환한다', async () => {
+    const generate = vi.fn(async ({ mock }: { mock: unknown }) => ({
+      data: mock,
+      remainingAiQuota: 30,
+    }));
+    const service = createService({
+      repo: { listActiveTags: async () => [] },
+      ai: { generate: generate as unknown as AiService['generate'] },
+    });
+
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages: [
+          { role: 'ASSISTANT', content: '첫 질문' },
+          { role: 'USER', content: '첫 답변' },
+          { role: 'ASSISTANT', content: '후속 질문' },
+          { role: 'USER', content: '둘째 답변' },
+        ],
+        forceGenerateDraft: false,
+      }),
+    ).resolves.toMatchObject({
+      isComplete: false,
+      extractionToken: null,
+    });
+    expect(generate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messages: [
+          expect.objectContaining({ role: 'user' }),
+          expect.objectContaining({ role: 'assistant' }),
+          expect.objectContaining({ role: 'user' }),
+        ],
+      }),
+    );
+  });
+
+  it('후속 질문이 상한보다 하나 적으면 계속 질문한다', async () => {
+    const generate = vi.fn(async ({ mock }: { mock: unknown }) => ({
+      data: mock,
+      remainingAiQuota: 30,
+    }));
+    const service = createService({
+      repo: { listActiveTags: async () => [] },
+      ai: { generate: generate as unknown as AiService['generate'] },
+    });
+    const messages = Array.from({ length: 6 }, (_, index) => [
+      { role: 'ASSISTANT' as const, content: `질문 ${index + 1}` },
+      { role: 'USER' as const, content: `답변 ${index + 1}` },
+    ]).flat();
+
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages,
+        forceGenerateDraft: false,
+      }),
+    ).resolves.toMatchObject({
+      isComplete: false,
+      extractionToken: null,
+    });
+    const request = generate.mock.calls[0]?.[0] as unknown as {
+      system: string;
+    };
+    expect(request.system).not.toContain('추가 질문을 하지 말고');
+  });
+
+  it('후속 질문 상한에 도달하면 AI가 미완료여도 초안과 토큰을 반환한다', async () => {
+    const generate = vi.fn(
+      async ({
+        mock,
+        system,
+      }: {
+        mock: { draft: unknown };
+        system: string;
+      }) => ({
+        data: {
+          isComplete: false,
+          nextQuestion: '더 알려 주세요.',
+          missingElements: ['RESULT'],
+          draft: mock.draft,
+          suggestedTagIds: [],
+        },
+        remainingAiQuota: 30,
+        system,
+      }),
+    );
+    const service = createService({
+      repo: {
+        listActiveTags: async () => [
+          {
+            id: '22222222-2222-4222-8222-222222222222',
+            name: 'API 연동',
+            axis: 'DOMAIN_DESIGN',
+            targetCategory: null,
+            description: 'API를 연결한다',
+            isActive: true,
+            displayOrder: 1,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        ],
+      },
+      ai: { generate: generate as unknown as AiService['generate'] },
+    });
+    const messages = Array.from({ length: 7 }, (_, index) => [
+      { role: 'ASSISTANT' as const, content: `질문 ${index + 1}` },
+      { role: 'USER' as const, content: `답변 ${index + 1}` },
+    ]).flat();
+
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages,
+        forceGenerateDraft: false,
+      }),
+    ).resolves.toMatchObject({
+      isComplete: true,
+      extractionToken: 'interview-token',
+    });
+    const request = generate.mock.calls[0]?.[0] as unknown as {
+      system: string;
+      messages: { role: string }[];
+    };
+    expect(request.system).toContain('추가 질문을 하지 말고');
+    expect(request.system).toContain(
+      '답변에서 확인되지 않았어요. 직접 입력해 주세요.',
+    );
+    expect(request.system).toContain('missingElements');
+    expect(request.system).toContain('22222222-2222-4222-8222-222222222222');
+    expect(request.messages[0]?.role).toBe('user');
+  });
+
+  it('질문 상한 응답은 안내 문구와 missingElements를 그대로 반환한다', async () => {
+    const placeholder = '답변에서 확인되지 않았어요. 직접 입력해 주세요.';
+    const generate = vi.fn(async () => ({
+      data: {
+        isComplete: true,
+        nextQuestion: null,
+        missingElements: ['TASK', 'ACTION', 'RESULT'],
+        draft: {
+          title: '공통 폼 접근성 개선',
+          roleTitle: null,
+          toolsAndSkills: [],
+          situation: '공통 폼 검토 기준이 없어 누락이 반복됐어요.',
+          task: placeholder,
+          action: placeholder,
+          result: placeholder,
+        },
+        suggestedTagIds: [],
+      },
+      remainingAiQuota: 30,
+    }));
+    const service = createService({
+      ai: { generate: generate as unknown as AiService['generate'] },
+    });
+    const messages = Array.from({ length: 7 }, (_, index) => [
+      { role: 'ASSISTANT' as const, content: `질문 ${index + 1}` },
+      { role: 'USER' as const, content: `답변 ${index + 1}` },
+    ]).flat();
+
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages,
+        forceGenerateDraft: false,
+      }),
+    ).resolves.toMatchObject({
+      isComplete: true,
+      nextQuestion: null,
+      missingElements: ['TASK', 'ACTION', 'RESULT'],
+      draft: {
+        situation: '공통 폼 검토 기준이 없어 누락이 반복됐어요.',
+        task: placeholder,
+        action: placeholder,
+        result: placeholder,
+      },
+      extractionToken: 'interview-token',
+    });
+  });
+
+  it('대화 순서와 길이가 올바르지 않으면 인터뷰를 거절한다', async () => {
+    const service = createService();
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages: [{ role: 'USER', content: '답만 있음' }],
+        forceGenerateDraft: false,
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'VALIDATION_ERROR' },
+    });
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages: [
+          { role: 'ASSISTANT', content: '질문' },
+          { role: 'USER', content: '   ' },
+        ],
+        forceGenerateDraft: false,
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'VALIDATION_ERROR' },
+    });
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages: [{ role: 'ASSISTANT', content: '질문만 있음' }],
+        forceGenerateDraft: false,
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'VALIDATION_ERROR' },
+    });
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages: Array.from({ length: 8 }, (_, index) => [
+          { role: 'ASSISTANT' as const, content: `질문 ${index + 1}` },
+          { role: 'USER' as const, content: `답변 ${index + 1}` },
+        ]).flat(),
+        forceGenerateDraft: false,
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'VALIDATION_ERROR' },
+    });
   });
 
   it('비활성 태그의 신규 연결을 막는다', async () => {

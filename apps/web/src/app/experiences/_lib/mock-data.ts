@@ -36,6 +36,7 @@ export const EMPTY_DRAFT: ExperienceDraft = {
   tagIds: [],
   aiSuggestedTagIds: [],
   githubDuplicate: false,
+  extractionToken: null,
 };
 
 export const GITHUB_REVIEW_DRAFT: ExperienceDraft = {
@@ -57,24 +58,5 @@ export const GITHUB_REVIEW_DRAFT: ExperienceDraft = {
   tagIds: [],
   aiSuggestedTagIds: [],
   githubDuplicate: false,
-};
-
-export const INTERVIEW_REVIEW_DRAFT: ExperienceDraft = {
-  title: '컴포넌트 검토 기준 정리',
-  roleTitle: '프론트엔드 개발',
-  periodStart: '2026-09-01',
-  periodEnd: '2026-10-15',
-  isOngoing: false,
-  toolsAndSkillsText: 'React, TypeScript',
-  situation:
-    '팀 프로젝트에서 공통 컴포넌트의 검토 기준을 정리했어요. 리뷰 때 버튼과 입력창의 일부 상태가 누락되는 문제를 발견했습니다.',
-  task: '누락을 줄이기 위해 리뷰에서 확인할 버튼·입력창 상태를 팀과 합의해야 했어요.',
-  action:
-    '리뷰에서 확인할 버튼·입력창 상태를 팀과 합의하고, 체크 기준을 문서로 정리했어요.',
-  result: '리뷰에 같은 기준을 적용해 누락된 상태를 확인할 수 있었어요.',
-  sourceType: 'INTERVIEW_CHAT',
-  sourceUrl: null,
-  tagIds: [],
-  aiSuggestedTagIds: [],
-  githubDuplicate: false,
+  extractionToken: null,
 };

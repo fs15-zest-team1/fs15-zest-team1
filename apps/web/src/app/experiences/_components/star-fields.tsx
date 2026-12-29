@@ -13,10 +13,12 @@ const STAR_FIELDS = [
 export function StarFields({
   draft,
   errors,
+  disabled = false,
   onChange,
 }: {
   draft: ExperienceDraft;
   errors: ExperienceFormErrors;
+  disabled?: boolean;
   onChange: (patch: Partial<ExperienceDraft>) => void;
 }) {
   return (
@@ -49,12 +51,13 @@ export function StarFields({
                 id={fieldId}
                 required
                 rows={2}
+                disabled={disabled}
                 value={draft[field.key]}
                 aria-invalid={Boolean(error) || undefined}
                 onChange={(event) =>
                   onChange({ [field.key]: event.target.value })
                 }
-                className="min-h-11 w-full resize-y bg-transparent text-body-small text-content-primary outline-none"
+                className="min-h-11 w-full resize-y bg-transparent text-body-small text-content-primary outline-none disabled:cursor-not-allowed disabled:text-action-disabled-foreground"
               />
             </label>
             {error && (

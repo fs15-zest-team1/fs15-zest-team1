@@ -317,4 +317,175 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
       ),
     ).toBe(true);
   });
+
+  it('runs a star interview, saves with the token, and rejects forged tokens', async () => {
+    const opening = await gql(
+      `mutation ($input: StarInterviewChatInput!) {
+        chatStarInterview(input: $input) {
+          isComplete nextQuestion extractionToken
+        }
+      }`,
+      { input: { messages: [] } },
+    );
+    expect(opening.errors).toBeUndefined();
+    expect(opening.data.chatStarInterview.isComplete).toBe(false);
+    expect(opening.data.chatStarInterview.nextQuestion).toBeTruthy();
+
+    const first = await gql(
+      `mutation ($input: StarInterviewChatInput!) {
+        chatStarInterview(input: $input) {
+          isComplete nextQuestion draft { title situation task action result }
+          extractionToken suggestedTags { id }
+        }
+      }`,
+      {
+        input: {
+          messages: [
+            {
+              role: 'ASSISTANT',
+              content: opening.data.chatStarInterview.nextQuestion,
+            },
+            { role: 'USER', content: '리뷰 기준이 빠져 누락이 생겼어요.' },
+          ],
+        },
+      },
+    );
+    expect(first.errors).toBeUndefined();
+    expect(first.data.chatStarInterview.isComplete).toBe(false);
+
+    const second = await gql(
+      `mutation ($input: StarInterviewChatInput!) {
+        chatStarInterview(input: $input) {
+          isComplete nextQuestion
+        }
+      }`,
+      {
+        input: {
+          messages: [
+            {
+              role: 'ASSISTANT',
+              content: opening.data.chatStarInterview.nextQuestion,
+            },
+            { role: 'USER', content: '리뷰 기준이 빠져 누락이 생겼어요.' },
+            {
+              role: 'ASSISTANT',
+              content: first.data.chatStarInterview.nextQuestion,
+            },
+            {
+              role: 'USER',
+              content: '팀과 체크 기준을 문서로 정리해 누락을 줄였어요.',
+            },
+          ],
+        },
+      },
+    );
+    expect(second.errors).toBeUndefined();
+    expect(second.data.chatStarInterview.isComplete).toBe(false);
+
+    const completed = await gql(
+      `mutation ($input: StarInterviewChatInput!) {
+        chatStarInterview(input: $input) {
+          isComplete
+          draft { title roleTitle toolsAndSkills situation task action result }
+          extractionToken
+        }
+      }`,
+      {
+        input: {
+          forceGenerateDraft: true,
+          messages: [
+            {
+              role: 'ASSISTANT',
+              content: opening.data.chatStarInterview.nextQuestion,
+            },
+            { role: 'USER', content: '리뷰 기준이 빠져 누락이 생겼어요.' },
+            {
+              role: 'ASSISTANT',
+              content: first.data.chatStarInterview.nextQuestion,
+            },
+            {
+              role: 'USER',
+              content: '팀과 체크 기준을 문서로 정리해 누락을 줄였어요.',
+            },
+          ],
+        },
+      },
+    );
+    expect(completed.errors).toBeUndefined();
+    expect(completed.data.chatStarInterview.isComplete).toBe(true);
+    const extractionToken = completed.data.chatStarInterview
+      .extractionToken as string;
+    const draft = completed.data.chatStarInterview.draft as {
+      title: string;
+      roleTitle: string | null;
+      toolsAndSkills: string[];
+      situation: string;
+      task: string;
+      action: string;
+      result: string;
+    };
+
+    const saved = await gql(
+      `mutation ($input: CreateExperienceInput!, $extractionToken: String) {
+        createExperience(input: $input, extractionToken: $extractionToken) {
+          sourceType title
+        }
+      }`,
+      {
+        extractionToken,
+        input: {
+          ...createInput(),
+          title: draft.title,
+          roleTitle: draft.roleTitle,
+          toolsAndSkills: draft.toolsAndSkills,
+          situation: draft.situation,
+          task: draft.task,
+          action: draft.action,
+          result: draft.result,
+        },
+      },
+    );
+    expect(saved.errors).toBeUndefined();
+    expect(saved.data.createExperience).toMatchObject({
+      sourceType: 'INTERVIEW_CHAT',
+      title: draft.title,
+    });
+
+    const forged = await gql(
+      `mutation ($input: CreateExperienceInput!, $extractionToken: String) {
+        createExperience(input: $input, extractionToken: $extractionToken) { id }
+      }`,
+      { input: createInput(), extractionToken: 'forged-token' },
+    );
+    expect(errorCode(forged)).toBe('VALIDATION_ERROR');
+
+    const stolen = await gql(
+      `mutation ($input: CreateExperienceInput!, $extractionToken: String) {
+        createExperience(input: $input, extractionToken: $extractionToken) { id }
+      }`,
+      { input: createInput(), extractionToken },
+      strangerToken,
+    );
+    expect(errorCode(stolen)).toBe('VALIDATION_ERROR');
+
+    const meWithExtraction = await gql(
+      `query { me { id } }`,
+      {},
+      extractionToken,
+    );
+    expect(errorCode(meWithExtraction)).toBe('UNAUTHENTICATED');
+
+    const linked = await gql(
+      `mutation ($input: CreateExperienceInput!) {
+        createExperience(input: $input) { id }
+      }`,
+      {
+        input: {
+          ...createInput(),
+          connectCoverLetterId: '11111111-1111-4111-8111-111111111111',
+        },
+      },
+    );
+    expect(errorCode(linked)).toBe('VALIDATION_ERROR');
+  });
 });

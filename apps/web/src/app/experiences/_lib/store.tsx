@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { isSameSavedDraft } from './draft';
 import { MOCK_EXPERIENCES, type MockExperience } from './mock-data';
 import type { ExperienceDraft } from './types';
 
@@ -17,6 +18,7 @@ type ExperienceStoreValue = {
   draft: ExperienceDraft | null;
   saveExperience: (draft: ExperienceDraft, id?: string) => MockExperience;
   setDraft: (draft: ExperienceDraft | null) => void;
+  clearDraftIfSame: (saved: ExperienceDraft) => void;
   findBySourceUrl: (url: string) => MockExperience | undefined;
 };
 
@@ -51,6 +53,12 @@ export function ExperienceStoreProvider({ children }: { children: ReactNode }) {
     setDraftState(next);
   }, []);
 
+  const clearDraftIfSame = useCallback((saved: ExperienceDraft) => {
+    setDraftState((current) =>
+      current && !isSameSavedDraft(current, saved) ? current : null,
+    );
+  }, []);
+
   const findBySourceUrl = useCallback(
     (url: string) => {
       const normalized = url.trim();
@@ -68,9 +76,17 @@ export function ExperienceStoreProvider({ children }: { children: ReactNode }) {
       draft,
       saveExperience,
       setDraft,
+      clearDraftIfSame,
       findBySourceUrl,
     }),
-    [draft, experiences, findBySourceUrl, saveExperience, setDraft],
+    [
+      clearDraftIfSame,
+      draft,
+      experiences,
+      findBySourceUrl,
+      saveExperience,
+      setDraft,
+    ],
   );
 
   return (

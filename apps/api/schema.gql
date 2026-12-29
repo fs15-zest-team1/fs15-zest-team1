@@ -80,6 +80,30 @@ enum CompetencyAxis {
   PROBLEM_ANALYSIS
 }
 
+type CoverLetter {
+  applicationId: ID!
+  charCountWithSpaces: Int!
+  charCountWithoutSpaces: Int!
+  charLimit: Int!
+  content: String!
+  createdAt: DateTime!
+  generationCount: Int!
+  id: ID!
+  includeSpaces: Boolean!
+  isAiDraft: Boolean!
+  nextCitationNumber: Int!
+  questionOrder: Int!
+  questionText: String!
+  updatedAt: DateTime!
+}
+
+input CreateCoverLetterInput {
+  charLimit: Int = 700
+  includeSpaces: Boolean = true
+  questionOrder: Int
+  questionText: String!
+}
+
 input CreateExperienceInput {
   action: String!
   connectCoverLetterId: ID
@@ -233,9 +257,12 @@ enum JobRoleCategory {
 }
 
 type Mutation {
+  chatStarInterview(input: StarInterviewChatInput!): StarInterviewChatPayload!
+  createCoverLetter(applicationId: ID!, input: CreateCoverLetterInput!): CoverLetter!
   createExperience(extractionToken: String, input: CreateExperienceInput!): Experience!
   createJobPosting(input: CreateJobPostingInput!): Application!
   createSchedule(applicationId: ID!, input: CreateScheduleInput!): ApplicationSchedule!
+  deleteCoverLetter(id: ID!): Boolean!
   deleteExperience(id: ID!): Boolean!
   deleteJobPosting(id: ID!): Boolean!
   deleteSchedule(id: ID!): Boolean!
@@ -244,6 +271,7 @@ type Mutation {
   suggestExperienceTags(input: SuggestExperienceTagsInput!): SuggestExperienceTagsPayload!
   transitionApplicationStatus(id: ID!, memo: String, toStatus: ApplicationStatus!): Application!
   updateApplicationNotes(id: ID!, notes: String): Application!
+  updateCoverLetter(id: ID!, input: UpdateCoverLetterInput!): CoverLetter!
   updateExperience(id: ID!, input: UpdateExperienceInput!): Experience!
   updateJobPosting(id: ID!, input: UpdateJobPostingInput!): JobPosting!
   updateProfile(input: UpdateProfileInput!): User!
@@ -272,6 +300,8 @@ type Query {
   application(id: ID!): Application!
   applicationStats: ApplicationStats!
   applications(filter: ApplicationFilterInput): [Application!]!
+  coverLetter(id: ID!): CoverLetter!
+  coverLetters(applicationId: ID!): [CoverLetter!]!
   dashboardSummary: DashboardSummary!
   devToken(role: String!, userId: String!): String!
   experience(id: ID!): Experience!
@@ -301,6 +331,48 @@ enum ScheduleType {
   SECOND_INTERVIEW
 }
 
+enum StarChatActor {
+  ASSISTANT
+  USER
+}
+
+input StarChatMessageInput {
+  content: String!
+  role: StarChatActor!
+}
+
+enum StarElement {
+  ACTION
+  RESULT
+  SITUATION
+  TASK
+}
+
+type StarExperienceDraft {
+  action: String!
+  result: String!
+  roleTitle: String
+  situation: String!
+  task: String!
+  title: String!
+  toolsAndSkills: [String!]!
+}
+
+input StarInterviewChatInput {
+  forceGenerateDraft: Boolean = false
+  messages: [StarChatMessageInput!]!
+}
+
+type StarInterviewChatPayload {
+  draft: StarExperienceDraft
+  extractionToken: String
+  isComplete: Boolean!
+  missingElements: [StarElement!]!
+  nextQuestion: String
+  remainingAiQuota: Int!
+  suggestedTags: [Tag!]!
+}
+
 input SuggestExperienceTagsInput {
   action: String!
   result: String!
@@ -324,6 +396,15 @@ type Tag {
   isActive: Boolean!
   name: String!
   targetCategory: JobRoleCategory
+}
+
+input UpdateCoverLetterInput {
+  charLimit: Int
+  content: String
+  includeSpaces: Boolean
+  isAiDraft: Boolean
+  questionOrder: Int
+  questionText: String
 }
 
 input UpdateExperienceInput {

@@ -68,6 +68,7 @@ export function experienceToDraft(experience: Experience): ExperienceDraft {
     tagIds: [...experience.tagIds],
     aiSuggestedTagIds: [...experience.aiSuggestedTagIds],
     githubDuplicate: false,
+    extractionToken: null,
   };
 }
 

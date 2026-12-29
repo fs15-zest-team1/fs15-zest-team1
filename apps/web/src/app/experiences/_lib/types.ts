@@ -52,6 +52,7 @@ export type ExperienceDraft = {
   tagIds: string[];
   aiSuggestedTagIds: string[];
   githubDuplicate: boolean;
+  extractionToken: string | null;
 };
 
 export type ExperienceFormErrors = {

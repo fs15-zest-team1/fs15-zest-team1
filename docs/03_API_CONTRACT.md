@@ -3,7 +3,7 @@
 - **상위 기준**: [`docs/02_ERD.md`](./02_ERD.md) · [`docs/01_SPEC.md`](./01_SPEC.md) · 화면 라우트/UX [`docs/06_UI_FLOW.md`](./06_UI_FLOW.md) · 미결 항목 [`docs/04_DECISIONS.md`](./04_DECISIONS.md)
 - **구현 기반**: `NestJS (Express 어댑터)` `GraphQL Code-First` + `apps/web` `GraphQL Code Generator` + `REST/SSE`
 - **SSOT 전환 원칙**: 2주차 백엔드 초기화 이후부터는 실제 NestJS Code-First GraphQL 스키마·Codegen 산출물과 `packages/shared/src/ai-schemas.ts`가 최우선 단일 소스(SSOT)입니다.
-- **미결 항목(`OPEN`) 주의**: `OPEN-01` ~ `OPEN-17`, `OPEN-20`의 세부 임계값·정책(질문 상한·타임아웃·수집 상한 등)은 서버 환경변수/설정 상수로 분리하며 스키마에 하드코딩하지 않습니다.
+- **미결 항목(`OPEN`) 주의**: `OPEN-02` ~ `OPEN-17`, `OPEN-20`의 세부 임계값·정책(타임아웃·수집 상한 등)은 서버 환경변수/설정 상수로 분리하며 스키마에 하드코딩하지 않습니다. AI STAR 인터뷰 후속 질문 상한은 `6회`로 확정했으며, 이 값도 서버 설정 상수로 둡니다.
 - **컨텍스트 조회 팁**: 작업 시 담당 도메인 SDL과 `2장(가드·에러)`, `4장(HTTP/SSE)`, `6장(리졸버 불변 규칙)` 위주로 부분 참조하세요.
 
 ---
@@ -411,7 +411,7 @@ input StarChatMessageInput {
 
 input StarInterviewChatInput {
   messages: [StarChatMessageInput!]!
-  forceGenerateDraft: Boolean = false # 최대 질문 턴([OPEN-01]) 도달 또는 사용자 즉시 초안 요청 시 true
+  forceGenerateDraft: Boolean = false # 후속 질문 상한(6회) 도달 또는 사용자 즉시 초안 요청 시 true. 상한 도달 시 서버도 초안을 강제한다
 }
 
 type StarInterviewChatPayload {

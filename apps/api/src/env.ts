@@ -37,6 +37,11 @@ const schema = z
         typeof value === 'string' && value.trim() === '' ? undefined : value,
       z.coerce.number().int().positive().optional(),
     ),
+    STAR_INTERVIEW_MAX_FOLLOW_UPS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(6),
   })
   .refine((v) => v.NODE_ENV !== 'production' || v.ANTHROPIC_API_KEY, {
     path: ['ANTHROPIC_API_KEY'],
