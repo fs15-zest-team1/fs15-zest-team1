@@ -18,9 +18,10 @@ test('허용된 상태만 고를 수 있고 종료는 한 번 더 확인한다',
   await page.getByRole('button', { name: '종료 상태로 변경' }).click();
 
   await expect(page.getByText('종료된 지원 건이에요.')).toBeVisible();
+  // 종료 건도 삭제할 수 있다.
   await expect(
     page.getByRole('button', { name: '삭제', exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: '일정 등록' })).toHaveCount(0);
 
   await page.getByRole('button', { name: '상태 정정' }).click();

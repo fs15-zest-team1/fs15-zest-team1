@@ -53,7 +53,7 @@ export type ApplicationDetailProps = ScheduleActions & {
     memo: string | null,
   ) => ActionResult;
   onSaveNotes: (notes: string | null) => ActionResult;
-  /** 삭제 API가 없으면 생략한다. */
+  /** 생략하면 삭제를 준비 중으로 보여준다. */
   onDeleteApplication?: () => void;
   /** 공고·자소서·갭 분석·면접 화면이 아직 없는 실제 경로에서 켠다. */
   pendingLinks?: boolean;
@@ -193,16 +193,15 @@ export function ApplicationDetail({
           descriptionSize="small"
           actions={
             <div className="flex items-center gap-5">
-              {/* 종료 건 삭제는 미결(OPEN-07)이라 진행 중인 건에만 둔다. */}
-              {!isClosed &&
-                (onDeleteApplication ? (
-                  <DeleteApplicationDialog
-                    subtitle={subtitle}
-                    onDelete={onDeleteApplication}
-                  />
-                ) : (
-                  <PendingLink>삭제</PendingLink>
-                ))}
+              {/* 종료 건도 삭제할 수 있다(API 계약 2.1). */}
+              {onDeleteApplication ? (
+                <DeleteApplicationDialog
+                  subtitle={subtitle}
+                  onDelete={onDeleteApplication}
+                />
+              ) : (
+                <PendingLink>삭제</PendingLink>
+              )}
               {nextStatuses.length > 0 && (
                 <StatusChangeDialog
                   trigger={

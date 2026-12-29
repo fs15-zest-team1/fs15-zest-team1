@@ -85,7 +85,6 @@ test('API의 지원 건을 상세에 표시하고 상태를 바꾸면 다시 읽
   await expect(
     page.getByRole('heading', { level: 1, name: '프론트엔드 엔지니어' }),
   ).toBeVisible();
-  await expect(page.getByText('삭제 (준비 중)')).toBeVisible();
   await expect(page.getByText('공고 상세 보기 (준비 중)')).toBeVisible();
   await expect(
     page.getByRole('link', { name: '전형 일정 보기' }),
@@ -377,4 +376,40 @@ test('상태 변경이 서버 오류로 끝나면 지원 건을 다시 읽는다
     '저장하지 못했어요.',
   );
   expect(reads()).toBeGreaterThan(before);
+});
+
+test('지원 건을 삭제하면 지원함으로 돌아간다', async ({ page }) => {
+  const calls = await mock(page, (operation) =>
+    operation === 'DeleteApplication'
+      ? { data: { deleteApplication: true } }
+      : { data: { application: application() } },
+  );
+  await page.goto(`/applications/${id}`);
+  await page.getByRole('button', { name: '삭제', exact: true }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: '삭제', exact: true })
+    .click();
+
+  await expect(page).toHaveURL(/\/applications$/);
+  expect(
+    calls.filter((call) => call.operation === 'DeleteApplication'),
+  ).toEqual([{ operation: 'DeleteApplication', variables: { id } }]);
+});
+
+test('삭제하지 못하면 상세에 남아 사유를 보여 준다', async ({ page }) => {
+  await mock(page, (operation) =>
+    operation === 'DeleteApplication'
+      ? { errors: [{ message: 'boom' }] }
+      : { data: { application: application() } },
+  );
+  await page.goto(`/applications/${id}`);
+  await page.getByRole('button', { name: '삭제', exact: true }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: '삭제', exact: true })
+    .click();
+
+  await expect(page.getByText(/삭제하지 못했어요/)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/applications/${id}$`));
 });
