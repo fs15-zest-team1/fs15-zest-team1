@@ -47,6 +47,9 @@ import { OAuthModule } from './auth/oauth.module.js';
             message: known ? err.message : '서버 오류가 발생했습니다.',
             extensions: {
               code: known ? code : 'INTERNAL_SERVER_ERROR',
+              ...(err.extensions?.fieldErrors
+                ? { fieldErrors: err.extensions.fieldErrors }
+                : {}),
               ...(code === 'AI_QUOTA_EXCEEDED'
                 ? {
                     quotaLimit: err.extensions?.quotaLimit,
