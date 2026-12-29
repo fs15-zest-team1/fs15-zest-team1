@@ -12,8 +12,20 @@ vi.mock('../env.js', () => ({
   },
 }));
 
-it('공통 쿼터 연동 전에는 최신 동의가 있어도 실제 모델로 공고를 보내지 않는다', async () => {
-  const generate = vi.fn();
+it('최신 동의 확인 후 공통 AI 서비스를 한 번 호출하고 실제 잔여량을 전달한다', async () => {
+  const generate = vi.fn().mockResolvedValue({
+    data: {
+      companyName: '별빛',
+      positionTitle: 'QA',
+      roleCategory: 'QA',
+      requiredSkills: [],
+      mainTasks: [],
+      qualifications: [],
+      preferredQualifications: [],
+      deadlineAt: null,
+    },
+    remainingAiQuota: 7,
+  });
   const service = new JobParsingService(
     {
       prepareParse: vi.fn().mockResolvedValue({}),
@@ -26,8 +38,11 @@ it('공통 쿼터 연동 전에는 최신 동의가 있어도 실제 모델로 �
     } as unknown as UserRepository,
     { generate } as unknown as AiService,
   );
-  await expect(service.parse('owner', '채용 공고')).rejects.toMatchObject({
-    extensions: { code: 'AI_UPSTREAM_ERROR' },
+  await expect(service.parse('owner', '채용 공고')).resolves.toMatchObject({
+    remainingAiQuota: 7,
   });
-  expect(generate).not.toHaveBeenCalled();
+  expect(generate).toHaveBeenCalledOnce();
+  expect(generate).toHaveBeenCalledWith(
+    expect.objectContaining({ userId: 'owner', feature: 'JOB_PARSE' }),
+  );
 });

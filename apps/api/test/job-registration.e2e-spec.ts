@@ -338,6 +338,50 @@ describe.skipIf(!connectionString)('JOB registration → APP', () => {
     expect(generate).not.toHaveBeenCalled();
   });
 
+  it('공고 분석 실패 후 마지막 1회를 복구하고 동시 재시도 중 1건만 차감한다', async () => {
+    const { JobPostingDraftSchema } = await import('@zest/shared');
+    await db
+      .update(users)
+      .set({
+        aiConsentAt: new Date(),
+        aiConsentVersion: 'job-test',
+        dailyAiQuotaLimit: 1,
+        dailyAiQuotaUsed: 0,
+      })
+      .where(eq(users.id, owner));
+    const inspect = vi
+      .spyOn(JobPostingDraftSchema, 'parse')
+      .mockImplementationOnce(() => {
+        throw new Error('invalid mock result');
+      });
+    const args = { text: input().rawContent };
+    expect((await gql(parse, args)).errors[0].extensions.code).toBe(
+      'AI_UPSTREAM_ERROR',
+    );
+    const readUsage = async () => {
+      const [row] = await db
+        .select({ used: users.dailyAiQuotaUsed })
+        .from(users)
+        .where(eq(users.id, owner));
+      return row.used;
+    };
+    expect(await readUsage()).toBe(0);
+    const responses = await Promise.all([gql(parse, args), gql(parse, args)]);
+    expect(
+      responses.find((r) => r.data)?.data.parseJobPosting.remainingAiQuota,
+    ).toBe(0);
+    expect(responses.find((r) => r.errors)?.errors[0].extensions).toMatchObject(
+      {
+        code: 'AI_QUOTA_EXCEEDED',
+        quotaLimit: 1,
+        quotaUsed: 1,
+        quotaResetAt: expect.any(String),
+      },
+    );
+    expect(await readUsage()).toBe(1);
+    expect(inspect).toHaveBeenCalledTimes(2);
+  });
+
   it('checks identity, limits, consent and duplicate hints before AI calls', async () => {
     const { AiService } = await import('../src/common/ai/ai.service.js');
     const generate = vi.spyOn(app.get(AiService), 'generate');
@@ -379,6 +423,7 @@ describe.skipIf(!connectionString)('JOB registration → APP', () => {
     const parsed = await gql(parse, args);
     expect(parsed.errors).toBeUndefined();
     expect(parsed.data.parseJobPosting).toMatchObject({
+      remainingAiQuota: 29,
       existingApplicationId: a.id,
       isDuplicateUrl: true,
     });

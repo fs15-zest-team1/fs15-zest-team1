@@ -39,14 +39,7 @@ export class JobParsingService {
         '최신 AI 이용 동의가 필요합니다. 원문을 유지한 채 수동으로 등록할 수 있습니다.',
       );
     }
-    // ZST-13 (#61) must enforce quota in the shared wrapper before enabling
-    // live JOB requests. Keep the existing development/test mock available.
-    if (env.NODE_ENV !== 'test' && env.ANTHROPIC_API_KEY) {
-      throw new AppError(
-        ErrorCode.AI_UPSTREAM_ERROR,
-        '현재 AI 분석을 이용할 수 없어요. 원문을 확인하고 직접 입력해 주세요.',
-      );
-    }
+    // The shared service charges once and restores the quota on final failure.
     const { data, remainingAiQuota } = await this.ai.generate({
       userId,
       feature: 'JOB_PARSE',
