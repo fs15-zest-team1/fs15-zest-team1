@@ -1,16 +1,6 @@
+import { decodeHTML } from 'entities';
+
 // Extract plain text only. Never render or evaluate markup from an external job site.
-const named: Record<string, string> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  nbsp: ' ',
-  ndash: '–',
-  mdash: '—',
-  bull: '•',
-  middot: '·',
-};
 const hiddenText = new Set(['title', 'style', 'script', 'noscript', 'iframe']);
 const block = new Set([
   'br',
@@ -35,23 +25,6 @@ const block = new Set([
   'dd',
   'dt',
 ]);
-
-function decode(text: string) {
-  return text.replace(
-    /&(#x[\da-f]{1,6}|#\d{1,7}|[a-z]{2,8});/gi,
-    (entity: string, name: string) => {
-      if (!name.startsWith('#'))
-        return Object.hasOwn(named, name) ? named[name] : entity;
-      const n =
-        name[1].toLowerCase() === 'x'
-          ? parseInt(name.slice(2), 16)
-          : Number(name.slice(1));
-      return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff)
-        ? String.fromCodePoint(n)
-        : '�';
-    },
-  );
-}
 
 export function jobPageText(html: string) {
   const output: string[] = [];
@@ -120,7 +93,8 @@ export function jobPageText(html: string) {
     }
     if (visible && block.has(tag)) output.push('\n');
   }
-  return decode(output.join(''))
+  // Decode once after stripping markup so escaped tags stay visible as text.
+  return decodeHTML(output.join(''))
     .split(/\r?\n/)
     .map((line) => line.replace(/\s+/g, ' ').trim())
     .filter(Boolean)

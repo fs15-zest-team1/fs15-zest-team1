@@ -64,3 +64,25 @@ it('독립적인 iframe 뒤의 공고 내용은 다음 iframe의 종료 태그�
     ),
   ).toBe('필수 요건\n우대 요건');
 });
+
+it('33자의 HTML 문자 참조와 실제 문자가 같은 17자 본문으로 추출된다', () => {
+  const encoded = '&ldquo;React&rdquo; &AMP; Node.js';
+  const plain = '“React” & Node.js';
+  expect(encoded).toHaveLength(33);
+  const result = jobPageText('<p>' + encoded + '</p>');
+  expect(result).toBe(plain);
+  expect(result).toHaveLength(17);
+  expect(result).toBe(jobPageText('<p>“React” &amp; Node.js</p>'));
+});
+
+it('태그를 제거한 뒤 문자 참조를 한 번만 변환한다', () => {
+  expect(jobPageText('<p>&lt;div&gt; &amp;lt;div&amp;gt; &unknown;</p>')).toBe(
+    '<div> &lt;div&gt; &unknown;',
+  );
+});
+
+it('이름과 숫자로 표현된 공백을 일반 공백으로 합치고 줄바꿈은 유지한다', () => {
+  expect(
+    jobPageText('<p>&nbsp;웹&nbsp; &#160;&emsp;개발&nbsp;</p><p>기획</p>'),
+  ).toBe('웹 개발\n기획');
+});
