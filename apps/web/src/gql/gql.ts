@@ -27,6 +27,11 @@ type Documents = {
     "\n  query Applications($filter: ApplicationFilterInput) {\n    applications(filter: $filter) {\n      ...ApplicationCard\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n    applicationStats {\n      byStatus {\n        status\n        count\n      }\n    }\n  }\n": typeof types.ApplicationsDocument,
     "\n  query ApplicationDetailPage($id: ID!) {\n    application(id: $id) {\n      ...ApplicationDetail\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n  }\n": typeof types.ApplicationDetailPageDocument,
     "\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n": typeof types.CalendarSchedulesDocument,
+    "\n  mutation CreateCoverLetter(\n    $applicationId: ID!\n    $input: CreateCoverLetterInput!\n  ) {\n    createCoverLetter(applicationId: $applicationId, input: $input) {\n      id\n    }\n  }\n": typeof types.CreateCoverLetterDocument,
+    "\n  mutation UpdateCoverLetter($id: ID!, $input: UpdateCoverLetterInput!) {\n    updateCoverLetter(id: $id, input: $input) {\n      id\n      ...CoverLetterFields\n    }\n  }\n": typeof types.UpdateCoverLetterDocument,
+    "\n  mutation DeleteCoverLetter($id: ID!) {\n    deleteCoverLetter(id: $id)\n  }\n": typeof types.DeleteCoverLetterDocument,
+    "\n  fragment CoverLetterFields on CoverLetter {\n    id\n    questionOrder\n    questionText\n    charLimit\n    includeSpaces\n    content\n  }\n": typeof types.CoverLetterFieldsFragmentDoc,
+    "\n  query CoverLetters($applicationId: ID!) {\n    application(id: $applicationId) {\n      id\n      isClosed\n      jobPosting {\n        id\n        companyName\n        positionTitle\n      }\n    }\n    coverLetters(applicationId: $applicationId) {\n      id\n      ...CoverLetterFields\n    }\n  }\n": typeof types.CoverLettersDocument,
     "\n  fragment TagFields on Tag {\n    id\n    name\n    axis\n    isActive\n    description\n    displayOrder\n    targetCategory\n  }\n": typeof types.TagFieldsFragmentDoc,
     "\n  fragment ExperienceFields on Experience {\n    id\n    title\n    roleTitle\n    periodStart\n    periodEnd\n    isOngoing\n    toolsAndSkills\n    situation\n    task\n    action\n    result\n    sourceType\n    sourceUrl\n    citedCoverLetterCount\n    tags {\n      isAiSuggested\n      tag {\n        ...TagFields\n      }\n    }\n  }\n": typeof types.ExperienceFieldsFragmentDoc,
     "\n  mutation CreateExperience(\n    $input: CreateExperienceInput!\n    $extractionToken: String\n  ) {\n    createExperience(input: $input, extractionToken: $extractionToken) {\n      id\n    }\n  }\n": typeof types.CreateExperienceDocument,
@@ -53,6 +58,11 @@ const documents: Documents = {
     "\n  query Applications($filter: ApplicationFilterInput) {\n    applications(filter: $filter) {\n      ...ApplicationCard\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n    applicationStats {\n      byStatus {\n        status\n        count\n      }\n    }\n  }\n": types.ApplicationsDocument,
     "\n  query ApplicationDetailPage($id: ID!) {\n    application(id: $id) {\n      ...ApplicationDetail\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n  }\n": types.ApplicationDetailPageDocument,
     "\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n": types.CalendarSchedulesDocument,
+    "\n  mutation CreateCoverLetter(\n    $applicationId: ID!\n    $input: CreateCoverLetterInput!\n  ) {\n    createCoverLetter(applicationId: $applicationId, input: $input) {\n      id\n    }\n  }\n": types.CreateCoverLetterDocument,
+    "\n  mutation UpdateCoverLetter($id: ID!, $input: UpdateCoverLetterInput!) {\n    updateCoverLetter(id: $id, input: $input) {\n      id\n      ...CoverLetterFields\n    }\n  }\n": types.UpdateCoverLetterDocument,
+    "\n  mutation DeleteCoverLetter($id: ID!) {\n    deleteCoverLetter(id: $id)\n  }\n": types.DeleteCoverLetterDocument,
+    "\n  fragment CoverLetterFields on CoverLetter {\n    id\n    questionOrder\n    questionText\n    charLimit\n    includeSpaces\n    content\n  }\n": types.CoverLetterFieldsFragmentDoc,
+    "\n  query CoverLetters($applicationId: ID!) {\n    application(id: $applicationId) {\n      id\n      isClosed\n      jobPosting {\n        id\n        companyName\n        positionTitle\n      }\n    }\n    coverLetters(applicationId: $applicationId) {\n      id\n      ...CoverLetterFields\n    }\n  }\n": types.CoverLettersDocument,
     "\n  fragment TagFields on Tag {\n    id\n    name\n    axis\n    isActive\n    description\n    displayOrder\n    targetCategory\n  }\n": types.TagFieldsFragmentDoc,
     "\n  fragment ExperienceFields on Experience {\n    id\n    title\n    roleTitle\n    periodStart\n    periodEnd\n    isOngoing\n    toolsAndSkills\n    situation\n    task\n    action\n    result\n    sourceType\n    sourceUrl\n    citedCoverLetterCount\n    tags {\n      isAiSuggested\n      tag {\n        ...TagFields\n      }\n    }\n  }\n": types.ExperienceFieldsFragmentDoc,
     "\n  mutation CreateExperience(\n    $input: CreateExperienceInput!\n    $extractionToken: String\n  ) {\n    createExperience(input: $input, extractionToken: $extractionToken) {\n      id\n    }\n  }\n": types.CreateExperienceDocument,
@@ -132,6 +142,26 @@ export function graphql(source: "\n  query ApplicationDetailPage($id: ID!) {\n  
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n"): (typeof documents)["\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CreateCoverLetter(\n    $applicationId: ID!\n    $input: CreateCoverLetterInput!\n  ) {\n    createCoverLetter(applicationId: $applicationId, input: $input) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation CreateCoverLetter(\n    $applicationId: ID!\n    $input: CreateCoverLetterInput!\n  ) {\n    createCoverLetter(applicationId: $applicationId, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateCoverLetter($id: ID!, $input: UpdateCoverLetterInput!) {\n    updateCoverLetter(id: $id, input: $input) {\n      id\n      ...CoverLetterFields\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateCoverLetter($id: ID!, $input: UpdateCoverLetterInput!) {\n    updateCoverLetter(id: $id, input: $input) {\n      id\n      ...CoverLetterFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteCoverLetter($id: ID!) {\n    deleteCoverLetter(id: $id)\n  }\n"): (typeof documents)["\n  mutation DeleteCoverLetter($id: ID!) {\n    deleteCoverLetter(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment CoverLetterFields on CoverLetter {\n    id\n    questionOrder\n    questionText\n    charLimit\n    includeSpaces\n    content\n  }\n"): (typeof documents)["\n  fragment CoverLetterFields on CoverLetter {\n    id\n    questionOrder\n    questionText\n    charLimit\n    includeSpaces\n    content\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query CoverLetters($applicationId: ID!) {\n    application(id: $applicationId) {\n      id\n      isClosed\n      jobPosting {\n        id\n        companyName\n        positionTitle\n      }\n    }\n    coverLetters(applicationId: $applicationId) {\n      id\n      ...CoverLetterFields\n    }\n  }\n"): (typeof documents)["\n  query CoverLetters($applicationId: ID!) {\n    application(id: $applicationId) {\n      id\n      isClosed\n      jobPosting {\n        id\n        companyName\n        positionTitle\n      }\n    }\n    coverLetters(applicationId: $applicationId) {\n      id\n      ...CoverLetterFields\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

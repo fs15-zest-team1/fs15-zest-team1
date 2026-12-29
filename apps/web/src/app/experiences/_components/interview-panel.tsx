@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { useMe } from '@/features/account/use-me';
 import { ChatStarInterviewMutation } from '@/features/experience/mutations';
-import { errorCode } from '@/features/experience/graphql-error';
+import { errorCode } from '@/lib/graphql-error';
 import { useFragment as readFragment } from '@/gql/fragment-masking';
 import { TagFieldsFragment } from '@/features/experience/fragments';
 import type {
@@ -23,7 +23,7 @@ import { EMPTY_DRAFT } from '../_lib/mock-data';
 import { parseInterviewPreview } from '../_lib/preview';
 import { useExperienceStore } from '../_lib/store';
 import type { ExperienceDraft } from '../_lib/types';
-import { UnsavedGuard, useLeave } from './unsaved-guard';
+import { UnsavedGuard, useLeave } from '@/components/unsaved-guard';
 
 const OPENING_QUESTION =
   '어떤 프로젝트에서 어떤 문제를 발견했나요? 경험의 배경을 먼저 알려 주세요.';
