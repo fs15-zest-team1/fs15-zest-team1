@@ -244,6 +244,53 @@ describe('ExperienceService', () => {
     expect(request.messages[0]?.role).toBe('user');
   });
 
+  it('질문 상한 응답은 안내 문구와 missingElements를 그대로 반환한다', async () => {
+    const placeholder = '답변에서 확인되지 않았어요. 직접 입력해 주세요.';
+    const generate = vi.fn(async () => ({
+      data: {
+        isComplete: true,
+        nextQuestion: null,
+        missingElements: ['TASK', 'ACTION', 'RESULT'],
+        draft: {
+          title: '공통 폼 접근성 개선',
+          roleTitle: null,
+          toolsAndSkills: [],
+          situation: '공통 폼 검토 기준이 없어 누락이 반복됐어요.',
+          task: placeholder,
+          action: placeholder,
+          result: placeholder,
+        },
+        suggestedTagIds: [],
+      },
+      remainingAiQuota: 30,
+    }));
+    const service = createService({
+      ai: { generate: generate as unknown as AiService['generate'] },
+    });
+    const messages = Array.from({ length: 7 }, (_, index) => [
+      { role: 'ASSISTANT' as const, content: `질문 ${index + 1}` },
+      { role: 'USER' as const, content: `답변 ${index + 1}` },
+    ]).flat();
+
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages,
+        forceGenerateDraft: false,
+      }),
+    ).resolves.toMatchObject({
+      isComplete: true,
+      nextQuestion: null,
+      missingElements: ['TASK', 'ACTION', 'RESULT'],
+      draft: {
+        situation: '공통 폼 검토 기준이 없어 누락이 반복됐어요.',
+        task: placeholder,
+        action: placeholder,
+        result: placeholder,
+      },
+      extractionToken: 'interview-token',
+    });
+  });
+
   it('대화 순서와 길이가 올바르지 않으면 인터뷰를 거절한다', async () => {
     const service = createService();
     await expect(

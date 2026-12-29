@@ -44,6 +44,24 @@ const METHOD_SOURCE: Record<CreateMethod, ExperienceSourceType> = {
   github: 'GITHUB',
 };
 
+function isSameSavedDraft(
+  current: ExperienceDraft | null,
+  saved: ExperienceDraft,
+) {
+  if (!current) return false;
+  if (saved.extractionToken || current.extractionToken) {
+    return current.extractionToken === saved.extractionToken;
+  }
+  return (
+    current.sourceType === saved.sourceType &&
+    current.title === saved.title &&
+    current.situation === saved.situation &&
+    current.task === saved.task &&
+    current.action === saved.action &&
+    current.result === saved.result
+  );
+}
+
 const METHODS: {
   id: CreateMethod;
   title: string;
@@ -119,7 +137,9 @@ export function CreateExperienceView() {
       : {},
   );
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const saveActiveRef = useRef(true);
+  const storeDraftRef = useRef(draft);
   const createMutation = useMutation({
     mutationFn: (next: ExperienceDraft) =>
       graphqlClient.request(CreateExperienceMutation, {
@@ -130,6 +150,10 @@ export function CreateExperienceView() {
         extractionToken: next.extractionToken,
       }),
   });
+  const formLocked = createMutation.isPending || saved;
+  useEffect(() => {
+    storeDraftRef.current = draft;
+  }, [draft]);
   useEffect(() => {
     saveActiveRef.current = true;
     return () => {
@@ -163,6 +187,7 @@ export function CreateExperienceView() {
     (form.sourceType === 'INTERVIEW_CHAT' && Boolean(form.extractionToken));
   const dirty = useMemo(
     () =>
+      !saved &&
       Boolean(
         form.title ||
         form.situation ||
@@ -176,10 +201,11 @@ export function CreateExperienceView() {
         form.toolsAndSkillsText ||
         form.tagIds.length,
       ),
-    [form],
+    [form, saved],
   );
 
   function updateForm(patch: Partial<ExperienceDraft>) {
+    if (formLocked) return;
     const next = { ...form, ...patch };
     setForm(next);
     if (hasFormErrors(errors)) {
@@ -195,6 +221,7 @@ export function CreateExperienceView() {
   }
 
   async function handleSave() {
+    if (formLocked) return;
     const nextErrors = validateExperienceDraft(form);
     setErrors(nextErrors);
     if (hasFormErrors(nextErrors)) return;
@@ -209,18 +236,24 @@ export function CreateExperienceView() {
       return;
     }
 
+    const savingForm = form;
     try {
-      await createMutation.mutateAsync(form);
+      await createMutation.mutateAsync(savingForm);
       await queryClient.invalidateQueries({ queryKey: queryKeys.experiences });
+      setSaved(true);
+      if (
+        !storeDraftRef.current ||
+        isSameSavedDraft(storeDraftRef.current, savingForm)
+      ) {
+        setDraft(null);
+      }
       if (!saveActiveRef.current) return;
-      setDraft(null);
       if (isInternalPath(returnTo)) {
         leave(returnTo);
         return;
       }
       leave('/experiences');
     } catch (error) {
-      if (!saveActiveRef.current) return;
       setErrors(pickFormErrors(fieldErrors(error)));
       setSaveError(failureMessage(error));
     }
@@ -307,7 +340,7 @@ export function CreateExperienceView() {
           actions={
             <Button
               onClick={() => void handleSave()}
-              disabled={hasFormErrors(errors)}
+              disabled={hasFormErrors(errors) || saved}
               loading={createMutation.isPending}
             >
               저장
@@ -357,6 +390,7 @@ export function CreateExperienceView() {
                 <button
                   type="button"
                   className="text-label text-brand-subtle-foreground"
+                  disabled={formLocked}
                   onClick={convertToManual}
                 >
                   직접 작성으로 전환 →
@@ -367,7 +401,12 @@ export function CreateExperienceView() {
         )}
         <div className="h-px bg-line" />
         <div className="flex flex-col gap-6 lg:flex-row">
-          <ExperienceForm draft={form} errors={errors} onChange={updateForm} />
+          <ExperienceForm
+            draft={form}
+            errors={errors}
+            disabled={formLocked}
+            onChange={updateForm}
+          />
           <aside className="flex w-full max-w-[408px] flex-col gap-3">
             <section className="space-y-2 rounded-card bg-surface-page p-3.5">
               <h2 className="text-heading-3">
@@ -393,6 +432,7 @@ export function CreateExperienceView() {
                   <button
                     type="button"
                     className="inline-flex items-center gap-1 text-label"
+                    disabled={formLocked}
                     onClick={() => {
                       setDraft(form);
                       router.push(
@@ -416,6 +456,7 @@ export function CreateExperienceView() {
               tagIds={form.tagIds}
               recommendFailed={recommendFailed}
               recommending={recommending}
+              disabled={formLocked}
               onChange={(tagIds) =>
                 updateForm({
                   tagIds,
