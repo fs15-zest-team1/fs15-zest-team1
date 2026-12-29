@@ -11,15 +11,7 @@ const named: Record<string, string> = {
   bull: '•',
   middot: '·',
 };
-const hidden = new Set([
-  'title',
-  'style',
-  'script',
-  'template',
-  'noscript',
-  'svg',
-  'iframe',
-]);
+const hiddenText = new Set(['title', 'style', 'script', 'noscript', 'iframe']);
 const block = new Set([
   'br',
   'p',
@@ -63,15 +55,17 @@ function decode(text: string) {
 
 export function jobPageText(html: string) {
   const output: string[] = [];
+  const containers: string[] = [];
   let i = 0;
   // Single forward scan, including malformed blocks and quoted attribute values.
   while (i < html.length) {
+    const visible = containers.length === 0;
     const start = html.indexOf('<', i);
     if (start === -1) {
-      output.push(html.slice(i));
+      if (visible) output.push(html.slice(i));
       break;
     }
-    output.push(html.slice(i, start));
+    if (visible) output.push(html.slice(i, start));
     if (html.startsWith('<!--', start)) {
       const close = html.indexOf('-->', start + 4);
       if (close === -1) break;
@@ -82,7 +76,7 @@ export function jobPageText(html: string) {
       html.slice(start, start + 64),
     );
     if (!match) {
-      output.push('<');
+      if (visible) output.push('<');
       i = start + 1;
       continue;
     }
@@ -96,16 +90,35 @@ export function jobPageText(html: string) {
       } else if (ch === '"' || ch === "'") quote = ch;
       else if (ch === '>') break;
     }
-    // Scan head children individually. HTML allows an omitted </head>, and
-    // script/style contents may themselves contain a literal <body> tag.
-    if (!match[1] && hidden.has(tag)) {
-      if ((tag === 'svg' || tag === 'iframe') && html[i - 2] === '/') continue;
+    const closing = Boolean(match[1]);
+    const slash = html[i - 2] === '/';
+    // Nested containers must stay hidden until the matching outer close.
+    if (tag === 'template' || tag === 'svg') {
+      if (closing) {
+        if (containers.at(-1) === tag) containers.pop();
+      } else if (!(tag === 'svg' && slash)) {
+        containers.push(tag);
+      }
+      continue;
+    }
+    // Skip raw text even inside containers. A script may quote </template>.
+    if (!closing && hiddenText.has(tag)) {
+      if (tag === 'iframe' && slash) {
+        // An explicit closing tag hides fallback text. Some feeds emit a
+        // standalone <iframe/> instead. Never consume the next frame's close.
+        const boundary = /<\/iframe\s*>|<iframe(?=[\s/>])/gi;
+        boundary.lastIndex = i;
+        const next = boundary.exec(html);
+        if (next?.[0].startsWith('</')) i = boundary.lastIndex;
+        continue;
+      }
       const end = new RegExp('</' + tag + '\\s*>', 'ig');
       end.lastIndex = i;
       if (!end.exec(html)) break;
       i = end.lastIndex;
+      continue;
     }
-    if (block.has(tag)) output.push('\n');
+    if (visible && block.has(tag)) output.push('\n');
   }
   return decode(output.join(''))
     .split(/\r?\n/)
