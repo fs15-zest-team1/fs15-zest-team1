@@ -99,7 +99,7 @@ export function jobPageText(html: string) {
     // Scan head children individually. HTML allows an omitted </head>, and
     // script/style contents may themselves contain a literal <body> tag.
     if (!match[1] && hidden.has(tag)) {
-      if (tag === 'svg' && html[i - 2] === '/') continue;
+      if ((tag === 'svg' || tag === 'iframe') && html[i - 2] === '/') continue;
       const end = new RegExp('</' + tag + '\\s*>', 'ig');
       end.lastIndex = i;
       if (!end.exec(html)) break;

@@ -1,14 +1,19 @@
 import { it, expect } from 'vitest';
 import { jobPageText } from './job-page-text.js';
 
-it.each(['<svg/>', '<SVG width="16" />', '<svg><text>장식</text></svg>'])(
-  '%s 뒤의 본문을 보존한다',
-  (icon) => {
-    expect(
-      jobPageText('<p>개발자 모집</p>' + icon + '<p>필수: TypeScript</p>'),
-    ).toBe('개발자 모집\n필수: TypeScript');
-  },
-);
+it.each([
+  '<svg/>',
+  '<SVG width="16" />',
+  '<svg><text>장식</text></svg>',
+  '<iframe/>',
+  '<IFRAME src="https://example.org/embed" />',
+  '<iframe srcdoc="<p>영상 안내</p>">숨김</iframe>',
+  '<iframe/><iframe>숨김</iframe>',
+])('%s 뒤의 본문을 보존한다', (element) => {
+  expect(
+    jobPageText('<p>개발자 모집</p>' + element + '<p>필수: TypeScript</p>'),
+  ).toBe('개발자 모집\n필수: TypeScript');
+});
 
 it.each(['</head><body>', '<body>', ''])(
   'head 뒤에 %s만 있어도 제목과 스크립트를 제외한 본문을 추출한다',
