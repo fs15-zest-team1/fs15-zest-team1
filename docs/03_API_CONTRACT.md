@@ -82,7 +82,7 @@
 | `AI_QUOTA_EXCEEDED` | 일일 AI 쿼터(기본 30회, KST 자정 초기화) 초과 | `quotaLimit`, `quotaUsed`, `quotaResetAt` 제공 → 초기화 시각 안내 + 수동 작성 폴백 | 한도·초기화 시각 배너/모달 + 수동 작성 폴백 |
 | `AI_UPSTREAM_ERROR` | 외부 LLM 타임아웃·429·Zod 구조화 파싱 실패 (쿼터 자동 복구 완료 상태) | 사용자 입력 보존 + 재시도 버튼 및 수동 입력 폴백 전환 | 입력·청크 보존 오류 배너 + 재시도/수동 폴백 |
 | `SSRF_BLOCKED` | 공고 URL 추출 시 비허용 프로토콜(`http`/`https` 외) 또는 사설/루프백/메타데이터 IP 차단 | 공고 본문 직접 붙여넣기 탭 전환 | 오류 안내 + 공고 본문 직접 붙여넣기 탭 전환 |
-| `URL_EXTRACTION_FAILED` | 외부 채용 사이트 403/404·타임아웃(`[OPEN-03]`)·CSR 빈 본문으로 텍스트 추출 실패 | 공고 본문 직접 붙여넣기 탭 전환 | 오류 안내 + 공고 본문 직접 붙여넣기 탭 전환 |
+| `URL_EXTRACTION_FAILED` | 외부 채용 사이트 403/404·시간·용량 초과(6장 7번)·CSR 빈 본문으로 텍스트 추출 실패 | 공고 본문 직접 붙여넣기 탭 전환 | 오류 안내 + 공고 본문 직접 붙여넣기 탭 전환 |
 | `GITHUB_ACCESS_DENIED` | 비공개·미존재 레포, 해당 GitHub ID의 PR·이슈 활동 부족, GitHub API Rate Limit | 사유 안내 + AI STAR 인터뷰 또는 직접 작성 전환 | 사유 안내 배너 + STAR 인터뷰/직접 작성 전환 |
 | `DUPLICATE_REPORT` | 동일 게시글/댓글 중복 신고 또는 본인 작성 콘텐츠 신고 (`P2`) | 중복/본인 신고 불가 토스트 안내 | 중복/본인 신고 불가 토스트 |
 
@@ -576,6 +576,7 @@ type ParseJobPostingPayload {
 }
 
 input CreateJobPostingInput {
+  clientRequestId: ID!             # 검수 진입 시 발급한 UUID, 같은 저장의 재전송에서 유지
   companyName: String!
   positionTitle: String!
   roleCategory: JobRoleCategory! = DEV
@@ -1422,6 +1423,8 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
    - P2 커뮤니티의 일반 조회(`posts`, `post`)는 `author_id`를 절대 직렬화하지 않으며, `visibility = 'HIDDEN'` 또는 댓글 `deleted_at IS NOT NULL`일 때 DB 원문 대신 마스킹 문자열을 반환.
 7. **SSRF 방어 (`extractJobPostingUrl`)**:
    - `http:`/`https:` 외 스킴 차단 → 호스트 DNS 해석 IP 전수 검사(`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.169.254/32`, `0.0.0.0/8`, `::1`, `fc00::/7`, `fe80::/10` 차단) → 리다이렉트 자동 추적 비활성(`redirect: 'manual'`) 후 매 홉마다 동일 DNS/IP 재검증(최대 3홉).
+   - DNS와 리다이렉트를 포함한 전체 제한은 `JOB_URL_TIMEOUT_MS`(기본 5,000 ms), 이동 횟수는 `JOB_URL_MAX_REDIRECTS`(기본·최대 3회)입니다. 압축 해제 후 `JOB_URL_MAX_BYTES`(기본 2,097,152바이트)를 초과하는 즉시 수신을 중단합니다. 시간·용량 초과는 `URL_EXTRACTION_FAILED`로 처리합니다.
+   - 추출한 본문은 자르지 않고 전체와 `characterCount`를 반환합니다. FE와 서버는 공용 `JOB_PARSE_MAX_CHARS`(15,000)를 사용하고 문자열 `.length`로 셉니다. 직접 입력도 동일합니다. 공백뿐인 본문이나 상한 초과는 AI 호출 전에 `VALIDATION_ERROR`와 `fieldErrors.rawContent`로 거절합니다. 사용자가 줄인 뒤 재요청할 수 있습니다.
 8. **N+1 방지 (`DataLoader`) & 멱등 저장**:
    - `experiences.tags`, `applications.schedules`, `coverLetters.citedExperiences` 등 목록 조회 내 연관 필드 Resolver에는 요청 단위 `DataLoader`를 적용합니다.
    - 공개 공고 중복 저장 및 자동 마감 일정 중복 생성은 `02_ERD.md` 3.3의 고유 제약·트랜잭션으로 방지합니다(9번).
@@ -1439,10 +1442,11 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
    - `publicJobPostings` / `publicJobPosting`의 `importedApplicationId`는 로그인 `USER`의 삭제되지 않은 개인 공고와 삭제되지 않은 연결 지원 건을 기준으로 계산합니다. `importPublicJobPosting`은 동일 사용자·동일 공개 원본의 삭제되지 않은 개인 공고를 서버에서 검증하고 DB 부분 UNIQUE로 최종 차단합니다. 사전 검증으로 중복을 발견한 경우와 중복 제약 위반으로 트랜잭션을 롤백한 경우 모두 해당 사용자의 삭제되지 않은 기존 지원 건을 조회하여 `CONFLICT`의 `existingId`로 반환합니다. 동시 삭제 등으로 조회 가능한 건이 없으면 유효하지 않은 ID를 반환하지 않고 공통 오류·재시도 규약을 적용합니다.
    - **직접 등록 URL 안내**: `extractJobPostingUrl`의 필수 `url` 또는 `parseJobPosting`의 선택 입력 `sourceUrl`을 개인 공고의 `source_url`과 비교합니다. 개인 공고와 연결 지원 건이 모두 본인 소유이고 둘 다 삭제되지 않은 경우에만 비교 대상에 포함합니다.
      - 파싱 요청에 `sourceUrl`이 없거나 일치하는 건이 없으면 `isDuplicateUrl = false`, `existingApplicationId = null`을 반환합니다. 일치하면 `isDuplicateUrl = true`와 해당 지원 건의 ID를 `existingApplicationId`로 반환합니다.
-     - 이 안내는 공개 공고 중복 담기의 `CONFLICT`와 구분합니다. URL 정규화 범위, 복수 일치 시 지원 건 선택 및 안내 이후 등록 절차는 `OPEN-10`에서 결정합니다.
+     - 원본은 보존합니다. 양쪽 URL을 URL 표준으로 파싱해 호스트·기본 포트를 정규화하고 추적 키(`utm_*`, `gclid`, `fbclid`, 대소문자 무관)만 제거합니다. HTTP와 HTTPS, 경로 대소문자, 공고 식별 쿼리와 해시는 구분합니다. 종료 건을 포함하고 `applications.created_at DESC, applications.id DESC` 첫 건을 안내합니다. 기존 지원 건을 열거나 원래 데이터를 유지한 채 새 공고로 등록할 수 있습니다.
+   - **직접 등록 재전송**: 검수에 들어갈 때 FE가 UUID를 만들고 저장 중에는 버튼을 잠급니다. 같은 요청의 재시도에는 같은 키를, 내용을 바꿔 다시 저장하거나 별도로 등록할 때는 새 키를 씁니다. 동일 사용자·동일 키로 최초 등록과 같은 내용이 오면 기존 지원 건을 반환합니다. 동시 요청이 고유 제약에 걸리면 롤백 후 기존 건을 조회합니다. 최초 등록 후 편집된 공고도 최초 입력과 비교합니다. 키가 같은데 내용이 다르면 `CONFLICT`, 이미 삭제된 건이면 `NOT_FOUND`를 반환합니다. 이 키는 공개 공고 담기에 쓰지 않습니다.
    - `updateJobPosting`은 2.1 일반 변경 검증을 적용하고 JOB Service의 동일 트랜잭션에서 개인 공고 수정과 APP Service의 자동 마감 일정 동기화를 수행합니다. 원본 `job_postings.deadline_at`이 `NULL`에서 유효 일시로 변경되면 자동 일정을 생성하고, 유효 일시가 변경되면 기존 자동 일정 ID를 유지하여 갱신하며, `NULL`로 제거되면 자동 일정만 물리 삭제합니다. 값이 동일하거나 `deadlineAt` 필드가 미전달된 경우 일정은 유지합니다. 제거 후 마감일을 다시 지정하면 새로운 ID로 자동 일정을 생성합니다. 수동 일정은 유지하며 `.ics`의 UID는 4.4의 고정 `UID` 규약을 따릅니다. 자동 일정의 `is_completed`는 항상 `false`입니다.
    - **기존 지원 건 변경**: 공고 수정·삭제, 지원 건 변경·삭제, 일정 생성·수정·삭제 시 JOB·APP의 행 잠금 순서는 `applications` → `job_postings` → `application_schedules`입니다. 지원 건을 항상 먼저 잠그고 공고와 일정은 필요한 행만 잠급니다. 같은 트랜잭션에서 잠금 획득 후 소유권·삭제 여부·현재 상태와 작업별 허용 조건을 다시 검증한 뒤 변경합니다. 조회용 검증 인터페이스와 CL·INT 자체 데이터의 추가 잠금 대상·순서는 `OPEN-17`을 따릅니다.
-   - **모듈 의존과 Service 인터페이스**: 의존은 JOB → APP 한 방향입니다. `deleteJobPosting`은 JOB Service에, `deleteApplication`은 APP이 소유하는 조정 모듈에 두고 JOB·APP을 함께 호출합니다. APP의 `ApplicationService`는 같은 `tx`를 받는 `createApplication`·`lockApplicationByJobPostingId`·`syncDeadlineSchedule`·`softDeleteApplication`을 제공하고(`createApplication`은 자동 일정까지 생성하며, JOB은 공고 수정 뒤 `syncDeadlineSchedule`을 호출), JOB은 공고 삭제를 같은 `tx`를 받는 함수로 제공합니다. CL·INT는 지원 건을 먼저 잠근 뒤 자기 데이터를 잠급니다. 이때 일반 변경은 `lockActiveApplication`, 2.1의 종료 상태 예외는 `lockApplication`을 사용합니다.
+   - **모듈 의존과 Service 인터페이스**: 의존은 JOB → APP 한 방향입니다. `deleteJobPosting`은 JOB Service에, `deleteApplication`은 APP이 소유하는 조정 모듈에 두고 JOB·APP을 함께 호출합니다. APP의 `ApplicationService`는 같은 `tx`를 받는 `createApplication`·`lockApplicationByJobPostingId`·`syncDeadlineSchedule`·`softDeleteApplication`을 제공하고(`createApplication`은 자동 일정까지 생성하며, JOB은 공고 수정 뒤 `syncDeadlineSchedule`을 호출), 두 삭제 경로 모두 APP에서 지원 건을 잠그고 `softDeleteApplication(tx, userId, applicationId)`을 실행한 뒤, 같은 트랜잭션으로 `JobDeletionService.softDeleteJobPosting(tx, userId, jobPostingId)`을 호출합니다. JOB은 본인 지원 건이 삭제 처리된 경우에만 연결 공고를 삭제하며, 실패 시 호출 측은 전체를 롤백합니다. CL·INT는 지원 건을 먼저 잠근 뒤 자기 데이터를 잠급니다. 이때 일반 변경은 `lockActiveApplication`, 2.1의 종료 상태 예외는 `lockApplication`을 사용합니다.
 10. **APP 일정 응답·입력 및 변경 권한**:
     - `schedules`와 `Application.schedules`는 2.1 조회 검증 및 6번 필터를 적용합니다. `ApplicationSchedule.isAutoGenerated`로 자동/수동 일정을 식별하며 `CreateScheduleInput` / `UpdateScheduleInput`에는 자동 생성 여부 입력을 제공하지 않습니다.
     - 일시 미정 일정은 지원 건의 전형 일정 목록 또는 `schedules`의 `includeUndecided: true` 조회로 제공합니다. 기간 기반(`from` 또는 `to`) 조회에는 `scheduled_at IS NOT NULL` 조건을 적용하고 `dashboardSummary`는 확정 임박 일정과 미정 일정을 별도로 반환합니다. `scheduledAt`·`endsAt` 모두 `null`인 수동 일정을 허용하고, `scheduledAt` 없이 `endsAt`만 있거나 종료가 시작보다 이르면 `VALIDATION_ERROR`로 차단합니다. 시작·종료가 같은 값은 허용합니다. 수정 시에는 기존 값과 요청 입력을 반영한 최종 일시로 검증합니다(`02_ERD.md` 3.3의 날짜 CHECK와 일치).

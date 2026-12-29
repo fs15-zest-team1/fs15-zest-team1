@@ -31,7 +31,7 @@
 | **지원/공고** | `/applications` | `USER` | `SCR-APP-001` | 지원함 (`USER` 기본 홈 · 칸반 ↔ 리스트 뷰, 단계별 집계, 빈 지원함 온보딩 CTA) |
 | **지원/공고** | `/applications/new` | `USER` | `SCR-JOB-004` | 개인 공고 등록 (`URL 입력` / `본문 붙여넣기` / `수동 등록` 탭 및 AI 파싱 결과 검수 저장) |
 | **지원/공고** | `/applications/[appId]` | `USER` | `SCR-APP-002` | 지원 건 상세 허브 (상태 변경·이력 메모, 공고·일정 요약, 자소서·갭 분석·모의 면접 진입) |
-| **지원/공고** | `/applications/[appId]/job` | `USER` | `SCR-JOB-002` | 개인 공고 상세 조회·수정 |
+| **지원/공고** | `/applications/[appId]/job` | `USER` | `SCR-JOB-002` | 개인 공고 상세 조회·수정 및 연동 삭제 (확인 창에서 지원 건 동시 삭제와 하위 기록 접근 불가를 안내하고, 삭제 성공 시 지원함으로 이동) |
 | **지원/공고** | `/applications/[appId]/gap-analysis` | `USER` | `SCR-JOB-003` | 역량 갭 분석 (6대 역량 레이더, 요건별 충족 근거·방어 가이드, 활용 경험 선택 연결) |
 | **지원/공고** | `/applications/[appId]/schedules` | `USER` | `SCR-APP-003` | 지원 건별 전형 일정 (`다가오는 일정` / `일시 미정` / `지난 일정`) |
 | **자소서** | `/applications/[appId]/cover-letters`<br>`/applications/[appId]/cover-letters/[clId]` | `USER` | `SCR-CL-001`<br>`SCR-CL-003`<br>`SCR-CL-004`*(P1)* | 문항별 자기소개서 작성(문항 탭 전환·추가, SSE 초안, 문단 근거·원본 STAR 대조, *P1* 불일치·과장 점검; `[clId]`는 `deepLinkPath` 타겟) |

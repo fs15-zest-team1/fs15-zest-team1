@@ -1,4 +1,6 @@
+import type { ParseJobMutation } from '@/gql/graphql';
 import {
+  JOB_PARSE_MAX_CHARS,
   InterviewContextSnapshotSchema,
   JobRoleCategorySchema,
 } from '@zest/shared';
@@ -36,7 +38,9 @@ export function emptyDraft(rawContent = '', sourceUrl = '') {
     preferredQualifications: '',
   };
 }
-export type Draft = ReturnType<typeof emptyDraft>;
+export type Draft = ReturnType<typeof emptyDraft> & {
+  originalDeadline?: { local: string; iso: string };
+};
 
 // Date가 2월 30일 같은 입력을 다음 달로 자동 보정해도 원문과 다르면 거절한다.
 export function localDeadline(value: string) {
@@ -67,12 +71,16 @@ export function validate(draft: Draft) {
     errors.roleCategory = '직군을 선택해 주세요.';
   if (!draft.rawContent.trim())
     errors.rawContent = '공고 본문을 입력해 주세요.';
+  else if (draft.rawContent.length > JOB_PARSE_MAX_CHARS)
+    errors.rawContent = '본문을 15,000자 이내로 줄여 주세요.';
   const url = draft.sourceUrl.trim();
   if (
     url &&
     (Array.from(url).length > 500 ||
       !/^https?:\/\//i.test(url) ||
-      !URL.canParse(url))
+      !URL.canParse(url) ||
+      new URL(url).username ||
+      new URL(url).password)
   )
     errors.sourceUrl = '500자 이내의 HTTP 또는 HTTPS 주소를 입력해 주세요.';
   if (draft.deadline && !localDeadline(draft.deadline))
@@ -103,6 +111,34 @@ export function reviewedJob(draft: Draft) {
     ...job,
     rawContent: draft.rawContent,
     sourceUrl: draft.sourceUrl.trim() || null,
-    deadlineAt: deadline?.toISOString() ?? null,
+    // datetime-local omits seconds and cannot distinguish a repeated DST hour.
+    deadlineAt:
+      draft.originalDeadline?.local === draft.deadline
+        ? draft.originalDeadline.iso
+        : (deadline?.toISOString() ?? null),
   };
+}
+
+export function toDraft(
+  job: ParseJobMutation['parseJobPosting']['draft'],
+  rawContent: string,
+  sourceUrl?: string | null,
+): Draft {
+  const draft: Draft = emptyDraft(rawContent, sourceUrl ?? '');
+  draft.companyName = job.companyName;
+  draft.positionTitle = job.positionTitle;
+  draft.roleCategory = job.roleCategory;
+  for (const key of sectionKeys) draft[key] = job[key].join('\n');
+  if (typeof job.deadlineAt === 'string') {
+    const date = new Date(job.deadlineAt);
+    if (Number.isFinite(date.getTime())) {
+      draft.deadline = new Date(
+        date.getTime() - date.getTimezoneOffset() * 60000,
+      )
+        .toISOString()
+        .slice(0, 16);
+      draft.originalDeadline = { local: draft.deadline, iso: job.deadlineAt };
+    }
+  }
+  return draft;
 }

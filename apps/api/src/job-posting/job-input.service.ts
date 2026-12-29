@@ -9,21 +9,13 @@ export interface InputLimits {
   maxRedirects: number;
 }
 
-function countCharacters(text: string, limit = Infinity) {
-  let count = 0;
-  for (const _character of text) {
-    if (++count > limit) break;
-  }
-  return count;
-}
-
 export function validateJobText(text: string, maxCharacters: number) {
   if (!Number.isSafeInteger(maxCharacters) || maxCharacters < 1)
     throw new AppError(
       ErrorCode.INTERNAL,
       '공고 입력 제한 설정을 확인해 주세요.',
     );
-  const characterCount = countCharacters(text, maxCharacters);
+  const characterCount = text.length;
   if (!text.trim() || characterCount > maxCharacters) {
     const message =
       characterCount > maxCharacters
@@ -85,7 +77,7 @@ export class JobInputService {
     return {
       url: source,
       extractedText,
-      characterCount: countCharacters(extractedText),
+      characterCount: extractedText.length,
       ...(await this.duplicateHint(userId, source)),
     };
   }
