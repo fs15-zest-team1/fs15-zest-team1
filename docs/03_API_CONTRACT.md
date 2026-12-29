@@ -433,6 +433,7 @@ type ExtractGithubExperiencePayload {
   draft: StarExperienceDraft!
   suggestedTags: [Tag!]!
   sourceMetadata: ExperienceSourceMetadata!
+  sourceUrl: String!               # GitHub API 정규화 URL (`https://github.com/{owner}/{repo}`)
   isDuplicateRepo: Boolean!        # 활성 경험 중 동일 (user_id, source_url) 존재 경고 플래그
   existingExperienceId: ID
   extractionToken: String!         # 서버 서명 토큰(GITHUB + sourceUrl + sourceMetadata)

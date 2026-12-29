@@ -77,6 +77,25 @@ export class ExperienceRepository {
     return row;
   }
 
+  async findOwnedUndeletedBySourceUrl(
+    userId: string,
+    sourceUrl: string,
+    tx?: ExperienceTransaction,
+  ): Promise<ExperienceRow | undefined> {
+    const [row] = await this.conn(tx)
+      .select()
+      .from(experiences)
+      .where(
+        and(
+          eq(experiences.userId, userId),
+          isNull(experiences.deletedAt),
+          sql`lower(${experiences.sourceUrl}) = ${sourceUrl.toLowerCase()}`,
+        ),
+      )
+      .orderBy(desc(experiences.updatedAt));
+    return row;
+  }
+
   async existsUndeletedById(
     experienceId: string,
     tx?: ExperienceTransaction,
