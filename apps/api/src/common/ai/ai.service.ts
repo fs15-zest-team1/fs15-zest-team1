@@ -103,7 +103,6 @@ export class AiService {
       if (signal.aborted) return;
       yield { type: 'done', text, remainingAiQuota: remaining };
     } catch (error) {
-      if (signal.aborted) return;
       this.logger.error(
         `${input.feature} 스트리밍 실패: ${describeError(error).errorMessage}`,
       );
@@ -157,16 +156,16 @@ export class AiService {
         )
           yield event.delta.text;
       }
+      signal.throwIfAborted();
       if (stopReason !== 'end_turn')
         throw new Error(`stop_reason: ${stopReason}`);
       result = { status: 'SUCCESS', httpStatusCode: 200 };
     } catch (error) {
-      if (!signal.aborted) {
-        const { status, httpStatusCode, errorMessage } = describeError(error);
-        result = timeout.aborted
-          ? { status: 'TIMEOUT', errorMessage: 'StreamTimeout' }
-          : { status, httpStatusCode, errorMessage };
-      }
+      if (signal.aborted) return;
+      const { status, httpStatusCode, errorMessage } = describeError(error);
+      result = timeout.aborted
+        ? { status: 'TIMEOUT', errorMessage: 'StreamTimeout' }
+        : { status, httpStatusCode, errorMessage };
       throw error;
     } finally {
       await this.saveLog({

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { AiQuotaService } from './ai-quota.service.js';
 import { AiService } from './ai.service.js';
@@ -11,6 +12,10 @@ const input = {
   messages: [{ role: 'user' as const, content: 'content' }],
   schema: z.object({ company: z.string().min(1) }),
 };
+
+beforeEach(() => {
+  vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+});
 
 function setup() {
   const consume = vi.fn(async () => ({ date: '2026-12-29', remaining: 29 }));
