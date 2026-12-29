@@ -6,8 +6,8 @@ import {
   type ExperienceSourceMetadata,
 } from '@zest/shared';
 import { z } from 'zod';
-import { AppError, ErrorCode } from '../common/app-error.js';
-import { env } from '../env.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
+import { env } from '@/env.js';
 import type { ExperienceSourceType } from './experience.model.js';
 
 const extractionTokenSecret = () =>

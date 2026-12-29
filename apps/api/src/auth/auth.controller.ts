@@ -14,8 +14,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { CookieOptions, Request, Response } from 'express';
-import { Public } from '../common/auth/auth.decorators.js';
-import { env } from '../env.js';
+import { Public } from '@/common/auth/auth.decorators.js';
+import { env } from '@/env.js';
 import {
   ACCESS_TOKEN_SECONDS,
   AuthService,

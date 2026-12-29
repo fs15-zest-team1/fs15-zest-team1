@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { AppError, ErrorCode } from '../app-error.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
 import {
   AUTH_RULE,
   getRequest,

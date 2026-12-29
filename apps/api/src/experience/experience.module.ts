@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { AiModule } from '../common/ai/ai.module.js';
-import { AuthModule } from '../common/auth/auth.module.js';
-import { UserModule } from '../user/user.module.js';
+import { AiModule } from '@/common/ai/ai.module.js';
+import { AuthModule } from '@/common/auth/auth.module.js';
+import { UserModule } from '@/user/user.module.js';
 import { ExperienceRepository } from './experience.repository.js';
 import { ExperienceResolver, TagResolver } from './experience.resolver.js';
 import { ExperienceService } from './experience.service.js';

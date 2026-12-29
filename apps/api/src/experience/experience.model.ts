@@ -13,7 +13,7 @@ import type { z } from 'zod';
 import {
   JobRoleCategoryEnum,
   type JobRoleCategory,
-} from '../common/job-role-category.js';
+} from '@/common/job-role-category.js';
 
 export const COMPETENCY_AXES = CompetencyAxisSchema.options;
 export type CompetencyAxis = z.infer<typeof CompetencyAxisSchema>;

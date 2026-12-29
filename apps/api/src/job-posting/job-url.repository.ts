@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
-import { DB, type Db } from '../db/db.module.js';
-import { applications, jobPostings } from '../db/schema/index.js';
+import { DB, type Db } from '@/db/db.module.js';
+import { applications, jobPostings } from '@/db/schema/index.js';
 
 // Only the comparison key is normalized. Keep the user's source URL intact.
 export function comparisonUrl(source: string | null | undefined) {

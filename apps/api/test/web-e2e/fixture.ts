@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { z } from 'zod';
-import * as schema from '../../src/db/schema/index.js';
+import * as schema from '@/db/schema/index.js';
 import { testEnv } from '../test-env.js';
 
 const connectionString = testEnv.TEST_DATABASE_URL;

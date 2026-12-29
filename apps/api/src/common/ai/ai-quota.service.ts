@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AppError, ErrorCode } from '../app-error.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
 import { AiQuotaRepository } from './ai-quota.repository.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;

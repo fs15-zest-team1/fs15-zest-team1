@@ -9,12 +9,12 @@ import {
   Resolver,
 } from '@nestjs/graphql';
 import { z } from 'zod';
-import { AppError, ErrorCode } from '../common/app-error.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
 import {
   CurrentUser,
   RequireUser,
   type AuthUser,
-} from '../common/auth/auth.decorators.js';
+} from '@/common/auth/auth.decorators.js';
 import {
   CoverLetter,
   CreateCoverLetterInput,

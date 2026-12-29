@@ -3,7 +3,7 @@ import {
   InterviewContextSnapshotSchema,
 } from '@zest/shared';
 import { z } from 'zod';
-import { AppError, ErrorCode } from '../common/app-error.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
 
 const text = z
   .string()

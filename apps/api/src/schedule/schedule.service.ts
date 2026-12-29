@@ -1,12 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ApplicationService } from '../application/application.service.js';
-import type { ApplicationTransaction } from '../application/application.repository.js';
+import { ApplicationService } from '@/application/application.service.js';
+import type { ApplicationTransaction } from '@/application/application.repository.js';
 import {
   isValidApplicationScheduleDates,
   startOfSeoulDay,
-} from '../application/application-schedule-date.js';
-import { AppError, ErrorCode } from '../common/app-error.js';
-import { DB, type Db } from '../db/db.module.js';
+} from '@/application/application-schedule-date.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
+import { DB, type Db } from '@/db/db.module.js';
 import {
   UPCOMING_INCLUDES_CLOSED,
   UPCOMING_SCHEDULE_LIMIT,

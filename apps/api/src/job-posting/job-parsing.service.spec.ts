@@ -1,10 +1,10 @@
 import { expect, it, vi } from 'vitest';
-import type { AiService } from '../common/ai/ai.service.js';
-import type { UserRepository } from '../user/user.repository.js';
+import type { AiService } from '@/common/ai/ai.service.js';
+import type { UserRepository } from '@/user/user.repository.js';
 import type { JobInputService } from './job-input.service.js';
 import { JobParsingService } from './job-parsing.service.js';
 
-vi.mock('../env.js', () => ({
+vi.mock('@/env.js', () => ({
   env: {
     NODE_ENV: 'production',
     ANTHROPIC_API_KEY: 'test-only',

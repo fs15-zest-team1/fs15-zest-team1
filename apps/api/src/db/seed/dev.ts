@@ -1,8 +1,8 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import { env } from '../../env.js';
-import * as schema from '../schema/index.js';
-import { users } from '../schema/index.js';
+import { env } from '@/env.js';
+import * as schema from '@/db/schema/index.js';
+import { users } from '@/db/schema/index.js';
 
 if (env.NODE_ENV === 'production') {
   throw new Error('dev seed는 production에서 실행할 수 없습니다');

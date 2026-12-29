@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { JobPostingDraftSchema } from '@zest/shared';
-import { AiService } from '../common/ai/ai.service.js';
-import { AppError, ErrorCode } from '../common/app-error.js';
-import { UserRepository } from '../user/user.repository.js';
-import { env } from '../env.js';
+import { AiService } from '@/common/ai/ai.service.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
+import { UserRepository } from '@/user/user.repository.js';
+import { env } from '@/env.js';
 import { JobInputService } from './job-input.service.js';
 import { sourceSchema, validate } from './job-validation.js';
 

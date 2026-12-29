@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { JOB_PARSE_MAX_CHARS } from '@zest/shared';
-import { ApplicationModule } from '../application/application.module.js';
-import { AiModule } from '../common/ai/ai.module.js';
-import { UserModule } from '../user/user.module.js';
-import { env } from '../env.js';
+import { ApplicationModule } from '@/application/application.module.js';
+import { AiModule } from '@/common/ai/ai.module.js';
+import { UserModule } from '@/user/user.module.js';
+import { env } from '@/env.js';
 import { JobInputService } from './job-input.service.js';
 import { jobPageText } from './job-page-text.js';
 import { JobParsingService } from './job-parsing.service.js';

@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { ApplicationService } from '../application/application.service.js';
-import { DB, type Db } from '../db/db.module.js';
-import { AppError, ErrorCode } from '../common/app-error.js';
+import { ApplicationService } from '@/application/application.service.js';
+import { DB, type Db } from '@/db/db.module.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
 import { JobPostingRepository } from './job-posting.repository.js';
 import type {
   CreateJobPostingInput,

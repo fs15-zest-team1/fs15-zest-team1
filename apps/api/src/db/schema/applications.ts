@@ -13,7 +13,7 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { APPLICATION_STATUSES } from '../../application/application-status.js';
+import { APPLICATION_STATUSES } from '@/application/application-status.js';
 import { jobPostings } from './jobs.js';
 import { users } from './users.js';
 

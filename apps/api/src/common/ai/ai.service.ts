@@ -4,8 +4,8 @@ import Anthropic, {
 } from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { Injectable, Logger } from '@nestjs/common';
-import { env } from '../../env.js';
-import { AppError, ErrorCode } from '../app-error.js';
+import { env } from '@/env.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
 import { AiQuotaService } from './ai-quota.service.js';
 import { AiUsageRepository } from './ai-usage.repository.js';
 import type { AiGenerateInput, AiGenerateResult } from './ai.types.js';

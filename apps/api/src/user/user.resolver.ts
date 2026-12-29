@@ -11,7 +11,7 @@ import {
   RequireAuth,
   RequireUser,
   type AuthUser,
-} from '../common/auth/auth.decorators.js';
+} from '@/common/auth/auth.decorators.js';
 import { OAuthAccount, UpdateProfileInput, User } from './user.model.js';
 import { UserService } from './user.service.js';
 

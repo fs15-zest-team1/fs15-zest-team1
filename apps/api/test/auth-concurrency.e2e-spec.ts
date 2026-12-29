@@ -17,11 +17,11 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { AuthRepository } from '../src/auth/auth.repository.js';
-import type { AuthService } from '../src/auth/auth.service.js';
-import type { OAuthProfile } from '../src/auth/oauth-providers.js';
-import type { Db } from '../src/db/db.module.js';
-import * as schema from '../src/db/schema/index.js';
+import type { AuthRepository } from '@/auth/auth.repository.js';
+import type { AuthService } from '@/auth/auth.service.js';
+import type { OAuthProfile } from '@/auth/oauth-providers.js';
+import type { Db } from '@/db/db.module.js';
+import * as schema from '@/db/schema/index.js';
 import { testEnv } from './test-env.js';
 
 const connectionString = testEnv.TEST_DATABASE_URL;
@@ -47,9 +47,9 @@ describe.skipIf(!connectionString)('Auth 동시 요청 (e2e)', () => {
     await migrate(db, {
       migrationsFolder: fileURLToPath(new URL('../drizzle/', import.meta.url)),
     });
-    const { AppModule } = await import('../src/app.module.js');
-    const service = await import('../src/auth/auth.service.js');
-    const repository = await import('../src/auth/auth.repository.js');
+    const { AppModule } = await import('@/app.module.js');
+    const service = await import('@/auth/auth.service.js');
+    const repository = await import('@/auth/auth.repository.js');
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();

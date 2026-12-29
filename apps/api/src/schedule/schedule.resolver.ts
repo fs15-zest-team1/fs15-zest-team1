@@ -10,16 +10,16 @@ import {
   Resolver,
 } from '@nestjs/graphql';
 import { z } from 'zod';
-import { Application } from '../application/application.model.js';
-import type { ApplicationRow } from '../application/application.repository.js';
-import { calculateApplicationScheduleDDay } from '../application/application-schedule-date.js';
-import { AppError, ErrorCode } from '../common/app-error.js';
+import { Application } from '@/application/application.model.js';
+import type { ApplicationRow } from '@/application/application.repository.js';
+import { calculateApplicationScheduleDDay } from '@/application/application-schedule-date.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
 import {
   CurrentUser,
   RequireUser,
   type AuthUser,
-} from '../common/auth/auth.decorators.js';
-import type { GqlContext } from '../common/gql-context.js';
+} from '@/common/auth/auth.decorators.js';
+import type { GqlContext } from '@/common/gql-context.js';
 import {
   ApplicationSchedule,
   CreateScheduleInput,

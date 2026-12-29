@@ -1,4 +1,4 @@
-import { AppError, ErrorCode } from '../common/app-error.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
 import { extractionFailed, fetchJobPage } from './job-url.js';
 import type { JobUrlRepository } from './job-url.repository.js';
 
