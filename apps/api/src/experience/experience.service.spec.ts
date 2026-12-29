@@ -179,6 +179,35 @@ describe('ExperienceService', () => {
     );
   });
 
+  it('후속 질문이 상한보다 하나 적으면 계속 질문한다', async () => {
+    const generate = vi.fn(async ({ mock }: { mock: unknown }) => ({
+      data: mock,
+      remainingAiQuota: 30,
+    }));
+    const service = createService({
+      repo: { listActiveTags: async () => [] },
+      ai: { generate: generate as unknown as AiService['generate'] },
+    });
+    const messages = Array.from({ length: 6 }, (_, index) => [
+      { role: 'ASSISTANT' as const, content: `질문 ${index + 1}` },
+      { role: 'USER' as const, content: `답변 ${index + 1}` },
+    ]).flat();
+
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages,
+        forceGenerateDraft: false,
+      }),
+    ).resolves.toMatchObject({
+      isComplete: false,
+      extractionToken: null,
+    });
+    const request = generate.mock.calls[0]?.[0] as unknown as {
+      system: string;
+    };
+    expect(request.system).not.toContain('추가 질문을 하지 말고');
+  });
+
   it('후속 질문 상한에 도달하면 AI가 미완료여도 초안과 토큰을 반환한다', async () => {
     const generate = vi.fn(
       async ({

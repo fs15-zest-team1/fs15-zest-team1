@@ -17,26 +17,30 @@ import { TagFieldsFragment } from '@/features/experience/fragments';
 import { ExperiencesQuery, TagsQuery } from '@/features/experience/queries';
 import { graphqlClient } from '@/lib/graphql-client';
 import { queryKeys } from '@/lib/query-keys';
-import { sourceSummary, starSummary } from '../_lib/format';
+import {
+  createNewExperienceHref,
+  sourceSummary,
+  starSummary,
+} from '../_lib/format';
 import { readExperience } from '../_lib/map';
 
 const SEARCH_DELAY_MS = 300;
 
 const METHOD_CARDS = [
   {
-    href: '/experiences/new?method=manual',
+    method: 'manual',
     title: '직접 작성',
     description: '경험을 STAR로 작성',
     icon: FileText,
   },
   {
-    href: '/experiences/new?method=interview',
+    method: 'interview',
     title: 'AI STAR 인터뷰',
     description: '대화로 부족한 내용 보완',
     icon: MessageCircle,
   },
   {
-    href: '/experiences/new?method=github',
+    method: 'github',
     title: 'GitHub 추출',
     description: '공개 저장소의 개인 활동 활용',
     icon: Folder,
@@ -131,7 +135,7 @@ export function ExperienceListView() {
         title="내 경험"
         description="프로젝트와 활동을 STAR로 정리하면 지원할 때 근거로 다시 활용할 수 있어요."
         actions={
-          <Button onClick={() => router.push('/experiences/new')}>
+          <Button onClick={() => router.push(createNewExperienceHref())}>
             경험 등록
           </Button>
         }
@@ -188,7 +192,7 @@ export function ExperienceListView() {
           title="첫 STAR 경험을 등록해 보세요"
           description="프로젝트의 활동을 STAR로 정리하면 자기소개서와 면접 준비에서 다시 활용할 수 있어요."
           actions={
-            <Button onClick={() => router.push('/experiences/new')}>
+            <Button onClick={() => router.push(createNewExperienceHref())}>
               경험 등록
             </Button>
           }
@@ -199,8 +203,12 @@ export function ExperienceListView() {
         <div className="grid gap-3 md:grid-cols-3">
           {METHOD_CARDS.map((card) => (
             <Link
-              key={card.href}
-              href={card.href}
+              key={card.method}
+              href={`/experiences/new?method=${card.method}`}
+              onClick={(event) => {
+                event.preventDefault();
+                router.push(createNewExperienceHref({ method: card.method }));
+              }}
               className="flex items-center gap-2.5 rounded-control border border-line bg-surface-default px-3 py-3"
             >
               <card.icon

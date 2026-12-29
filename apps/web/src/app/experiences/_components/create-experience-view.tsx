@@ -44,24 +44,6 @@ const METHOD_SOURCE: Record<CreateMethod, ExperienceSourceType> = {
   github: 'GITHUB',
 };
 
-function isSameSavedDraft(
-  current: ExperienceDraft | null,
-  saved: ExperienceDraft,
-) {
-  if (!current) return false;
-  if (saved.extractionToken || current.extractionToken) {
-    return current.extractionToken === saved.extractionToken;
-  }
-  return (
-    current.sourceType === saved.sourceType &&
-    current.title === saved.title &&
-    current.situation === saved.situation &&
-    current.task === saved.task &&
-    current.action === saved.action &&
-    current.result === saved.result
-  );
-}
-
 const METHODS: {
   id: CreateMethod;
   title: string;
@@ -99,7 +81,7 @@ export function CreateExperienceView() {
   const returnTo = searchParams.get('returnTo');
   const previewError = searchParams.get('error') === '1';
   const tagRecommendFail = searchParams.get('tagRecommend') === 'fail';
-  const { draft, setDraft } = useExperienceStore();
+  const { draft, setDraft, clearDraftIfSame } = useExperienceStore();
   const [form, setForm] = useState<ExperienceDraft>(() => {
     if (previewError) {
       return {
@@ -139,7 +121,6 @@ export function CreateExperienceView() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const saveActiveRef = useRef(true);
-  const storeDraftRef = useRef(draft);
   const createMutation = useMutation({
     mutationFn: (next: ExperienceDraft) =>
       graphqlClient.request(CreateExperienceMutation, {
@@ -151,9 +132,6 @@ export function CreateExperienceView() {
       }),
   });
   const formLocked = createMutation.isPending || saved;
-  useEffect(() => {
-    storeDraftRef.current = draft;
-  }, [draft]);
   useEffect(() => {
     saveActiveRef.current = true;
     return () => {
@@ -241,12 +219,7 @@ export function CreateExperienceView() {
       await createMutation.mutateAsync(savingForm);
       await queryClient.invalidateQueries({ queryKey: queryKeys.experiences });
       setSaved(true);
-      if (
-        !storeDraftRef.current ||
-        isSameSavedDraft(storeDraftRef.current, savingForm)
-      ) {
-        setDraft(null);
-      }
+      clearDraftIfSame(savingForm);
       if (!saveActiveRef.current) return;
       if (isInternalPath(returnTo)) {
         leave(returnTo);
