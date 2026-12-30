@@ -10,6 +10,7 @@ import type {
 import {
   CertificationRepository,
   type CertificationRow,
+  type CertificationTransaction,
 } from './certification.repository.js';
 
 export type CertificationView = CertificationRow & {
@@ -66,8 +67,11 @@ export class CertificationService {
     return { ...row, ...certificationExpiry(row.expiresAt, now) };
   }
 
-  private async denyAccess(certificationId: string): Promise<never> {
-    if (await this.repo.existsById(certificationId)) {
+  private async denyAccess(
+    certificationId: string,
+    tx?: CertificationTransaction,
+  ): Promise<never> {
+    if (await this.repo.existsById(certificationId, tx)) {
       throw new AppError(ErrorCode.FORBIDDEN, '스펙에 접근할 수 없습니다.');
     }
     throw new AppError(ErrorCode.NOT_FOUND, '스펙을 찾을 수 없습니다.');
@@ -151,7 +155,7 @@ export class CertificationService {
 
     return this.repo.transaction(async (tx) => {
       const current = await this.repo.findOwnedByIdForUpdate(tx, userId, id);
-      if (!current) return this.denyAccess(id);
+      if (!current) return this.denyAccess(id, tx);
       const values = this.parseWritableFields({
         name: input.name ?? current.name,
         issuer: input.issuer === undefined ? current.issuer : input.issuer,
@@ -167,7 +171,7 @@ export class CertificationService {
           input.expiresAt === undefined ? current.expiresAt : input.expiresAt,
       });
       const updated = await this.repo.update(tx, userId, current.id, values);
-      if (!updated) return this.denyAccess(current.id);
+      if (!updated) return this.denyAccess(current.id, tx);
       return this.toView(updated);
     });
   }
@@ -176,7 +180,7 @@ export class CertificationService {
     const current = await this.getCertification(userId, certificationId);
     return this.repo.transaction(async (tx) => {
       const deleted = await this.repo.delete(tx, userId, current.id);
-      if (!deleted) return this.denyAccess(current.id);
+      if (!deleted) return this.denyAccess(current.id, tx);
       return true;
     });
   }

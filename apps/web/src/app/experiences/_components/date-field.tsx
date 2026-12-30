@@ -155,7 +155,7 @@ export function DateField({
               panel.querySelector<HTMLButtonElement>('button');
             (selectedDay ?? firstControl)?.focus();
           }}
-          className="z-[60] w-[280px] rounded-card border border-line bg-surface-default p-3 shadow-lg"
+          className="z-[60] max-h-[var(--radix-popover-content-available-height)] w-[280px] overflow-y-auto rounded-card border border-line bg-surface-default p-3 shadow-lg"
         >
           <div className="mb-3 flex items-center justify-between">
             <p className="text-label">

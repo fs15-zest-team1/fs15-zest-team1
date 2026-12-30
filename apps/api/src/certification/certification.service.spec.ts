@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AppError } from '@/common/app-error.js';
 import { CertificationService } from './certification.service.js';
-import type { CertificationRepository } from './certification.repository.js';
+import type {
+  CertificationRepository,
+  CertificationTransaction,
+} from './certification.repository.js';
 
 const owned = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -77,6 +80,38 @@ describe('CertificationService', () => {
     ).rejects.toMatchObject({
       extensions: { code: 'NOT_FOUND' },
     });
+  });
+
+  it('reuses the open transaction when denying update access', async () => {
+    const tx = { id: 'tx-1' } as unknown as CertificationTransaction;
+    const existsById = vi.fn(async () => false);
+    const service = createService({
+      findOwnedByIdForUpdate: async () => undefined,
+      existsById,
+      transaction: async (fn) => fn(tx),
+    });
+    await expect(
+      service.updateCertification('user-1', owned.id, { name: 'TOEIC' }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'NOT_FOUND' },
+    });
+    expect(existsById).toHaveBeenCalledWith(owned.id, tx);
+  });
+
+  it('reuses the open transaction when denying delete access', async () => {
+    const tx = { id: 'tx-1' } as unknown as CertificationTransaction;
+    const existsById = vi.fn(async () => true);
+    const service = createService({
+      delete: async () => false,
+      existsById,
+      transaction: async (fn) => fn(tx),
+    });
+    await expect(
+      service.deleteCertification('user-1', owned.id),
+    ).rejects.toMatchObject({
+      extensions: { code: 'FORBIDDEN' },
+    });
+    expect(existsById).toHaveBeenCalledWith(owned.id, tx);
   });
 
   it('rejects an expiry date before the acquired date', async () => {
