@@ -85,7 +85,12 @@ test('API의 지원 건을 상세에 표시하고 상태를 바꾸면 다시 읽
   await expect(
     page.getByRole('heading', { level: 1, name: '프론트엔드 엔지니어' }),
   ).toBeVisible();
-  await expect(page.getByText('공고 상세 보기 (준비 중)')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: '공고 상세 보기' }),
+  ).toHaveAttribute('href', `/applications/${id}/job`);
+  await expect(
+    page.getByRole('link', { name: '자기소개서 작성' }),
+  ).toHaveAttribute('href', `/applications/${id}/cover-letters`);
   await expect(
     page.getByRole('link', { name: '전형 일정 보기' }),
   ).toHaveAttribute('href', `/applications/${id}/schedules`);
@@ -599,3 +604,31 @@ test('삭제 중에 옮긴 뒤 뒤로 가면 지원함으로 이동한다', asyn
 
   await expect(page).toHaveURL(/\/applications$/);
 });
+
+for (const [count, label] of [
+  [0, '작성 시작'],
+  [1, '작성 계속'],
+] as const) {
+  test(`자기소개서 문항이 ${count}개면 "${label}"으로 보여 준다`, async ({
+    page,
+  }) => {
+    await mock(page, (operation) =>
+      operation === 'ApplicationCoverLetterState'
+        ? {
+            data: {
+              coverLetters: Array.from({ length: count }, (_, index) => ({
+                id: `question-${index}`,
+              })),
+            },
+          }
+        : { data: { application: application() } },
+    );
+    await page.goto(`/applications/${id}`);
+
+    await expect(page.getByRole('link', { name: label })).toHaveAttribute(
+      'href',
+      `/applications/${id}/cover-letters`,
+    );
+    await expect(page.getByText('작성 중', { exact: true })).toHaveCount(count);
+  });
+}

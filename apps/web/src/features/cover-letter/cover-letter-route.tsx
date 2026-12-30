@@ -156,6 +156,10 @@ export function CoverLetterRoute({
       queryKey,
       (old) => old && update(old),
     );
+    // 저장 중에 상세로 돌아갔으면 먼저 읽은 작성 상태가 남으므로 다시 읽게 한다.
+    const stateKey = queryKeys.coverLetterState(applicationId);
+    await queryClient.cancelQueries({ queryKey: stateKey });
+    void queryClient.invalidateQueries({ queryKey: stateKey });
   };
 
   /** 서버에 요청하고, 성공하면 다시 조회하지 않아도 결과가 보이게 한다. */

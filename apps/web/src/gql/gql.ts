@@ -35,6 +35,7 @@ type Documents = {
     "\n  query Applications($filter: ApplicationFilterInput) {\n    applications(filter: $filter) {\n      ...ApplicationCard\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n    applicationStats {\n      byStatus {\n        status\n        count\n      }\n    }\n  }\n": typeof types.ApplicationsDocument,
     "\n  query ApplicationDetailPage($id: ID!) {\n    application(id: $id) {\n      ...ApplicationDetail\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n  }\n": typeof types.ApplicationDetailPageDocument,
     "\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n": typeof types.CalendarSchedulesDocument,
+    "\n  query ApplicationCoverLetterState($applicationId: ID!) {\n    coverLetters(applicationId: $applicationId) {\n      id\n    }\n  }\n": typeof types.ApplicationCoverLetterStateDocument,
     "\n  fragment CertificationFields on Certification {\n    id\n    name\n    issuer\n    scoreOrGrade\n    acquiredAt\n    expiresAt\n    daysUntilExpiry\n    isExpiringSoon\n  }\n": typeof types.CertificationFieldsFragmentDoc,
     "\n  mutation CreateCertification($input: CreateCertificationInput!) {\n    createCertification(input: $input) {\n      ...CertificationFields\n    }\n  }\n": typeof types.CreateCertificationDocument,
     "\n  mutation UpdateCertification($id: ID!, $input: UpdateCertificationInput!) {\n    updateCertification(id: $id, input: $input) {\n      ...CertificationFields\n    }\n  }\n": typeof types.UpdateCertificationDocument,
@@ -80,6 +81,7 @@ const documents: Documents = {
     "\n  query Applications($filter: ApplicationFilterInput) {\n    applications(filter: $filter) {\n      ...ApplicationCard\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n    applicationStats {\n      byStatus {\n        status\n        count\n      }\n    }\n  }\n": types.ApplicationsDocument,
     "\n  query ApplicationDetailPage($id: ID!) {\n    application(id: $id) {\n      ...ApplicationDetail\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n  }\n": types.ApplicationDetailPageDocument,
     "\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n": types.CalendarSchedulesDocument,
+    "\n  query ApplicationCoverLetterState($applicationId: ID!) {\n    coverLetters(applicationId: $applicationId) {\n      id\n    }\n  }\n": types.ApplicationCoverLetterStateDocument,
     "\n  fragment CertificationFields on Certification {\n    id\n    name\n    issuer\n    scoreOrGrade\n    acquiredAt\n    expiresAt\n    daysUntilExpiry\n    isExpiringSoon\n  }\n": types.CertificationFieldsFragmentDoc,
     "\n  mutation CreateCertification($input: CreateCertificationInput!) {\n    createCertification(input: $input) {\n      ...CertificationFields\n    }\n  }\n": types.CreateCertificationDocument,
     "\n  mutation UpdateCertification($id: ID!, $input: UpdateCertificationInput!) {\n    updateCertification(id: $id, input: $input) {\n      ...CertificationFields\n    }\n  }\n": types.UpdateCertificationDocument,
@@ -202,6 +204,10 @@ export function graphql(source: "\n  query ApplicationDetailPage($id: ID!) {\n  
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n"): (typeof documents)["\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query ApplicationCoverLetterState($applicationId: ID!) {\n    coverLetters(applicationId: $applicationId) {\n      id\n    }\n  }\n"): (typeof documents)["\n  query ApplicationCoverLetterState($applicationId: ID!) {\n    coverLetters(applicationId: $applicationId) {\n      id\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

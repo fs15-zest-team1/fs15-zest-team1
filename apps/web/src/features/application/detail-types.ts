@@ -12,7 +12,8 @@ export type JobSummary = {
 
 // 자소서·갭 분석은 각 담당 도메인의 타입이 공개되기 전까지 화면 전용이다.
 export type PreparationItem = {
-  badge: string;
+  /** 진행 상태를 알 때만 보여준다. */
+  badge?: string;
   inProgress?: boolean;
   description: string;
   actionLabel: string;
