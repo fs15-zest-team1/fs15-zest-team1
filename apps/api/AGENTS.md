@@ -4,7 +4,7 @@
 
 ## 백엔드 작업 규칙
 
-- **ESM 전용**: `"type": "module"`, `moduleResolution: "nodenext"`입니다. 다른 폴더는 `@/`, 같은 폴더는 `./`로 import하며 끝에 `.js` 확장자를 반드시 붙이고, `__dirname` 대신 `import.meta.dirname`을 사용합니다.
+- **ESM 전용**: `"type": "module"`, `moduleResolution: "nodenext"`입니다. `src`의 다른 폴더는 `@/`, 같은 폴더는 `./`로 import하고, `src` 밖(`test`, `drizzle`)은 상대 경로를 사용합니다. 내부 import 끝에는 `.js` 확장자를 반드시 붙이고, `__dirname` 대신 `import.meta.dirname`을 사용합니다.
 - **런타임 · 어댑터**: 진입점은 `src/main.ts`, HTTP 어댑터는 Express(`@nestjs/platform-express`), 기본 포트는 `4000`입니다. 환경변수는 `src/env.ts`의 Zod 스키마로 검증합니다.
 - **DB · 마이그레이션**: `src/db/db.module.ts`의 전역 토큰 `@Inject(DB)`로 Drizzle 인스턴스를 주입하며, 테이블 스키마는 `src/db/schema/`에 작성합니다. 스키마 변경 후 `pnpm --filter api db:generate`로 SQL을 생성·검토합니다.
 - **도메인 폴더 · 계층 · DataLoader**: 도메인 모듈은 `src/user/`와 동일하게 `src/<domain>/` 1-depth로 배치(`src/modules/` 미사용)하고 `Resolver`/`Controller` → `Service` → `Repository`로 분리합니다. 목록 N+1 방지용 `DataLoader`는 `src/common/loaders/loader.factory.ts`의 `create()`에 추가해 요청 단위로 생성되도록 합니다.
