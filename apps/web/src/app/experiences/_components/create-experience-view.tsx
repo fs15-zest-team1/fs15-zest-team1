@@ -9,10 +9,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { CreateExperienceMutation } from '@/features/experience/mutations';
-import {
-  failureMessage,
-  fieldErrors,
-} from '@/features/experience/graphql-error';
+import { failureMessage, fieldErrors } from '@/lib/graphql-error';
 import { graphqlClient } from '@/lib/graphql-client';
 import { queryKeys } from '@/lib/query-keys';
 import { buildNewExperienceHref, isInternalPath } from '../_lib/format';
@@ -36,7 +33,7 @@ import { ExperienceForm } from './experience-form';
 import { GithubPanel } from './github-panel';
 import { InterviewPanel } from './interview-panel';
 import { TagPanel } from './tag-panel';
-import { UnsavedGuard, useLeave } from './unsaved-guard';
+import { UnsavedGuard, useLeave } from '@/components/unsaved-guard';
 
 const METHOD_SOURCE: Record<CreateMethod, ExperienceSourceType> = {
   manual: 'MANUAL',

@@ -139,6 +139,29 @@ export class ExperienceService {
     });
   }
 
+  // 다른 도메인이 본인 경험과 연결된 태그(비활성 포함)를 한 번에 읽는 조회 함수다.
+  async getOwnedExperiencesWithTags(
+    userId: string,
+    tx?: ExperienceTransaction,
+  ) {
+    const experiences = await this.repo.findOwnedUndeleted(userId, {}, tx);
+    if (experiences.length === 0) return [];
+    const mappings = await this.repo.findTagMappingsByExperienceIds(
+      experiences.map((experience) => experience.id),
+      tx,
+    );
+    const tagsByExperienceId = new Map<string, ExperienceTagMappingRow[]>();
+    for (const mapping of mappings) {
+      const list = tagsByExperienceId.get(mapping.experienceId);
+      if (list) list.push(mapping);
+      else tagsByExperienceId.set(mapping.experienceId, [mapping]);
+    }
+    return experiences.map((experience) => ({
+      ...experience,
+      tags: tagsByExperienceId.get(experience.id) ?? [],
+    }));
+  }
+
   listTags(filter: {
     onlyActive?: boolean | null;
     axis?: TagRow['axis'] | null;

@@ -36,10 +36,13 @@ export type AiStreamInput = {
   feature: AiFeature;
   system: string;
   messages: AiMessage[];
-  signal: AbortSignal;
   mock: string;
 };
 
 export type AiStreamEvent =
   | { type: 'delta'; text: string }
   | { type: 'done'; text: string; remainingAiQuota: number };
+
+export type AiStreamStart = (
+  signal: AbortSignal,
+) => AsyncGenerator<AiStreamEvent>;
