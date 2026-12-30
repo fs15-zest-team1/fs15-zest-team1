@@ -363,3 +363,61 @@ test('나간 뒤에 저장이 실패하면 글이 남았다고 하지 않는다'
   await expect(answer(page)).toHaveValue('');
   await expect(page.getByText('작성한 내용은 그대로 두었어요.')).toHaveCount(0);
 });
+
+test('본문을 저장하는 동안에는 문항을 고칠 수 없다', async ({ page }) => {
+  const state = await mock(page, [question(1)]);
+  await page.goto(`${base}/q1`);
+  const release = state.hold('UpdateCoverLetter');
+  await answer(page).fill('저장할 글');
+  await page.getByRole('button', { name: '저장' }).click();
+  const edit = page.getByRole('button', { name: '문항 수정' });
+  await expect(edit).toBeDisabled();
+  release();
+  await expect(edit).toBeEnabled();
+});
+
+test('추가하는 중에 뒤로 가면 새 문항으로 끌고 오지 않는다', async ({
+  page,
+}) => {
+  const state = await mock(page, [question(1), question(2)]);
+  await page.goto(`${base}/q1`);
+  await page.getByRole('link', { name: '문항 2' }).click();
+  await expect(answer(page, 2)).toBeVisible();
+  const release = state.hold('CreateCoverLetter');
+  await page.getByRole('button', { name: '문항 추가' }).click();
+  await page.getByRole('dialog').getByLabel('문항').fill('문항 내용 3');
+  await page.getByRole('button', { name: '추가', exact: true }).click();
+  await page.goBack();
+  await expect(answer(page)).toBeVisible();
+  release();
+  await expect(page.getByRole('heading', { name: '문항 3개' })).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(`${base}/q1`);
+});
+
+test('삭제하는 중에 뒤로 가면 첫 문항으로 끌고 오지 않는다', async ({
+  page,
+}) => {
+  const state = await mock(page, [question(1), question(2)]);
+  await page.goto(`${base}/q1`);
+  await page.getByRole('link', { name: '문항 2' }).click();
+  await expect(answer(page, 2)).toBeVisible();
+  const release = state.hold('DeleteCoverLetter');
+  await page.getByRole('button', { name: '문항 수정' }).click();
+  await page.getByRole('button', { name: '문항 삭제' }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: '삭제' })
+    .click();
+  await page.goBack();
+  await expect(answer(page)).toBeVisible();
+  release();
+  await expect(page.getByRole('heading', { name: '문항 1개' })).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(`${base}/q1`);
+
+  // 지운 문항으로 다시 가면 첫 문항을 보여 준다.
+  await page.goForward();
+  await expect(page).toHaveURL(base);
+  await expect(answer(page)).toBeVisible();
+});

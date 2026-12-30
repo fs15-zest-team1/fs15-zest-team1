@@ -34,8 +34,7 @@ export type CoverLetterScreenProps = {
 };
 
 const textButtonClasses =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-tight text-label hover:underline';
-
+  'inline-flex cursor-pointer items-center gap-1.5 rounded-tight text-label hover:underline disabled:cursor-not-allowed disabled:text-action-disabled-foreground disabled:no-underline';
 /** 서버의 글자 수 계산과 같은 방식이다. 이모지도 한 글자로 센다. */
 function countCharacters(content: string, includeSpaces: boolean) {
   return Array.from(includeSpaces ? content : content.replace(/\s/g, ''))
@@ -210,7 +209,12 @@ export function CoverLetterScreen({
                     <QuestionDialog
                       closed={closed}
                       trigger={
-                        <button type="button" className={textButtonClasses}>
+                        // 저장과 겹치면 늦게 온 응답이 고친 문항을 되돌린다.
+                        <button
+                          type="button"
+                          className={textButtonClasses}
+                          disabled={saving}
+                        >
                           문항 수정
                         </button>
                       }

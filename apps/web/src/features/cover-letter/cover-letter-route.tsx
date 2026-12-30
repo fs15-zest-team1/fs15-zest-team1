@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Breadcrumb } from '@/components/layout/breadcrumb';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -52,6 +52,7 @@ export function CoverLetterRoute({
   const router = useRouter();
   const queryClient = useQueryClient();
   const [deletedId, setDeletedId] = useState<string>();
+  const basePath = `/applications/${applicationId}/cover-letters`;
   const queryKey = queryKeys.coverLetters(applicationId);
   const { data, error, isPending, isFetching, refetch } = useQuery({
     queryKey,
@@ -65,6 +66,21 @@ export function CoverLetterRoute({
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
+
+  // 지운 문항의 화면이면 첫 문항으로 옮긴다. 떠난 사이 지워졌으면 이 화면이
+  // 다시 보일 때 옮긴다.
+  const deleted = coverLetterId !== undefined && coverLetterId === deletedId;
+  useEffect(() => {
+    if (deleted) router.replace(basePath);
+  }, [deleted, router, basePath]);
 
   const retry = (
     <Button
@@ -99,7 +115,6 @@ export function CoverLetterRoute({
   }
 
   const { companyName, positionTitle } = data.application.jobPosting;
-  const basePath = `/applications/${applicationId}/cover-letters`;
   const questions = data.coverLetters.map((item) =>
     readFragment(CoverLetterFieldsFragment, item),
   );
@@ -109,7 +124,7 @@ export function CoverLetterRoute({
 
   if (coverLetterId && !current) {
     // 방금 지운 문항이면 첫 문항으로 옮겨 가는 중이다.
-    if (coverLetterId === deletedId) return <CoverLetterLoading />;
+    if (deleted) return <CoverLetterLoading />;
     // 목록이 이전 상태라면 문항이 없다고 단정할 수 없다.
     if (error)
       return (
@@ -216,7 +231,9 @@ export function CoverLetterRoute({
               }),
             (items, result) => [...items, result.createCoverLetter],
           );
-          if (!stay) router.push(`${basePath}/${createCoverLetter.id}`);
+          // 기다리는 사이 다른 화면으로 갔으면 끌고 오지 않는다.
+          if (!stay && !left.current)
+            router.push(`${basePath}/${createCoverLetter.id}`);
         }}
         onDelete={async (id) => {
           await change(
@@ -226,7 +243,6 @@ export function CoverLetterRoute({
             },
             (items) => items.filter((item) => item.id !== id),
           );
-          router.replace(basePath);
           // 남은 문항의 번호가 당겨지므로 목록을 다시 불러온다.
           await queryClient.invalidateQueries({ queryKey });
         }}
