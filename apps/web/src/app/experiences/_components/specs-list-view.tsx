@@ -155,7 +155,7 @@ export function SpecsListView() {
         document: UpdateCertificationMutation,
         variables: { id, input: draftToCertificationInput(draft) },
       }),
-    onSuccess: refresh,
+    onSettled: refresh,
   });
   const deleteMutation = useMutation({
     mutationFn: (id: string) =>
@@ -163,7 +163,7 @@ export function SpecsListView() {
         document: DeleteCertificationMutation,
         variables: { id },
       }),
-    onSuccess: refresh,
+    onSettled: refresh,
   });
 
   async function save(
