@@ -10,4 +10,5 @@ export const queryKeys = {
   experiences: ['experiences'] as const,
   experience: (id: string) => ['experiences', 'detail', id] as const,
   tags: ['tags'] as const,
+  certifications: ['certifications'] as const,
 };

@@ -23,6 +23,7 @@ import {
   starSummary,
 } from '../_lib/format';
 import { readExperience } from '../_lib/map';
+import { ExperiencesTabs } from './experiences-tabs';
 
 const SEARCH_DELAY_MS = 300;
 
@@ -140,7 +141,7 @@ export function ExperienceListView() {
           </Button>
         }
       />
-      <div className="h-px bg-line" />
+      <ExperiencesTabs current="experiences" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="w-[335px] max-w-full">

@@ -35,6 +35,11 @@ type Documents = {
     "\n  query Applications($filter: ApplicationFilterInput) {\n    applications(filter: $filter) {\n      ...ApplicationCard\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n    applicationStats {\n      byStatus {\n        status\n        count\n      }\n    }\n  }\n": typeof types.ApplicationsDocument,
     "\n  query ApplicationDetailPage($id: ID!) {\n    application(id: $id) {\n      ...ApplicationDetail\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n  }\n": typeof types.ApplicationDetailPageDocument,
     "\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n": typeof types.CalendarSchedulesDocument,
+    "\n  fragment CertificationFields on Certification {\n    id\n    name\n    issuer\n    scoreOrGrade\n    acquiredAt\n    expiresAt\n    daysUntilExpiry\n    isExpiringSoon\n  }\n": typeof types.CertificationFieldsFragmentDoc,
+    "\n  mutation CreateCertification($input: CreateCertificationInput!) {\n    createCertification(input: $input) {\n      ...CertificationFields\n    }\n  }\n": typeof types.CreateCertificationDocument,
+    "\n  mutation UpdateCertification($id: ID!, $input: UpdateCertificationInput!) {\n    updateCertification(id: $id, input: $input) {\n      ...CertificationFields\n    }\n  }\n": typeof types.UpdateCertificationDocument,
+    "\n  mutation DeleteCertification($id: ID!) {\n    deleteCertification(id: $id)\n  }\n": typeof types.DeleteCertificationDocument,
+    "\n  query Certifications {\n    certifications {\n      ...CertificationFields\n    }\n  }\n": typeof types.CertificationsDocument,
     "\n  fragment TagFields on Tag {\n    id\n    name\n    axis\n    isActive\n    description\n    displayOrder\n    targetCategory\n  }\n": typeof types.TagFieldsFragmentDoc,
     "\n  fragment ExperienceFields on Experience {\n    id\n    title\n    roleTitle\n    periodStart\n    periodEnd\n    isOngoing\n    toolsAndSkills\n    situation\n    task\n    action\n    result\n    sourceType\n    sourceUrl\n    citedCoverLetterCount\n    tags {\n      isAiSuggested\n      tag {\n        ...TagFields\n      }\n    }\n  }\n": typeof types.ExperienceFieldsFragmentDoc,
     "\n  mutation CreateExperience(\n    $input: CreateExperienceInput!\n    $extractionToken: String\n  ) {\n    createExperience(input: $input, extractionToken: $extractionToken) {\n      id\n    }\n  }\n": typeof types.CreateExperienceDocument,
@@ -70,6 +75,11 @@ const documents: Documents = {
     "\n  query Applications($filter: ApplicationFilterInput) {\n    applications(filter: $filter) {\n      ...ApplicationCard\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n    applicationStats {\n      byStatus {\n        status\n        count\n      }\n    }\n  }\n": types.ApplicationsDocument,
     "\n  query ApplicationDetailPage($id: ID!) {\n    application(id: $id) {\n      ...ApplicationDetail\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n  }\n": types.ApplicationDetailPageDocument,
     "\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n": types.CalendarSchedulesDocument,
+    "\n  fragment CertificationFields on Certification {\n    id\n    name\n    issuer\n    scoreOrGrade\n    acquiredAt\n    expiresAt\n    daysUntilExpiry\n    isExpiringSoon\n  }\n": types.CertificationFieldsFragmentDoc,
+    "\n  mutation CreateCertification($input: CreateCertificationInput!) {\n    createCertification(input: $input) {\n      ...CertificationFields\n    }\n  }\n": types.CreateCertificationDocument,
+    "\n  mutation UpdateCertification($id: ID!, $input: UpdateCertificationInput!) {\n    updateCertification(id: $id, input: $input) {\n      ...CertificationFields\n    }\n  }\n": types.UpdateCertificationDocument,
+    "\n  mutation DeleteCertification($id: ID!) {\n    deleteCertification(id: $id)\n  }\n": types.DeleteCertificationDocument,
+    "\n  query Certifications {\n    certifications {\n      ...CertificationFields\n    }\n  }\n": types.CertificationsDocument,
     "\n  fragment TagFields on Tag {\n    id\n    name\n    axis\n    isActive\n    description\n    displayOrder\n    targetCategory\n  }\n": types.TagFieldsFragmentDoc,
     "\n  fragment ExperienceFields on Experience {\n    id\n    title\n    roleTitle\n    periodStart\n    periodEnd\n    isOngoing\n    toolsAndSkills\n    situation\n    task\n    action\n    result\n    sourceType\n    sourceUrl\n    citedCoverLetterCount\n    tags {\n      isAiSuggested\n      tag {\n        ...TagFields\n      }\n    }\n  }\n": types.ExperienceFieldsFragmentDoc,
     "\n  mutation CreateExperience(\n    $input: CreateExperienceInput!\n    $extractionToken: String\n  ) {\n    createExperience(input: $input, extractionToken: $extractionToken) {\n      id\n    }\n  }\n": types.CreateExperienceDocument,
@@ -182,6 +192,26 @@ export function graphql(source: "\n  query ApplicationDetailPage($id: ID!) {\n  
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n"): (typeof documents)["\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment CertificationFields on Certification {\n    id\n    name\n    issuer\n    scoreOrGrade\n    acquiredAt\n    expiresAt\n    daysUntilExpiry\n    isExpiringSoon\n  }\n"): (typeof documents)["\n  fragment CertificationFields on Certification {\n    id\n    name\n    issuer\n    scoreOrGrade\n    acquiredAt\n    expiresAt\n    daysUntilExpiry\n    isExpiringSoon\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CreateCertification($input: CreateCertificationInput!) {\n    createCertification(input: $input) {\n      ...CertificationFields\n    }\n  }\n"): (typeof documents)["\n  mutation CreateCertification($input: CreateCertificationInput!) {\n    createCertification(input: $input) {\n      ...CertificationFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateCertification($id: ID!, $input: UpdateCertificationInput!) {\n    updateCertification(id: $id, input: $input) {\n      ...CertificationFields\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateCertification($id: ID!, $input: UpdateCertificationInput!) {\n    updateCertification(id: $id, input: $input) {\n      ...CertificationFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteCertification($id: ID!) {\n    deleteCertification(id: $id)\n  }\n"): (typeof documents)["\n  mutation DeleteCertification($id: ID!) {\n    deleteCertification(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Certifications {\n    certifications {\n      ...CertificationFields\n    }\n  }\n"): (typeof documents)["\n  query Certifications {\n    certifications {\n      ...CertificationFields\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
