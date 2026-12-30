@@ -12,6 +12,8 @@ import { failureMessage } from '@/lib/graphql-error';
 export type QuestionValues = { questionText: string; charLimit: number };
 
 export type QuestionDialogProps = {
+  /** 종료된 지원 건. 열어 둔 창은 쓰던 내용을 볼 수 있게 남긴다. */
+  closed: boolean;
   trigger: ReactElement;
   /** 없으면 추가, 있으면 수정. */
   question?: QuestionValues;
@@ -24,6 +26,7 @@ const DEFAULT_CHAR_LIMIT = 700;
 const MAX_CHAR_LIMIT = 2147483647;
 
 export function QuestionDialog({
+  closed,
   trigger,
   question,
   onSubmit,
@@ -68,6 +71,8 @@ export function QuestionDialog({
     void run(() => onSubmit({ questionText, charLimit }));
   }
 
+  if (closed && !open) return null;
+
   return (
     <Dialog
       trigger={trigger}
@@ -94,7 +99,7 @@ export function QuestionDialog({
                   <Button
                     variant="tertiary"
                     className="[&>span]:text-brand-subtle-foreground"
-                    disabled={pending}
+                    disabled={pending || closed}
                   >
                     문항 삭제
                   </Button>
@@ -125,7 +130,12 @@ export function QuestionDialog({
           >
             취소
           </Button>
-          <Button type="submit" form={formId} loading={pending}>
+          <Button
+            type="submit"
+            form={formId}
+            loading={pending}
+            disabled={closed}
+          >
             {question ? '저장' : '추가'}
           </Button>
         </>

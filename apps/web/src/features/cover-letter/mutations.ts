@@ -7,6 +7,7 @@ export const CreateCoverLetterMutation = graphql(`
   ) {
     createCoverLetter(applicationId: $applicationId, input: $input) {
       id
+      ...CoverLetterFields
     }
   }
 `);

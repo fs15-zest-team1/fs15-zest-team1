@@ -2,7 +2,7 @@
 
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -59,9 +59,12 @@ export function CoverLetterScreen({
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string>();
 
+  const visit = useRef(0);
+
   // 다른 문항으로 옮겨도 이 화면은 숨은 채 남으므로, 떠날 때 버린 글을 지운다.
   useEffect(
     () => () => {
+      visit.current += 1;
       setDraft(undefined);
       setFailure(undefined);
     },
@@ -75,11 +78,14 @@ export function CoverLetterScreen({
   const { content, includeSpaces } = draft ?? saved;
   const dirty =
     content !== saved.content || includeSpaces !== saved.includeSpaces;
+  // 저장이 끝나기 전에 나가면 마지막에 쓴 글이 남지 않을 수 있다.
+  const unsaved = dirty || saving;
   const count = countCharacters(content, includeSpaces);
   const over = current ? count - current.charLimit : 0;
 
   async function save() {
     if (!current || !draft) return;
+    const startedVisit = visit.current;
     setSaving(true);
     setFailure(undefined);
     try {
@@ -87,7 +93,8 @@ export function CoverLetterScreen({
       // 저장하는 동안 더 쓴 내용이 있으면 남겨 둔다.
       setDraft((latest) => (latest === draft ? undefined : latest));
     } catch (error) {
-      setFailure(failureMessage(error));
+      // 나가면서 버린 글이면 남겨 두었다고 안내하지 않는다.
+      if (visit.current === startedVisit) setFailure(failureMessage(error));
     } finally {
       setSaving(false);
     }
@@ -95,6 +102,7 @@ export function CoverLetterScreen({
 
   const addDialog = (trigger: 'button' | 'text') => (
     <QuestionDialog
+      closed={closed}
       trigger={
         trigger === 'button' ? (
           <Button>문항 추가</Button>
@@ -105,12 +113,12 @@ export function CoverLetterScreen({
           </button>
         )
       }
-      onSubmit={(values) => onAdd(values, dirty)}
+      onSubmit={(values) => onAdd(values, unsaved)}
     />
   );
 
   return (
-    <UnsavedGuard dirty={dirty}>
+    <UnsavedGuard dirty={unsaved}>
       <div className="space-y-4.5 px-4 pt-7.5 pb-6 md:px-content-gutter">
         <PageHeader
           className="border-b border-line pb-4.5"
@@ -152,7 +160,7 @@ export function CoverLetterScreen({
                 ? '종료된 지원 건이라 문항을 추가할 수 없어요.'
                 : '지원서의 문항을 추가하고 답변을 작성해 보세요.'
             }
-            actions={!closed && addDialog('button')}
+            actions={addDialog('button')}
           />
         ) : (
           <div className="grid items-start gap-5 lg:grid-cols-[10.5rem_minmax(0,1fr)]">
@@ -189,7 +197,7 @@ export function CoverLetterScreen({
                   );
                 })}
               </ol>
-              {!closed && addDialog('text')}
+              {addDialog('text')}
             </nav>
             <section aria-label="작성 영역" className="min-w-0 space-y-3">
               <h2 className="text-heading-3">작성 영역</h2>
@@ -198,25 +206,26 @@ export function CoverLetterScreen({
                   <p className="text-label text-content-secondary">
                     문항 {current.questionOrder}
                   </p>
-                  {!closed && (
-                    <div className="flex items-center gap-2.5">
-                      <QuestionDialog
-                        trigger={
-                          <button type="button" className={textButtonClasses}>
-                            문항 수정
-                          </button>
-                        }
-                        question={current}
-                        onSubmit={(values) => onEdit(current.id, values)}
-                        onDelete={() => onDelete(current.id)}
-                      />
+                  <div className="flex items-center gap-2.5">
+                    <QuestionDialog
+                      closed={closed}
+                      trigger={
+                        <button type="button" className={textButtonClasses}>
+                          문항 수정
+                        </button>
+                      }
+                      question={current}
+                      onSubmit={(values) => onEdit(current.id, values)}
+                      onDelete={() => onDelete(current.id)}
+                    />
+                    {!closed && (
                       <span role="status">
                         <Badge variant={dirty ? 'accent' : 'neutral'}>
                           {dirty ? '저장 전' : '저장됨'}
                         </Badge>
                       </span>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
                 <h3
                   id="cover-letter-question"

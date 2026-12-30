@@ -10,6 +10,10 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { useFragment as readFragment } from '@/gql/fragment-masking';
+import type {
+  CoverLettersQuery as CoverLettersResult,
+  UpdateCoverLetterInput,
+} from '@/gql/graphql';
 import { errorCode } from '@/lib/graphql-error';
 import { graphqlClient } from '@/lib/graphql-client';
 import { queryKeys } from '@/lib/query-keys';
@@ -106,6 +110,15 @@ export function CoverLetterRoute({
   if (coverLetterId && !current) {
     // 방금 지운 문항이면 첫 문항으로 옮겨 가는 중이다.
     if (coverLetterId === deletedId) return <CoverLetterLoading />;
+    // 목록이 이전 상태라면 문항이 없다고 단정할 수 없다.
+    if (error)
+      return (
+        <ErrorState
+          title="문항을 불러오지 못했어요"
+          description="잠시 후 다시 시도해 주세요."
+          actions={retry}
+        />
+      );
     return (
       <EmptyState
         title="문항을 찾을 수 없어요"
@@ -119,7 +132,49 @@ export function CoverLetterRoute({
     );
   }
 
-  const reload = () => queryClient.invalidateQueries({ queryKey });
+  const updateCache = async (
+    update: (old: CoverLettersResult) => CoverLettersResult,
+  ) => {
+    // 먼저 시작한 조회가 늦게 끝나 방금 바꾼 내용을 덮지 않게 한다.
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData<CoverLettersResult>(
+      queryKey,
+      (old) => old && update(old),
+    );
+  };
+
+  /** 서버에 요청하고, 성공하면 다시 조회하지 않아도 결과가 보이게 한다. */
+  async function change<T>(
+    request: () => Promise<T>,
+    apply: (
+      items: CoverLettersResult['coverLetters'],
+      result: T,
+    ) => CoverLettersResult['coverLetters'],
+  ) {
+    try {
+      const result = await request();
+      await updateCache((old) => ({
+        ...old,
+        coverLetters: apply(old.coverLetters, result),
+      }));
+      return result;
+    } catch (error) {
+      // 쓰는 사이에 지원 건이 종료됐으면 읽기 전용으로 바꾼다.
+      if (errorCode(error) === 'APPLICATION_CLOSED')
+        await updateCache((old) => ({
+          ...old,
+          application: { ...old.application, isClosed: true },
+        }));
+      throw error;
+    }
+  }
+
+  const update = (id: string, input: UpdateCoverLetterInput) =>
+    change(
+      () => graphqlClient.request(UpdateCoverLetterMutation, { id, input }),
+      (items, { updateCoverLetter }) =>
+        items.map((item) => (item.id === id ? updateCoverLetter : item)),
+    );
 
   return (
     <div className="min-w-0">
@@ -150,39 +205,30 @@ export function CoverLetterRoute({
             />
           )
         }
-        onSave={async (id, input) => {
-          const { updateCoverLetter } = await graphqlClient.request(
-            UpdateCoverLetterMutation,
-            { id, input },
-          );
-          queryClient.setQueryData<typeof data>(
-            queryKey,
-            (old) =>
-              old && {
-                ...old,
-                coverLetters: old.coverLetters.map((item) =>
-                  item.id === id ? updateCoverLetter : item,
-                ),
-              },
-          );
-        }}
+        onSave={update}
+        onEdit={update}
         onAdd={async (input, stay) => {
-          const { createCoverLetter } = await graphqlClient.request(
-            CreateCoverLetterMutation,
-            { applicationId, input },
+          const { createCoverLetter } = await change(
+            () =>
+              graphqlClient.request(CreateCoverLetterMutation, {
+                applicationId,
+                input,
+              }),
+            (items, result) => [...items, result.createCoverLetter],
           );
-          await reload();
           if (!stay) router.push(`${basePath}/${createCoverLetter.id}`);
         }}
-        onEdit={async (id, input) => {
-          await graphqlClient.request(UpdateCoverLetterMutation, { id, input });
-          await reload();
-        }}
         onDelete={async (id) => {
-          await graphqlClient.request(DeleteCoverLetterMutation, { id });
-          setDeletedId(id);
-          await reload();
+          await change(
+            async () => {
+              await graphqlClient.request(DeleteCoverLetterMutation, { id });
+              setDeletedId(id);
+            },
+            (items) => items.filter((item) => item.id !== id),
+          );
           router.replace(basePath);
+          // 남은 문항의 번호가 당겨지므로 목록을 다시 불러온다.
+          await queryClient.invalidateQueries({ queryKey });
         }}
       />
     </div>
