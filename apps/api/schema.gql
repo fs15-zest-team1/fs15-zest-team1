@@ -285,7 +285,9 @@ type Mutation {
   deleteSchedule(id: ID!): Boolean!
   extractGithubExperience(input: ExtractGithubExperienceInput!): ExtractGithubExperiencePayload!
   extractJobPostingUrl(url: String!): ExtractJobPostingUrlPayload!
+  grantAiConsent(version: String!): User!
   parseJobPosting(rawContent: String!, sourceUrl: String): ParseJobPostingPayload!
+  revokeAiConsent: User!
   suggestExperienceTags(input: SuggestExperienceTagsInput!): SuggestExperienceTagsPayload!
   transitionApplicationStatus(id: ID!, memo: String, toStatus: ApplicationStatus!): Application!
   updateApplicationNotes(id: ID!, notes: String): Application!
@@ -470,8 +472,11 @@ input UpdateScheduleInput {
 }
 
 type User {
+  aiConsentAt: DateTime
+  aiConsentVersion: String
   email: String!
   githubUsername: String
+  hasValidAiConsent: Boolean!
   id: ID!
   nickname: String!
   oauthAccount: OAuthAccount

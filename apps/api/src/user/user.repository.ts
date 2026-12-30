@@ -49,4 +49,16 @@ export class UserRepository {
       .returning();
     return row;
   }
+
+  async updateAiConsent(
+    id: string,
+    consent: Pick<UserRow, 'aiConsentAt' | 'aiConsentVersion'>,
+  ): Promise<UserRow | undefined> {
+    const [row] = await this.db
+      .update(users)
+      .set(consent)
+      .where(and(eq(users.id, id), isNull(users.deletedAt)))
+      .returning();
+    return row;
+  }
 }
