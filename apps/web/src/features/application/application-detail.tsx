@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 import { Breadcrumb } from '@/components/layout/breadcrumb';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
+import { ButtonLink } from '@/components/ui/button-link';
 import { Button } from '@/components/ui/button';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
 import type { ApplicationStatus } from '@/gql/graphql';
@@ -122,13 +123,9 @@ function PreparationCard({
         {item.description}
       </p>
       {href ? (
-        <Link
-          href={href}
-          className="inline-flex h-control-compact items-center gap-1.5 rounded-control bg-action-secondary px-2 text-label text-action-secondary-foreground hover:bg-action-secondary-hover"
-        >
+        <ButtonLink href={href} size="compact" trailingIcon={<ArrowRight />}>
           {item.actionLabel}
-          <ArrowRight aria-hidden="true" className="size-4" />
-        </Link>
+        </ButtonLink>
       ) : (
         <PendingLink>{item.actionLabel}</PendingLink>
       )}
