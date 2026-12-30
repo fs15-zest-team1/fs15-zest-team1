@@ -10,6 +10,10 @@ import { Dialog, DialogClose } from '@/components/ui/dialog';
 import { FormField } from '@/components/ui/form-field';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { Input } from '@/components/ui/input';
+import {
+  AiConsentDeclinedError,
+  useWithAiConsent,
+} from '@/features/account/ai-consent';
 import { useMe } from '@/features/account/use-me';
 import { TagFieldsFragment } from '@/features/experience/fragments';
 import { errorCode, failureMessage, fieldErrors } from '@/lib/graphql-error';
@@ -159,6 +163,7 @@ function GithubPanelContent({
 }) {
   const leave = useLeave();
   const requestLeave = useRequestLeave();
+  const withAiConsent = useWithAiConsent();
   const { setDraft } = useExperienceStore();
   const { me, isPending } = useMe();
   const githubLogin = me?.oauthAccount?.provider === 'GITHUB';
@@ -213,7 +218,9 @@ function GithubPanelContent({
 
   const extractMutation = useMutation({
     mutationFn: (input: { repoUrl: string; githubUsername?: string }) =>
-      graphqlClient.request(ExtractGithubExperienceMutation, { input }),
+      withAiConsent(() =>
+        graphqlClient.request(ExtractGithubExperienceMutation, { input }),
+      ),
   });
   const extracting = extractMutation.isPending;
 
@@ -263,6 +270,10 @@ function GithubPanelContent({
       setKeptDuplicate(false);
       setDuplicateOpen(next.draft.githubDuplicate);
     } catch (error) {
+      if (error instanceof AiConsentDeclinedError) {
+        if (error.wantsManual) goMethod('manual');
+        return;
+      }
       const code = errorCode(error);
       const fields = fieldErrors(error);
       if (fields.githubUsername) setGithubIdError(fields.githubUsername);

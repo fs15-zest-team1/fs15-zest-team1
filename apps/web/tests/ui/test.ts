@@ -17,6 +17,8 @@ export const me = {
   nickname: '서지안',
   preferredCategory: 'DEV',
   githubUsername: null,
+  aiConsentAt: '2026-12-01T03:00:00.000Z',
+  hasValidAiConsent: true,
   oauthAccount: { provider: 'GOOGLE', providerUsername: null },
 };
 

@@ -8,6 +8,8 @@ export const MeQuery = graphql(`
       nickname
       preferredCategory
       githubUsername
+      aiConsentAt
+      hasValidAiConsent
       oauthAccount {
         provider
         providerUsername
@@ -19,6 +21,22 @@ export const MeQuery = graphql(`
 export const UpdateProfileMutation = graphql(`
   mutation UpdateProfile($input: UpdateProfileInput!) {
     updateProfile(input: $input) {
+      id
+    }
+  }
+`);
+
+export const GrantAiConsentMutation = graphql(`
+  mutation GrantAiConsent($version: String!) {
+    grantAiConsent(version: $version) {
+      id
+    }
+  }
+`);
+
+export const RevokeAiConsentMutation = graphql(`
+  mutation RevokeAiConsent {
+    revokeAiConsent {
       id
     }
   }

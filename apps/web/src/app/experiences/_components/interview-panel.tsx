@@ -8,6 +8,10 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
+import {
+  AiConsentDeclinedError,
+  useWithAiConsent,
+} from '@/features/account/ai-consent';
 import { useMe } from '@/features/account/use-me';
 import { ChatStarInterviewMutation } from '@/features/experience/mutations';
 import { errorCode } from '@/lib/graphql-error';
@@ -98,6 +102,7 @@ function InterviewPanelContent({
   onStatusChange: (status: ReturnType<typeof parseInterviewPreview>) => void;
 }) {
   const leave = useLeave();
+  const withAiConsent = useWithAiConsent();
   const searchParams = useSearchParams();
   const { setDraft } = useExperienceStore();
   const { me } = useMe();
@@ -111,7 +116,9 @@ function InterviewPanelContent({
 
   const chatMutation = useMutation({
     mutationFn: (input: StarInterviewChatInput) =>
-      graphqlClient.request(ChatStarInterviewMutation, { input }),
+      withAiConsent(() =>
+        graphqlClient.request(ChatStarInterviewMutation, { input }),
+      ),
   });
 
   useEffect(() => {
@@ -229,6 +236,11 @@ function InterviewPanelContent({
     } catch (error) {
       if (!isActiveRequest(requestId)) {
         if (statusRef.current === 'loading') onStatusChange('error');
+        return;
+      }
+      if (error instanceof AiConsentDeclinedError) {
+        onStatusChange('default');
+        if (error.wantsManual) goManual();
         return;
       }
       onStatusChange(

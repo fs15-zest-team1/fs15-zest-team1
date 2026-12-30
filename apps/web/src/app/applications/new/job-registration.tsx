@@ -6,8 +6,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ArrowRight } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
-import { Dialog } from '@/components/ui/dialog';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
+import {
+  AiConsentDeclinedError,
+  useWithAiConsent,
+} from '@/features/account/ai-consent';
 import { graphqlClient } from '@/lib/graphql-client';
 import { queryKeys } from '@/lib/query-keys';
 import { JobContentInput } from './job-content-input';
@@ -25,6 +28,7 @@ import { jobError } from './job-errors';
 
 export function JobRegistration() {
   const cache = useQueryClient();
+  const withAiConsent = useWithAiConsent();
   const [draft, setDraft] = useState<Draft>();
   const [notice, setNotice] = useState('');
   const [hint, setHint] = useState<{ url: string; id: string }>();
@@ -35,10 +39,6 @@ export function JobRegistration() {
   const [version, setVersion] = useState(0);
   const initialRequestId = useRef('');
   const requestIds = useRef(new Map<string, string>());
-  const [consentRequest, setConsentRequest] = useState<{
-    text: string;
-    url?: string;
-  }>();
   const started = useRef(false);
   const heading = useRef<HTMLDivElement>(null);
   function top() {
@@ -57,7 +57,9 @@ export function JobRegistration() {
   const parsing = useMutation({
     retry: false,
     mutationFn: ({ text, url }: { text: string; url?: string }) =>
-      graphqlClient.request(ParseJob, { rawContent: text, sourceUrl: url }),
+      withAiConsent(() =>
+        graphqlClient.request(ParseJob, { rawContent: text, sourceUrl: url }),
+      ),
     onSuccess: ({ parseJobPosting: result }, { text, url }) => {
       setHint(
         result.existingApplicationId && url
@@ -73,14 +75,14 @@ export function JobRegistration() {
       );
     },
     onError: (error, { text, url }) => {
-      const { code, message } = jobError(
+      if (error instanceof AiConsentDeclinedError) {
+        if (error.wantsManual) begin(emptyDraft(text, url));
+        return;
+      }
+      const { message } = jobError(
         error,
         '분석하지 못했어요. 직접 입력하거나 원문으로 돌아가 다시 시도해 주세요.',
       );
-      if (code === 'AI_CONSENT_REQUIRED') {
-        setConsentRequest({ text, url });
-        return;
-      }
       begin(emptyDraft(text, url), message);
     },
   });
@@ -174,47 +176,6 @@ export function JobRegistration() {
           {parsing.isPending && <p role="status">공고를 분석하고 있습니다…</p>}
         </div>
       )}
-      <Dialog
-        open={!!consentRequest}
-        onOpenChange={(open) => {
-          if (!open) setConsentRequest(undefined);
-        }}
-        trigger={
-          <button type="button" hidden>
-            AI 이용 동의 안내
-          </button>
-        }
-        title="최신 AI 이용 동의가 필요해요"
-        description="공고 본문을 외부 AI에 보내려면 계정에 최신 동의가 등록되어 있어야 해요. 지금은 이 화면에서 동의를 등록할 수 없어요."
-        actions={
-          <>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                if (!consentRequest) return;
-                setConsentRequest(undefined);
-                parsing.mutate(consentRequest);
-              }}
-            >
-              동의 상태 다시 확인하고 분석
-            </Button>
-            <Button
-              onClick={() => {
-                if (!consentRequest) return;
-                setConsentRequest(undefined);
-                begin(emptyDraft(consentRequest.text, consentRequest.url));
-              }}
-            >
-              직접 입력하기
-            </Button>
-          </>
-        }
-      >
-        <p>
-          입력한 본문과 URL은 그대로 유지됩니다. 직접 입력하면 외부 AI로
-          전송되지 않아요.
-        </p>
-      </Dialog>
       {notice && <InlineFeedback variant="warning" title={notice} />}
       {failure && <InlineFeedback variant="error" title={failure.message} />}
       {draft && existingId && (
