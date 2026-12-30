@@ -427,10 +427,17 @@ test('삭제하지 못하면 상세에 남아 사유를 보여 준다', async ({
 test('삭제 중에 다른 화면으로 가면 지원함으로 끌고 오지 않는다', async ({
   page,
 }) => {
+  let gone = false;
   await mock(page, (operation) => {
-    if (operation === 'DeleteApplication')
+    if (operation === 'DeleteApplication') {
+      gone = true;
       return { data: { deleteApplication: true } };
-    return { data: { application: application() } };
+    }
+    return gone
+      ? {
+          errors: [{ message: 'gone', extensions: { code: 'NOT_FOUND' } }],
+        }
+      : { data: { application: application() } };
   });
   let respond = () => {};
   const held = new Promise<void>((resolve) => (respond = resolve));
@@ -452,6 +459,10 @@ test('삭제 중에 다른 화면으로 가면 지원함으로 끌고 오지 않
   );
   respond();
   await deleted;
-  await page.waitForTimeout(500);
+  // 옮겨 간 화면은 다시 조회해 삭제된 지원 건을 보여 주지 않는다.
+  await expect(
+    page.getByRole('link', { name: '지원함으로 돌아가기' }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: '일정 등록' })).toHaveCount(0);
   await expect(page).toHaveURL(/\/schedules$/);
 });

@@ -110,20 +110,30 @@ export function ApplicationRoute({
     mutationFn: () =>
       graphqlClient.request(DeleteApplicationMutation, { id: applicationId }),
     onSuccess: () => {
-      // 삭제한 건의 상세와 보고 있지 않은 목록·일정 캐시를 버린다.
-      queryClient.removeQueries({
-        queryKey: queryKeys.application(applicationId),
-      });
+      // 보고 있지 않은 목록·일정 캐시를 버린다.
       queryClient.removeQueries({
         queryKey: queryKeys.applications,
         type: 'inactive',
+      });
+      // 응답을 기다리는 사이 다른 화면으로 갔으면 옮기지 않는다. 그 화면이
+      // 삭제한 건을 계속 보여 주지 않도록 상세는 비우고 목록·일정은 다시 읽는다.
+      if (left.current) {
+        void queryClient.resetQueries({
+          queryKey: queryKeys.application(applicationId),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.applications,
+        });
+        return;
+      }
+      queryClient.removeQueries({
+        queryKey: queryKeys.application(applicationId),
       });
       void queryClient.invalidateQueries({
         queryKey: queryKeys.applications,
         refetchType: 'none',
       });
-      // 응답을 기다리는 사이 다른 화면으로 갔으면 옮기지 않는다.
-      if (!left.current) router.replace('/applications');
+      router.replace('/applications');
     },
     // 반영 여부가 불확실할 수 있어 서버 상태를 다시 읽는다.
     onError: () =>
