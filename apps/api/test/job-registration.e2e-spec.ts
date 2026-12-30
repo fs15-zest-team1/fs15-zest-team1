@@ -56,7 +56,6 @@ describe.skipIf(!connectionString)('JOB registration → APP', () => {
     vi.stubEnv('WEB_URL', 'http://127.0.0.1:3000');
     vi.stubEnv('NODE_ENV', 'test');
     vi.stubEnv('JWT_ACCESS_SECRET', 'zest-job-registration-test-only-000');
-    vi.stubEnv('JOB_AI_CONSENT_VERSION', 'job-test');
     pool = new Pool({ connectionString });
     db = drizzle(pool, { schema });
     await migrate(db, {
@@ -394,7 +393,7 @@ describe.skipIf(!connectionString)('JOB registration → APP', () => {
       .update(users)
       .set({
         aiConsentAt: new Date(),
-        aiConsentVersion: 'job-test',
+        aiConsentVersion: 'v1',
         dailyAiQuotaLimit: 1,
         dailyAiQuotaUsed: 0,
       })
@@ -468,7 +467,7 @@ describe.skipIf(!connectionString)('JOB registration → APP', () => {
     expect(generate).not.toHaveBeenCalled();
     await db
       .update(users)
-      .set({ aiConsentVersion: 'job-test' })
+      .set({ aiConsentVersion: 'v1' })
       .where(eq(users.id, owner));
     const parsed = await gql(parse, args);
     expect(parsed.errors).toBeUndefined();

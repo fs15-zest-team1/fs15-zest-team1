@@ -80,6 +80,8 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
         id,
         email: `${id}@example.invalid`,
         nickname: 'Fixture',
+        aiConsentAt: new Date(),
+        aiConsentVersion: 'v1',
       })),
     );
     const inserted = await db

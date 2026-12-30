@@ -19,6 +19,15 @@ export function hasValidAiConsent(
   );
 }
 
+export function assertAiConsent(user: UserRow | undefined) {
+  if (!user || !hasValidAiConsent(user))
+    throw new AppError(
+      ErrorCode.AI_CONSENT_REQUIRED,
+      'AI 기능을 사용하려면 이용 동의가 필요합니다.',
+      { requiredVersion: AI_CONSENT_VERSION },
+    );
+}
+
 @Injectable()
 export class UserService {
   constructor(private repo: UserRepository) {}

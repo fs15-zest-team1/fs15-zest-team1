@@ -12,6 +12,7 @@ export class AppError extends GraphQLError {
       quotaLimit?: number;
       quotaUsed?: number;
       quotaResetAt?: string;
+      requiredVersion?: string;
     },
   ) {
     super(message, { extensions: { ...extensions, code } });

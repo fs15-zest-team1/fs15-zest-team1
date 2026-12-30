@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { z } from 'zod';
+import type { UserRepository } from '@/user/user.repository.js';
 import { AiQuotaService } from './ai-quota.service.js';
 import { AiService } from './ai.service.js';
 import { AiUsageRepository } from './ai-usage.repository.js';
@@ -21,9 +22,14 @@ function setup() {
   const consume = vi.fn(async () => ({ date: '2026-12-29', remaining: 29 }));
   const restore = vi.fn(async () => {});
   const create = vi.fn(async () => {});
+  const findActiveById = vi.fn(async () => ({
+    aiConsentAt: new Date(),
+    aiConsentVersion: 'v1',
+  }));
   const service = new AiService(
     { consume, restore } as unknown as AiQuotaService,
     { create } as unknown as AiUsageRepository,
+    { findActiveById } as unknown as UserRepository,
   );
   return { service, consume, restore, create };
 }

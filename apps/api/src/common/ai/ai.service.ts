@@ -6,6 +6,8 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { Injectable, Logger } from '@nestjs/common';
 import { env } from '@/env.js';
 import { AppError, ErrorCode } from '@/common/app-error.js';
+import { UserRepository } from '@/user/user.repository.js';
+import { assertAiConsent } from '@/user/user.service.js';
 import { AiQuotaService } from './ai-quota.service.js';
 import { AiUsageRepository } from './ai-usage.repository.js';
 import type {
@@ -57,9 +59,11 @@ export class AiService {
   constructor(
     private readonly quota: AiQuotaService,
     private readonly usage: AiUsageRepository,
+    private readonly users: UserRepository,
   ) {}
 
   async generate<T>(input: AiGenerateInput<T>): Promise<AiGenerateResult<T>> {
+    assertAiConsent(await this.users.findActiveById(input.userId));
     const { date, remaining } = await this.quota.consume(input.userId);
     try {
       const data = this.client
@@ -81,6 +85,7 @@ export class AiService {
   }
 
   async stream(input: AiStreamInput): Promise<AiStreamStart> {
+    assertAiConsent(await this.users.findActiveById(input.userId));
     const { date, remaining } = await this.quota.consume(input.userId);
     return (signal) => this.runStream(input, signal, date, remaining);
   }
