@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppError } from '@/common/app-error.js';
 import { CertificationService } from './certification.service.js';
 import type {
@@ -42,6 +42,10 @@ function createService(overrides?: Partial<CertificationRepository>) {
 }
 
 describe('CertificationService', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('rejects a blank name and an overlong issuer', async () => {
     const service = createService();
     await expect(
@@ -156,5 +160,49 @@ describe('CertificationService', () => {
       }),
     );
     expect(updated.expiresAt).toBe('2026-12-22');
+  });
+
+  it('returns only owned certifications expiring within 30 KST days', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-12T12:00:00+09:00'));
+    const findOwned = vi.fn(async () => [
+      { ...owned, id: 'soon-30', name: 'D-30', expiresAt: '2027-01-11' },
+      { ...owned, id: 'no-expiry', name: '없음', expiresAt: null },
+      { ...owned, id: 'today', name: 'D-day', expiresAt: '2026-12-12' },
+      { ...owned, id: 'later', name: 'D-31', expiresAt: '2027-01-12' },
+      { ...owned, id: 'expired', name: '만료', expiresAt: '2026-12-11' },
+      { ...owned, id: 'soon-10', name: 'D-10', expiresAt: '2026-12-22' },
+    ]);
+    const service = createService({ findOwned });
+
+    const items = await service.getExpiringCertifications('user-1');
+
+    expect(findOwned).toHaveBeenCalledWith('user-1', undefined);
+    expect(items.map((item) => item.id)).toEqual([
+      'today',
+      'soon-10',
+      'soon-30',
+    ]);
+    expect(items.every((item) => item.isExpiringSoon)).toBe(true);
+  });
+
+  it('returns an empty list when no certification is expiring soon', async () => {
+    const service = createService({
+      findOwned: async () => [
+        { ...owned, expiresAt: null },
+        { ...owned, id: 'later', expiresAt: '2099-01-01' },
+      ],
+    });
+    await expect(service.getExpiringCertifications('user-1')).resolves.toEqual(
+      [],
+    );
+  });
+
+  it('reuses the caller transaction when listing expiring certifications', async () => {
+    const tx = { id: 'tx-1' } as unknown as CertificationTransaction;
+    const findOwned = vi.fn(async () => []);
+    const service = createService({ findOwned });
+    await service.getExpiringCertifications('user-1', tx);
+    expect(findOwned).toHaveBeenCalledWith('user-1', tx);
   });
 });

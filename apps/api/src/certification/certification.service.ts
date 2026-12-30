@@ -128,6 +128,23 @@ export class CertificationService {
     return rows.map((row) => this.toView(row, now));
   }
 
+  async getExpiringCertifications(
+    userId: string,
+    tx?: CertificationTransaction,
+  ) {
+    const rows = await this.repo.findOwned(userId, tx);
+    const now = new Date();
+    return rows
+      .map((row) => this.toView(row, now))
+      .filter((item) => item.isExpiringSoon)
+      .sort((left, right) => {
+        const byExpiry = (left.expiresAt ?? '').localeCompare(
+          right.expiresAt ?? '',
+        );
+        return byExpiry !== 0 ? byExpiry : left.id.localeCompare(right.id);
+      });
+  }
+
   async getCertification(userId: string, certificationId: string) {
     const id = requireUuid(certificationId);
     const row = await this.repo.findOwnedById(userId, id);
