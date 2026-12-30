@@ -466,3 +466,125 @@ test('삭제 중에 다른 화면으로 가면 지원함으로 끌고 오지 않
   await expect(page.getByRole('button', { name: '일정 등록' })).toHaveCount(0);
   await expect(page).toHaveURL(/\/schedules$/);
 });
+
+/** 삭제 응답을 붙잡아 두고, 그사이 화면을 옮길 수 있게 한다. */
+async function holdDelete(page: Page) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/graphql', async (route) => {
+    if (route.request().postData()?.includes('mutation DeleteApplication'))
+      await held;
+    await route.fallback();
+  });
+  return release;
+}
+
+async function confirmDelete(page: Page) {
+  await page.getByRole('button', { name: '삭제', exact: true }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: '삭제', exact: true })
+    .click();
+}
+
+test('삭제 전에 보낸 목록 조회가 늦게 도착해도 삭제한 건은 남지 않는다', async ({
+  page,
+}) => {
+  const { schedules, jobPosting } = application();
+  const card = {
+    __typename: 'Application',
+    id,
+    currentStatus: 'APPLIED',
+    appliedAt: '2026-12-09T12:00:00+09:00',
+    closedAt: null,
+    schedules,
+    jobPosting,
+  };
+  let gone = false;
+  let releaseList = () => {};
+  const heldList = new Promise<void>((resolve) => (releaseList = resolve));
+  await mock(page, (operation) => {
+    if (operation === 'DeleteApplication') {
+      gone = true;
+      return { data: { deleteApplication: true } };
+    }
+    if (operation === 'Applications')
+      return {
+        data: {
+          applications: gone ? [] : [card],
+          applicationStats: { byStatus: [] },
+        },
+      };
+    return { data: { application: application() } };
+  });
+  let firstList = true;
+  await page.route('**/graphql', async (route) => {
+    const body = route.request().postData() ?? '';
+    if (!firstList || !body.includes('query Applications(')) {
+      await route.fallback();
+      return;
+    }
+    firstList = false;
+    await heldList;
+    // 삭제 전에 읽은 결과를 늦게 보낸다. 화면이 취소한 요청이면 실패한다.
+    await route
+      .fulfill({
+        headers: {
+          'access-control-allow-origin': 'http://127.0.0.1:3105',
+          'access-control-allow-credentials': 'true',
+        },
+        json: {
+          data: { applications: [card], applicationStats: { byStatus: [] } },
+        },
+      })
+      .catch(() => {});
+  });
+  const releaseDelete = await holdDelete(page);
+  await page.goto(`/applications/${id}`);
+  await confirmDelete(page);
+  await page
+    .getByRole('navigation', { name: '회원 내비게이션' })
+    .getByRole('link', { name: '지원함' })
+    .click();
+  await expect(page).toHaveURL(/\/applications$/);
+
+  releaseDelete();
+  await expect.poll(() => gone).toBe(true);
+  await page.waitForTimeout(500);
+  releaseList();
+
+  await expect(
+    page.getByRole('button', { name: '공고 탐색 (준비 중)' }),
+  ).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(0);
+});
+
+test('삭제 중에 옮긴 뒤 뒤로 가면 지원함으로 이동한다', async ({ page }) => {
+  let gone = false;
+  await mock(page, (operation) => {
+    if (operation === 'DeleteApplication') {
+      gone = true;
+      return { data: { deleteApplication: true } };
+    }
+    if (operation === 'Applications')
+      return {
+        data: { applications: [], applicationStats: { byStatus: [] } },
+      };
+    return gone
+      ? { errors: [{ message: 'gone', extensions: { code: 'NOT_FOUND' } }] }
+      : { data: { application: application() } };
+  });
+  const releaseDelete = await holdDelete(page);
+  await page.goto(`/applications/${id}`);
+  await confirmDelete(page);
+  await page.getByRole('link', { name: '전형 일정 보기' }).click();
+  await expect(page).toHaveURL(/\/schedules$/);
+
+  releaseDelete();
+  await expect(
+    page.getByRole('link', { name: '지원함으로 돌아가기' }),
+  ).toBeVisible();
+  await page.goBack();
+
+  await expect(page).toHaveURL(/\/applications$/);
+});

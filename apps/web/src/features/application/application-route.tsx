@@ -109,14 +109,16 @@ export function ApplicationRoute({
     retry: false,
     mutationFn: () =>
       graphqlClient.request(DeleteApplicationMutation, { id: applicationId }),
-    onSuccess: () => {
+    onSuccess: async () => {
+      // 삭제 전에 보낸 조회가 늦게 도착해 지운 건을 되살리지 않도록 먼저 끊는다.
+      await queryClient.cancelQueries({ queryKey: queryKeys.applications });
       // 보고 있지 않은 목록·일정 캐시를 버린다.
       queryClient.removeQueries({
         queryKey: queryKeys.applications,
         type: 'inactive',
       });
-      // 응답을 기다리는 사이 다른 화면으로 갔으면 옮기지 않는다. 그 화면이
-      // 삭제한 건을 계속 보여 주지 않도록 상세는 비우고 목록·일정은 다시 읽는다.
+      // 응답을 기다리는 사이 다른 화면으로 갔으면, 그 화면이 삭제한
+      // 건을 계속 보여 주지 않도록 상세는 비우고 목록·일정은 다시 읽는다.
       if (left.current) {
         void queryClient.resetQueries({
           queryKey: queryKeys.application(applicationId),
@@ -133,7 +135,6 @@ export function ApplicationRoute({
         queryKey: queryKeys.applications,
         refetchType: 'none',
       });
-      router.replace('/applications');
     },
     // 반영 여부가 불확실할 수 있어 서버 상태를 다시 읽는다.
     onError: () =>
@@ -142,6 +143,12 @@ export function ApplicationRoute({
       deleting.current = false;
     },
   });
+
+  // 화면을 떠난 사이 삭제가 끝났으면 effect가 돌지 않고, 뒤로 가서 이 화면이
+  // 다시 보일 때 지원함으로 옮긴다.
+  useEffect(() => {
+    if (remove.isSuccess) router.replace('/applications');
+  }, [remove.isSuccess, router]);
 
   const code = errorCode(error);
   if (remove.isSuccess) {
