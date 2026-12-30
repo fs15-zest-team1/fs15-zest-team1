@@ -33,6 +33,9 @@ import { EXPERIENCE_TABS, ExperiencesTabs } from './experiences-tabs';
 const destructiveDeleteClasses =
   '[&>span]:bg-status-negative/12! [&>span]:text-status-negative-strong! [&:hover>span]:bg-status-negative/18! [&:active>span]:bg-status-negative/24!';
 
+const specsTableColumns =
+  'md:grid-cols-[minmax(11.5625rem,185fr)_minmax(9rem,144fr)_minmax(7.375rem,118fr)_minmax(9.6875rem,155fr)_minmax(11.3125rem,181fr)_minmax(6.875rem,110fr)_minmax(7.5rem,243fr)]';
+
 function CertificationActions({
   certification,
   pending,
@@ -50,7 +53,7 @@ function CertificationActions({
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3 md:justify-center">
       <CertificationFormDialog
         trigger={
           <button
@@ -266,27 +269,41 @@ export function SpecsListView() {
                 }
               />
             ) : (
-              <div className="overflow-hidden rounded-card border border-line">
-                <div className="hidden bg-surface-page px-4 py-3 text-label text-content-secondary md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,0.7fr)_auto] md:gap-3">
-                  <span>시험·자격명</span>
-                  <span>발급 기관</span>
-                  <span>등급·점수</span>
-                  <span>취득일</span>
-                  <span>만료일</span>
-                  <span>만료까지</span>
-                  <span>관리</span>
+              <div className="overflow-x-auto rounded-card border border-line">
+                <div
+                  className={`hidden bg-surface-page text-label text-content-secondary md:grid ${specsTableColumns}`}
+                >
+                  <span className="px-4 py-3">시험·자격명</span>
+                  <span className="px-4 py-3">발급 기관</span>
+                  <span className="px-4 py-3 text-center whitespace-nowrap">
+                    등급·점수
+                  </span>
+                  <span className="px-4 py-3 text-center whitespace-nowrap">
+                    취득일
+                  </span>
+                  <span className="px-4 py-3 text-center whitespace-nowrap">
+                    만료일
+                  </span>
+                  <span className="px-4 py-3 text-center whitespace-nowrap">
+                    만료까지
+                  </span>
+                  <span className="px-4 py-3 text-center whitespace-nowrap">
+                    관리
+                  </span>
                 </div>
                 {certifications.map((certification, index) => {
                   const remaining = expiryRemainingLabel(certification);
                   return (
                     <article
                       key={certification.id}
-                      className={`border-line p-4 md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,0.7fr)_auto] md:items-center md:gap-3 md:border-t md:px-4 md:py-4 ${
+                      className={`border-line p-4 md:grid md:min-h-16 md:items-center md:border-t md:p-0 ${specsTableColumns} ${
                         index === 0 ? '' : 'border-t'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-3 md:block">
-                        <h3 className="text-emphasis">{certification.name}</h3>
+                      <div className="flex items-start justify-between gap-3 md:block md:px-4 md:py-4">
+                        <h3 className="text-emphasis break-words">
+                          {certification.name}
+                        </h3>
                         <p
                           className={
                             remaining.emphasize
@@ -297,20 +314,20 @@ export function SpecsListView() {
                           {remaining.text}
                         </p>
                       </div>
-                      <p className="mt-1 text-body-small text-content-secondary md:mt-0 md:text-content-primary">
+                      <p className="mt-1 text-body-small text-content-secondary md:mt-0 md:px-4 md:py-4 md:text-content-primary">
                         <span className="md:hidden">
                           {[certification.issuer, certification.scoreOrGrade]
                             .filter(Boolean)
                             .join(' · ') || '발급 기관·등급 없음'}
                         </span>
-                        <span className="hidden md:inline">
+                        <span className="hidden break-words md:inline">
                           {certification.issuer ?? '—'}
                         </span>
                       </p>
-                      <p className="hidden text-body-small md:block">
+                      <p className="hidden text-body-small md:block md:px-4 md:py-4 md:text-center">
                         {certification.scoreOrGrade ?? '—'}
                       </p>
-                      <p className="mt-3 text-body-small md:mt-0">
+                      <p className="mt-3 text-body-small md:mt-0 md:px-4 md:py-4 md:text-center md:whitespace-nowrap">
                         <span className="mr-2 text-caption text-content-secondary md:hidden">
                           취득일
                         </span>
@@ -318,7 +335,7 @@ export function SpecsListView() {
                           ? formatDate(certification.acquiredAt)
                           : '—'}
                       </p>
-                      <p className="mt-1 text-body-small md:mt-0">
+                      <p className="mt-1 text-body-small md:mt-0 md:px-4 md:py-4 md:text-center md:whitespace-nowrap">
                         <span className="mr-2 text-caption text-content-secondary md:hidden">
                           만료일
                         </span>
@@ -327,13 +344,13 @@ export function SpecsListView() {
                       <p
                         className={
                           remaining.emphasize
-                            ? 'hidden text-label text-brand-subtle-foreground md:block'
-                            : 'hidden text-body-small text-content-secondary md:block'
+                            ? 'hidden text-label text-brand-subtle-foreground md:block md:px-4 md:py-4 md:text-center'
+                            : 'hidden text-body-small text-content-secondary md:block md:px-4 md:py-4 md:text-center'
                         }
                       >
                         {remaining.text}
                       </p>
-                      <div className="mt-3 md:mt-0">
+                      <div className="mt-3 md:mt-0 md:px-4 md:py-3">
                         <CertificationActions
                           certification={certification}
                           pending={updateMutation.isPending}
