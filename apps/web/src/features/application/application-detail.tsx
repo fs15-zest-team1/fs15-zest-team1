@@ -109,12 +109,14 @@ function PreparationCard({
           {icon}
         </span>
         <h3 className="min-w-0 flex-1 text-emphasis">{title}</h3>
-        <Badge
-          variant={item.inProgress ? 'accent' : 'neutral'}
-          className={item.inProgress ? undefined : 'bg-surface-default'}
-        >
-          {item.badge}
-        </Badge>
+        {item.badge && (
+          <Badge
+            variant={item.inProgress ? 'accent' : 'neutral'}
+            className={item.inProgress ? undefined : 'bg-surface-default'}
+          >
+            {item.badge}
+          </Badge>
+        )}
       </div>
       <p className="text-body-small break-keep whitespace-pre-line text-content-secondary">
         {item.description}
@@ -235,7 +237,7 @@ export function ApplicationDetail({
                   iconClassName="bg-brand-subtle text-brand-subtle-foreground"
                   title="자기소개서"
                   item={preparation.coverLetter}
-                  href={pendingLinks ? undefined : `${base}/cover-letters`}
+                  href={`${base}/cover-letters`}
                 />
                 <PreparationCard
                   icon={<Search />}

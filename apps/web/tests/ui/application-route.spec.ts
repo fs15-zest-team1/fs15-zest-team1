@@ -89,6 +89,9 @@ test('API의 지원 건을 상세에 표시하고 상태를 바꾸면 다시 읽
     page.getByRole('link', { name: '공고 상세 보기' }),
   ).toHaveAttribute('href', `/applications/${id}/job`);
   await expect(
+    page.getByRole('link', { name: '자기소개서 작성' }),
+  ).toHaveAttribute('href', `/applications/${id}/cover-letters`);
+  await expect(
     page.getByRole('link', { name: '전형 일정 보기' }),
   ).toHaveAttribute('href', `/applications/${id}/schedules`);
 
