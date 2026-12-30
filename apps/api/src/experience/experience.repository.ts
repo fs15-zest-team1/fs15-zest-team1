@@ -112,7 +112,9 @@ export class ExperienceRepository {
   async findOwnedUndeleted(
     userId: string,
     filter: ExperienceListFilter = {},
+    tx?: ExperienceTransaction,
   ): Promise<ExperienceRow[]> {
+    const conn = this.conn(tx);
     const conditions = [
       eq(experiences.userId, userId),
       isNull(experiences.deletedAt),
@@ -138,7 +140,7 @@ export class ExperienceRepository {
     if (filter.tagIds?.length) {
       conditions.push(
         exists(
-          this.db
+          conn
             .select({ experienceId: experienceTags.experienceId })
             .from(experienceTags)
             .where(
@@ -153,7 +155,7 @@ export class ExperienceRepository {
     if (filter.axis) {
       conditions.push(
         exists(
-          this.db
+          conn
             .select({ experienceId: experienceTags.experienceId })
             .from(experienceTags)
             .innerJoin(tags, eq(tags.id, experienceTags.tagId))
@@ -167,7 +169,7 @@ export class ExperienceRepository {
       );
     }
 
-    return this.db
+    return conn
       .select()
       .from(experiences)
       .where(and(...conditions))
@@ -211,9 +213,10 @@ export class ExperienceRepository {
 
   async findTagMappingsByExperienceIds(
     experienceIds: readonly string[],
+    tx?: ExperienceTransaction,
   ): Promise<ExperienceTagMappingRow[]> {
     if (experienceIds.length === 0) return [];
-    const rows = await this.db
+    const rows = await this.conn(tx)
       .select({
         experienceId: experienceTags.experienceId,
         isAiSuggested: experienceTags.isAiSuggested,

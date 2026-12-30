@@ -812,6 +812,106 @@ describe('ExperienceService', () => {
     );
   });
 
+  describe('getOwnedExperiencesWithTags', () => {
+    const experience = (id: string) => ({
+      id,
+      userId: 'user-1',
+      title: `경험 ${id}`,
+      roleTitle: null,
+      periodStart: null,
+      periodEnd: null,
+      isOngoing: false,
+      toolsAndSkills: [],
+      situation: '상황',
+      task: '과제',
+      action: '행동',
+      result: '결과',
+      sourceType: 'MANUAL' as const,
+      sourceUrl: null,
+      sourceMetadata: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      deletedAt: null,
+    });
+    const mapping = (
+      experienceId: string,
+      tagId: string,
+      isActive: boolean,
+    ) => ({
+      experienceId,
+      isAiSuggested: false,
+      createdAt: new Date(),
+      tag: {
+        id: tagId,
+        name: `태그 ${tagId}`,
+        axis: 'EXECUTION_QUALITY' as const,
+        targetCategory: null,
+        description: null,
+        displayOrder: 1,
+        isActive,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
+
+    it('본인 경험마다 연결된 태그를 붙이고 태그 없는 경험은 빈 배열로 둔다', async () => {
+      const tagged = mapping('exp-1', 'tag-1', false);
+      const findTagMappingsByExperienceIds = vi.fn(async () => [tagged]);
+      const service = createService({
+        repo: {
+          findOwnedUndeleted: async () => [
+            experience('exp-1'),
+            experience('exp-2'),
+          ],
+          findTagMappingsByExperienceIds,
+        },
+      });
+
+      const result = await service.getOwnedExperiencesWithTags('user-1');
+
+      expect(result.map((item) => [item.id, item.tags])).toEqual([
+        ['exp-1', [tagged]],
+        ['exp-2', []],
+      ]);
+      expect(findTagMappingsByExperienceIds).toHaveBeenCalledWith(
+        ['exp-1', 'exp-2'],
+        undefined,
+      );
+    });
+
+    it('경험이 없으면 태그를 조회하지 않고 빈 배열을 반환한다', async () => {
+      const findTagMappingsByExperienceIds = vi.fn(async () => []);
+      const service = createService({
+        repo: {
+          findOwnedUndeleted: async () => [],
+          findTagMappingsByExperienceIds,
+        },
+      });
+
+      await expect(
+        service.getOwnedExperiencesWithTags('user-1'),
+      ).resolves.toEqual([]);
+      expect(findTagMappingsByExperienceIds).not.toHaveBeenCalled();
+    });
+
+    it('전달한 트랜잭션으로 경험과 태그를 조회한다', async () => {
+      const tx = { id: 'tx-1' } as never;
+      const findOwnedUndeleted = vi.fn(async () => [experience('exp-1')]);
+      const findTagMappingsByExperienceIds = vi.fn(async () => []);
+      const service = createService({
+        repo: { findOwnedUndeleted, findTagMappingsByExperienceIds },
+      });
+
+      await service.getOwnedExperiencesWithTags('user-1', tx);
+
+      expect(findOwnedUndeleted).toHaveBeenCalledWith('user-1', {}, tx);
+      expect(findTagMappingsByExperienceIds).toHaveBeenCalledWith(
+        ['exp-1'],
+        tx,
+      );
+    });
+  });
+
   it('GITHUB 경험의 sourceUrl 변경은 거절한다', async () => {
     const current = {
       id: '22222222-2222-4222-8222-222222222222',
