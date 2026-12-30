@@ -276,14 +276,10 @@ export function ApplicationDetail({
                 id="job-info"
                 title="공고 정보"
                 action={
-                  pendingLinks ? (
-                    <PendingLink>공고 상세 보기</PendingLink>
-                  ) : (
-                    <Link href={`${base}/job`} className={linkClasses}>
-                      공고 상세 보기
-                      <ChevronRight aria-hidden="true" className="size-4" />
-                    </Link>
-                  )
+                  <Link href={`${base}/job`} className={linkClasses}>
+                    공고 상세 보기
+                    <ChevronRight aria-hidden="true" className="size-4" />
+                  </Link>
                 }
               />
               {job.summary && (

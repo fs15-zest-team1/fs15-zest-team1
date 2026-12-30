@@ -32,7 +32,7 @@ import type { ScheduleActions } from './schedule-form-dialog';
 
 // 공고 상세·자소서·갭 분석이 연결되기 전까지 쓰는 임시 문구다.
 const PENDING_JOB_INFO = {
-  summary: '공고 정보는 준비 중이에요.',
+  summary: '등록한 공고 내용은 상세에서 확인할 수 있어요.',
   details: [],
 };
 
@@ -240,7 +240,6 @@ export function ApplicationRoute({
       <ApplicationSchedules
         {...actions}
         notice={notice}
-        pendingLinks
         application={application}
         job={job}
         today={today}

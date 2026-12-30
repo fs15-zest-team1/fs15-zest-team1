@@ -1,5 +1,6 @@
 import { BriefcaseBusiness, Plus, Star } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -29,16 +30,17 @@ export function ApplicationBoardLoading() {
   );
 }
 
-// 아래 시작점의 화면이 생기면 링크로 바꾼다.
 const startingPoints = [
   {
     icon: <Plus />,
     title: '개인 공고 등록',
+    href: '/applications/new',
     description: '찾아둔 공고를 링크나 본문으로 등록해 보세요.',
   },
   {
     icon: <Star />,
     title: '경험 등록',
+    href: '/experiences/new',
     description: '분석·자기소개서에 쓸 경험을 정리하세요.',
   },
 ];
@@ -61,16 +63,21 @@ export function ApplicationBoardEmpty() {
       </Button>
       <ul className="mt-4 grid w-full gap-3 border-t border-line pt-4 text-left sm:grid-cols-2">
         {startingPoints.map((item) => (
-          <li key={item.title} className="flex items-center gap-3 p-3">
-            <span aria-hidden="true" className="shrink-0 [&>svg]:size-5">
-              {item.icon}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-label">{item.title} (준비 중)</span>
-              <span className="block text-caption text-content-secondary">
-                {item.description}
+          <li key={item.title}>
+            <Link
+              href={item.href}
+              className="flex items-center gap-3 rounded-card p-3 hover:bg-surface-page"
+            >
+              <span aria-hidden="true" className="shrink-0 [&>svg]:size-5">
+                {item.icon}
               </span>
-            </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-label">{item.title}</span>
+                <span className="block text-caption text-content-secondary">
+                  {item.description}
+                </span>
+              </span>
+            </Link>
           </li>
         ))}
       </ul>

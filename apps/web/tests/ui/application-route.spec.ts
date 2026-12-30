@@ -85,7 +85,9 @@ test('API의 지원 건을 상세에 표시하고 상태를 바꾸면 다시 읽
   await expect(
     page.getByRole('heading', { level: 1, name: '프론트엔드 엔지니어' }),
   ).toBeVisible();
-  await expect(page.getByText('공고 상세 보기 (준비 중)')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: '공고 상세 보기' }),
+  ).toHaveAttribute('href', `/applications/${id}/job`);
   await expect(
     page.getByRole('link', { name: '전형 일정 보기' }),
   ).toHaveAttribute('href', `/applications/${id}/schedules`);
