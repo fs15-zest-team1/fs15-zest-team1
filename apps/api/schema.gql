@@ -278,6 +278,7 @@ type Mutation {
   createExperience(extractionToken: String, input: CreateExperienceInput!): Experience!
   createJobPosting(input: CreateJobPostingInput!): Application!
   createSchedule(applicationId: ID!, input: CreateScheduleInput!): ApplicationSchedule!
+  deleteApplication(id: ID!): Boolean!
   deleteCoverLetter(id: ID!): Boolean!
   deleteExperience(id: ID!): Boolean!
   deleteJobPosting(id: ID!): Boolean!

@@ -41,3 +41,9 @@ export const UpdateNotesMutation = graphql(`
     }
   }
 `);
+
+export const DeleteApplicationMutation = graphql(`
+  mutation DeleteApplication($id: ID!) {
+    deleteApplication(id: $id)
+  }
+`);
