@@ -604,3 +604,37 @@ test('삭제 중에 옮긴 뒤 뒤로 가면 지원함으로 이동한다', asyn
 
   await expect(page).toHaveURL(/\/applications$/);
 });
+
+for (const [count, label] of [
+  [0, '작성 시작'],
+  [1, '작성 계속'],
+] as const) {
+  test(`자기소개서 문항이 ${count}개면 "${label}"으로 보여 준다`, async ({
+    page,
+  }) => {
+    await mock(page, (operation) =>
+      operation === 'CoverLetters'
+        ? {
+            data: {
+              application: { id, isClosed: false, jobPosting: null },
+              coverLetters: Array.from({ length: count }, (_, index) => ({
+                id: `question-${index}`,
+                questionOrder: index + 1,
+                questionText: '지원 동기',
+                charLimit: 500,
+                includeSpaces: true,
+                content: '',
+              })),
+            },
+          }
+        : { data: { application: application() } },
+    );
+    await page.goto(`/applications/${id}`);
+
+    await expect(page.getByRole('link', { name: label })).toHaveAttribute(
+      'href',
+      `/applications/${id}/cover-letters`,
+    );
+    await expect(page.getByText('작성 중', { exact: true })).toHaveCount(count);
+  });
+}

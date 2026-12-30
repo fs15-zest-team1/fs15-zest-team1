@@ -123,9 +123,11 @@ function PreparationCard({
         {item.description}
       </p>
       {href ? (
-        <ButtonLink href={href} size="compact" trailingIcon={<ArrowRight />}>
-          {item.actionLabel}
-        </ButtonLink>
+        <div className="-mx-1">
+          <ButtonLink href={href} trailingIcon={<ArrowRight />}>
+            {item.actionLabel}
+          </ButtonLink>
+        </div>
       ) : (
         <PendingLink>{item.actionLabel}</PendingLink>
       )}
