@@ -13,7 +13,7 @@ import {
   UpdateCertificationMutation,
 } from '@/features/certification/mutations';
 import { CertificationsQuery } from '@/features/certification/queries';
-import { failureMessage } from '@/features/experience/graphql-error';
+import { failureMessage } from '@/lib/graphql-error';
 import { graphqlClient } from '@/lib/graphql-client';
 import { queryKeys } from '@/lib/query-keys';
 import {

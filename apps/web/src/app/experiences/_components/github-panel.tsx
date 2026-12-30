@@ -12,11 +12,7 @@ import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { Input } from '@/components/ui/input';
 import { useMe } from '@/features/account/use-me';
 import { TagFieldsFragment } from '@/features/experience/fragments';
-import {
-  errorCode,
-  failureMessage,
-  fieldErrors,
-} from '@/features/experience/graphql-error';
+import { errorCode, failureMessage, fieldErrors } from '@/lib/graphql-error';
 import { ExtractGithubExperienceMutation } from '@/features/experience/mutations';
 import { TagsQuery } from '@/features/experience/queries';
 import { useFragment as readFragment } from '@/gql/fragment-masking';
@@ -27,8 +23,11 @@ import { buildNewExperienceHref } from '../_lib/format';
 import { EMPTY_DRAFT } from '../_lib/mock-data';
 import { useExperienceStore } from '../_lib/store';
 import type { ExperienceDraft } from '../_lib/types';
-import { UnsavedGuard, useLeave, useRequestLeave } from './unsaved-guard';
-
+import {
+  UnsavedGuard,
+  useLeave,
+  useRequestLeave,
+} from '@/components/unsaved-guard';
 type ExtractPayload = ExtractGithubExperienceResult['extractGithubExperience'];
 
 type GithubResult = {

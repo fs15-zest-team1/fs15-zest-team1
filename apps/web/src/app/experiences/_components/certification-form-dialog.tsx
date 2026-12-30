@@ -6,10 +6,7 @@ import { Dialog, DialogClose } from '@/components/ui/dialog';
 import { FormField } from '@/components/ui/form-field';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { Input } from '@/components/ui/input';
-import {
-  failureMessage,
-  fieldErrors,
-} from '@/features/experience/graphql-error';
+import { failureMessage, fieldErrors } from '@/lib/graphql-error';
 import {
   EMPTY_CERTIFICATION_DRAFT,
   type Certification,
