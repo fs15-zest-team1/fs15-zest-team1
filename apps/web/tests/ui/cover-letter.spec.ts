@@ -421,3 +421,59 @@ test('삭제하는 중에 뒤로 가면 첫 문항으로 끌고 오지 않는다
   await expect(page).toHaveURL(base);
   await expect(answer(page)).toBeVisible();
 });
+
+/** 지원 건 상세를 그리는 데 필요한 최소 응답. */
+const detailApplication = {
+  __typename: 'Application',
+  id: applicationId,
+  currentStatus: 'INTERESTED',
+  isClosed: false,
+  notes: null,
+  statusHistories: [],
+  schedules: [],
+  jobPosting: {
+    __typename: 'JobPosting',
+    id: 'j1',
+    companyName: '모노랩',
+    positionTitle: '프론트엔드 엔지니어',
+  },
+};
+
+test('추가하는 중에 상세로 돌아가도 저장되면 작성 중으로 바뀐다', async ({
+  page,
+}) => {
+  const state = await mock(page, []);
+  // 상세 화면이 읽는 두 조회는 이 테스트에서만 따로 응답한다.
+  await page.route('**/graphql', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const { query } = route.request().postDataJSON();
+    const operation = /(?:query|mutation)\s+(\w+)/.exec(query)![1]!;
+    if (operation === 'ApplicationDetailPage')
+      return route.fulfill({
+        headers: corsHeaders,
+        json: { data: { application: detailApplication } },
+      });
+    if (operation === 'ApplicationCoverLetterState')
+      return route.fulfill({
+        headers: corsHeaders,
+        json: { data: { coverLetters: state.questions } },
+      });
+    return route.fallback();
+  });
+  await page.goto(`/applications/${applicationId}`);
+  await page.getByRole('link', { name: '작성 시작' }).click();
+  await page.getByRole('button', { name: '문항 추가' }).click();
+  const stored = state.questions;
+  const release = state.hold('CreateCoverLetter');
+  await page.getByRole('dialog').getByLabel('문항').fill('문항 내용 1');
+  await page.getByRole('button', { name: '추가', exact: true }).click();
+  await expect.poll(() => state.questions.length).toBe(1);
+  // 서버에 아직 반영되기 전에 상세가 읽은 상황을 만든다.
+  const created = state.questions;
+  state.questions = stored;
+  await page.goBack();
+  await expect(page.getByRole('link', { name: '작성 시작' })).toBeVisible();
+  state.questions = created;
+  release();
+  await expect(page.getByRole('link', { name: '작성 계속' })).toBeVisible();
+});
