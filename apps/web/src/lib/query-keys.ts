@@ -9,6 +9,8 @@ export const queryKeys = {
   applicationSchedules: ['applications', 'schedules'] as const,
   coverLetters: (applicationId: string) =>
     ['applications', 'cover-letters', applicationId] as const,
+  coverLetterState: (applicationId: string) =>
+    ['applications', 'cover-letter-state', applicationId] as const,
   experiences: ['experiences'] as const,
   experience: (id: string) => ['experiences', 'detail', id] as const,
   tags: ['tags'] as const,

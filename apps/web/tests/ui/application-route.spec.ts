@@ -613,17 +613,11 @@ for (const [count, label] of [
     page,
   }) => {
     await mock(page, (operation) =>
-      operation === 'CoverLetters'
+      operation === 'ApplicationCoverLetterState'
         ? {
             data: {
-              application: { id, isClosed: false, jobPosting: null },
               coverLetters: Array.from({ length: count }, (_, index) => ({
                 id: `question-${index}`,
-                questionOrder: index + 1,
-                questionText: '지원 동기',
-                charLimit: 500,
-                includeSpaces: true,
-                content: '',
               })),
             },
           }

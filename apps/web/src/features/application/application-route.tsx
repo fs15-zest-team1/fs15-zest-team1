@@ -10,7 +10,6 @@ import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { useFragment as readFragment } from '@/gql/fragment-masking';
 import { graphqlClient } from '@/lib/graphql-client';
 import { queryKeys } from '@/lib/query-keys';
-import { CoverLettersQuery } from '../cover-letter/queries';
 import { ApplicationDetail } from './application-detail';
 import {
   ApplicationDetailError,
@@ -32,7 +31,10 @@ import {
   UpdateNotesMutation,
   UpdateScheduleMutation,
 } from './mutations';
-import { ApplicationDetailQuery } from './queries';
+import {
+  ApplicationCoverLetterStateQuery,
+  ApplicationDetailQuery,
+} from './queries';
 import type { ScheduleActions } from './schedule-form-dialog';
 
 // 화면에서 아직 읽지 않는 공고 정보와 갭 분석에 쓰는 임시 문구다.
@@ -113,12 +115,13 @@ export function ApplicationRoute({
       }),
   });
 
-  // 자소서 화면과 같은 캐시를 써서 작성 뒤에 돌아오면 바로 반영한다.
+  // 작성하고 돌아오면 바로 반영되도록 들어올 때마다 다시 읽는다.
   const coverLetters = useQuery({
-    queryKey: queryKeys.coverLetters(applicationId),
+    queryKey: queryKeys.coverLetterState(applicationId),
+    refetchOnMount: 'always',
     queryFn: ({ signal }) =>
       graphqlClient.request({
-        document: CoverLettersQuery,
+        document: ApplicationCoverLetterStateQuery,
         variables: { applicationId },
         signal,
       }),
