@@ -518,13 +518,23 @@ test('삭제 전에 보낸 목록 조회가 늦게 도착해도 삭제한 건은
     return { data: { application: application() } };
   });
   let firstList = true;
+  let listHeld = () => {};
+  const firstListHeld = new Promise<void>((resolve) => (listHeld = resolve));
+  let refetched = () => {};
+  const listRefetched = new Promise<void>((resolve) => (refetched = resolve));
   await page.route('**/graphql', async (route) => {
     const body = route.request().postData() ?? '';
-    if (!firstList || !body.includes('query Applications(')) {
+    if (!body.includes('query Applications(')) {
+      await route.fallback();
+      return;
+    }
+    if (!firstList) {
+      refetched();
       await route.fallback();
       return;
     }
     firstList = false;
+    listHeld();
     await heldList;
     // 삭제 전에 읽은 결과를 늦게 보낸다. 화면이 취소한 요청이면 실패한다.
     await route
@@ -547,10 +557,11 @@ test('삭제 전에 보낸 목록 조회가 늦게 도착해도 삭제한 건은
     .getByRole('link', { name: '지원함' })
     .click();
   await expect(page).toHaveURL(/\/applications$/);
+  await firstListHeld;
 
   releaseDelete();
-  await expect.poll(() => gone).toBe(true);
-  await page.waitForTimeout(500);
+  // 삭제 뒤의 재조회가 나간 다음에 늦은 응답을 보낸다.
+  await listRefetched;
   releaseList();
 
   await expect(
