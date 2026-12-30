@@ -16,11 +16,7 @@ import {
   UpdateExperienceMutation,
 } from '@/features/experience/mutations';
 import { ExperienceQuery } from '@/features/experience/queries';
-import {
-  errorCode,
-  failureMessage,
-  fieldErrors,
-} from '@/features/experience/graphql-error';
+import { errorCode, failureMessage, fieldErrors } from '@/lib/graphql-error';
 import { graphqlClient } from '@/lib/graphql-client';
 import { queryKeys } from '@/lib/query-keys';
 import { SOURCE_LABEL } from '../_lib/format';
@@ -42,7 +38,7 @@ import {
 } from '../_lib/validation';
 import { ExperienceForm } from './experience-form';
 import { TagPanel } from './tag-panel';
-import { UnsavedGuard, useLeave } from './unsaved-guard';
+import { UnsavedGuard, useLeave } from '@/components/unsaved-guard';
 
 function toEditDraft(
   experience: Experience,
