@@ -632,3 +632,32 @@ for (const [count, label] of [
     await expect(page.getByText('작성 중', { exact: true })).toHaveCount(count);
   });
 }
+
+test('종료된 지원 건은 문항이 있어도 "자기소개서 보기"로 보여 준다', async ({
+  page,
+}) => {
+  await mock(page, (operation) =>
+    operation === 'ApplicationCoverLetterState'
+      ? { data: { coverLetters: [{ id: 'question-0' }] } }
+      : {
+          data: {
+            application: application({
+              currentStatus: 'REJECTED',
+              isClosed: true,
+            }),
+          },
+        },
+  );
+  const read = page.waitForResponse((response) =>
+    Boolean(
+      response.request().postData()?.includes('ApplicationCoverLetterState'),
+    ),
+  );
+  await page.goto(`/applications/${id}`);
+  await (await read).finished();
+
+  await expect(
+    page.getByRole('link', { name: '자기소개서 보기' }),
+  ).toHaveAttribute('href', `/applications/${id}/cover-letters`);
+  await expect(page.getByText('작성 중', { exact: true })).toHaveCount(0);
+});

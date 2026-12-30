@@ -46,9 +46,16 @@ const PENDING_JOB_INFO = {
 const COVER_LETTER_DESCRIPTION =
   '이 공고에 맞춘 문항별\n자기소개서를 작성해요.';
 
-/** 문항 수를 아직 모르면 어느 상태에서도 맞는 문구를 보여준다. */
-function coverLetterItem(count: number | undefined): PreparationItem {
+/**
+ * 종료된 지원 건은 읽기만 할 수 있어 보기로 안내한다.
+ * 문항 수를 아직 모르면 어느 상태에서도 맞는 문구를 보여준다.
+ */
+function coverLetterItem(
+  count: number | undefined,
+  isClosed: boolean,
+): PreparationItem {
   const description = COVER_LETTER_DESCRIPTION;
+  if (isClosed) return { description, actionLabel: '자기소개서 보기' };
   if (count === undefined)
     return { description, actionLabel: '자기소개서 작성' };
   if (count === 0) return { description, actionLabel: '작성 시작' };
@@ -303,7 +310,10 @@ export function ApplicationRoute({
       job={job}
       preparation={{
         ...PENDING_PREPARATION,
-        coverLetter: coverLetterItem(coverLetters.data?.coverLetters?.length),
+        coverLetter: coverLetterItem(
+          coverLetters.data?.coverLetters?.length,
+          application.isClosed,
+        ),
       }}
       today={today}
       onTransition={(toStatus, memo) =>
