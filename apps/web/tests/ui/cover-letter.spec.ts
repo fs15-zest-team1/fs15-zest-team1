@@ -471,7 +471,14 @@ test('추가하는 중에 상세로 돌아가도 저장되면 작성 중으로 �
   // 서버에 아직 반영되기 전에 상세가 읽은 상황을 만든다.
   const created = state.questions;
   state.questions = stored;
+  // 캐시가 먼저 보일 수 있어, 돌아온 뒤의 조회가 빈 목록을 받았는지 확인한다.
+  const staleRead = page.waitForResponse((response) =>
+    Boolean(
+      response.request().postData()?.includes('ApplicationCoverLetterState'),
+    ),
+  );
   await page.goBack();
+  await (await staleRead).finished();
   await expect(page.getByRole('link', { name: '작성 시작' })).toBeVisible();
   state.questions = created;
   release();
