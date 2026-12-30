@@ -46,8 +46,8 @@ test('API 목록을 회원 셸 안의 칸반에 표시', async ({ page }) => {
       .getByRole('link', { name: '지원함' }),
   ).toHaveAttribute('aria-current', 'page');
   await expect(
-    page.getByRole('button', { name: '공고 등록 (준비 중)' }),
-  ).toBeDisabled();
+    page.getByRole('link', { name: '공고 등록', exact: true }),
+  ).toHaveAttribute('href', '/applications/new');
   const card = page
     .getByRole('region', { name: '지원 완료' })
     .getByRole('article');

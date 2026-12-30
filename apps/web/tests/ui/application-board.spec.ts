@@ -33,8 +33,14 @@ test('빈 화면, 로딩, 오류 상태', async ({ page }) => {
   await expect(
     page.getByRole('button', { name: '공고 탐색 (준비 중)' }),
   ).toBeDisabled();
-  // 아직 없는 화면으로 가는 링크를 두지 않는다.
-  await expect(page.getByRole('main').getByRole('link')).toHaveCount(0);
+  // 화면이 있는 시작점만 링크로 둔다.
+  await expect(
+    page.getByRole('link', { name: /개인 공고 등록/ }),
+  ).toHaveAttribute('href', '/applications/new');
+  await expect(page.getByRole('link', { name: /경험 등록/ })).toHaveAttribute(
+    'href',
+    '/experiences/new',
+  );
 
   await page.goto(`${preview}?state=loading`);
   await expect(page.getByRole('status')).toContainText(

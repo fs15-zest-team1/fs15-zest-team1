@@ -17,7 +17,11 @@ import {
   ApplicationNotFound,
 } from './application-detail-states';
 import { ApplicationSchedules } from './application-schedules';
-import type { JobSummary, PreparationSummary } from './detail-types';
+import type {
+  JobSummary,
+  PreparationItem,
+  PreparationSummary,
+} from './detail-types';
 import { ApplicationDetailFragment } from './fragments';
 import {
   CreateScheduleMutation,
@@ -27,21 +31,36 @@ import {
   UpdateNotesMutation,
   UpdateScheduleMutation,
 } from './mutations';
-import { ApplicationDetailQuery } from './queries';
+import {
+  ApplicationCoverLetterStateQuery,
+  ApplicationDetailQuery,
+} from './queries';
 import type { ScheduleActions } from './schedule-form-dialog';
 
-// 공고 상세·자소서·갭 분석이 연결되기 전까지 쓰는 임시 문구다.
+// 화면에서 아직 읽지 않는 공고 정보와 갭 분석에 쓰는 임시 문구다.
 const PENDING_JOB_INFO = {
-  summary: '공고 정보는 준비 중이에요.',
+  summary: '등록한 공고 내용은 상세에서 확인할 수 있어요.',
   details: [],
 };
 
-const PENDING_PREPARATION: PreparationSummary = {
-  coverLetter: {
-    badge: '준비 중',
-    description: '이 공고에 맞춘 문항별\n자기소개서를 작성해요.',
-    actionLabel: '작성 시작',
-  },
+const COVER_LETTER_DESCRIPTION =
+  '이 공고에 맞춘 문항별\n자기소개서를 작성해요.';
+
+/** 문항 수를 아직 모르면 어느 상태에서도 맞는 문구를 보여준다. */
+function coverLetterItem(count: number | undefined): PreparationItem {
+  const description = COVER_LETTER_DESCRIPTION;
+  if (count === undefined)
+    return { description, actionLabel: '자기소개서 작성' };
+  if (count === 0) return { description, actionLabel: '작성 시작' };
+  return {
+    badge: '작성 중',
+    inProgress: true,
+    description,
+    actionLabel: '작성 계속',
+  };
+}
+
+const PENDING_PREPARATION: Pick<PreparationSummary, 'gapAnalysis'> = {
   gapAnalysis: {
     badge: '준비 중',
     description: '공고 요건과 내 경험을\n비교해 보세요.',
@@ -96,6 +115,18 @@ export function ApplicationRoute({
       }),
   });
 
+  // 작성하고 돌아오면 바로 반영되도록 들어올 때마다 다시 읽는다.
+  const coverLetters = useQuery({
+    queryKey: queryKeys.coverLetterState(applicationId),
+    refetchOnMount: 'always',
+    queryFn: ({ signal }) =>
+      graphqlClient.request({
+        document: ApplicationCoverLetterStateQuery,
+        variables: { applicationId },
+        signal,
+      }),
+    enabled: view === 'detail',
+  });
   const router = useRouter();
   const deleting = useRef(false);
   const left = useRef(false);
@@ -240,7 +271,6 @@ export function ApplicationRoute({
       <ApplicationSchedules
         {...actions}
         notice={notice}
-        pendingLinks
         application={application}
         job={job}
         today={today}
@@ -271,7 +301,10 @@ export function ApplicationRoute({
       pendingLinks
       application={application}
       job={job}
-      preparation={PENDING_PREPARATION}
+      preparation={{
+        ...PENDING_PREPARATION,
+        coverLetter: coverLetterItem(coverLetters.data?.coverLetters?.length),
+      }}
       today={today}
       onTransition={(toStatus, memo) =>
         run(() =>

@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { MemberShell } from '@/components/layout/member-shell';
 import { PageHeader } from '@/components/layout/page-header';
-import { Button } from '@/components/ui/button';
+import { ButtonLink } from '@/components/ui/button-link';
 
 /** 지원함(SCR-APP-001)의 화면 틀. 본문은 목록 상태에 따라 바뀐다. */
 export function ApplicationsScreen({ children }: { children: ReactNode }) {
@@ -15,10 +15,9 @@ export function ApplicationsScreen({ children }: { children: ReactNode }) {
           descriptionSize="small"
           className="border-b border-line pb-5"
           actions={
-            // /applications/new 화면이 생기면 링크로 바꾼다.
-            <Button disabled leadingIcon={<Plus />}>
-              공고 등록 (준비 중)
-            </Button>
+            <ButtonLink href="/applications/new" leadingIcon={<Plus />}>
+              공고 등록
+            </ButtonLink>
           }
         />
         {children}

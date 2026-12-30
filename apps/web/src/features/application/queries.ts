@@ -42,3 +42,12 @@ export const CalendarSchedulesQuery = graphql(`
     }
   }
 `);
+
+// 지원 건 상세의 자기소개서 카드는 작성한 문항이 있는지만 본다.
+export const ApplicationCoverLetterStateQuery = graphql(`
+  query ApplicationCoverLetterState($applicationId: ID!) {
+    coverLetters(applicationId: $applicationId) {
+      id
+    }
+  }
+`);
