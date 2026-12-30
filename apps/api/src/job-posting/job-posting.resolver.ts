@@ -1,10 +1,10 @@
 import { Args, ID, Mutation, Resolver } from '@nestjs/graphql';
-import { Application } from '../application/application.model.js';
+import { Application } from '@/application/application.model.js';
 import {
   CurrentUser,
   RequireUser,
   type AuthUser,
-} from '../common/auth/auth.decorators.js';
+} from '@/common/auth/auth.decorators.js';
 import { JobPosting } from './job-posting.model.js';
 import { JobDeletionService } from './job-deletion.service.js';
 import { JobRegistrationService } from './job-registration.service.js';

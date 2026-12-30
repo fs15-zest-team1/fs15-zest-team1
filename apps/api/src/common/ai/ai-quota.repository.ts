@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
-import { DB, type Db } from '../../db/db.module.js';
-import { users } from '../../db/schema/index.js';
+import { DB, type Db } from '@/db/db.module.js';
+import { users } from '@/db/schema/index.js';
 
 const todayKst = sql<string>`(now() AT TIME ZONE 'Asia/Seoul')::date`;
 const usedToday = sql<number>`CASE WHEN ${users.quotaResetDate} >= ${todayKst} THEN ${users.dailyAiQuotaUsed} ELSE 0 END`;

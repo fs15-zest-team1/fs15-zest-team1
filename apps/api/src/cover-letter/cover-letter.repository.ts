@@ -8,9 +8,9 @@ import {
   isNull,
   sql,
 } from 'drizzle-orm';
-import type { ApplicationTransaction } from '../application/application.repository.js';
-import { DB, type Db } from '../db/db.module.js';
-import { applications, coverLetters } from '../db/schema/index.js';
+import type { ApplicationTransaction } from '@/application/application.repository.js';
+import { DB, type Db } from '@/db/db.module.js';
+import { applications, coverLetters } from '@/db/schema/index.js';
 
 export type CoverLetterRow = typeof coverLetters.$inferSelect;
 export type NewCoverLetter = Pick<

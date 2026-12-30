@@ -8,10 +8,10 @@ import {
   isNull,
   sql,
 } from 'drizzle-orm';
-import { DB, type Db } from '../db/db.module.js';
-import { applications, jobPostings } from '../db/schema/index.js';
+import { DB, type Db } from '@/db/db.module.js';
+import { applications, jobPostings } from '@/db/schema/index.js';
 
-import type { ApplicationTransaction } from '../application/application.repository.js';
+import type { ApplicationTransaction } from '@/application/application.repository.js';
 import type { PostingData } from './job-validation.js';
 
 export type JobPostingRow = typeof jobPostings.$inferSelect;

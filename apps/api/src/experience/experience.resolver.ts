@@ -14,8 +14,8 @@ import {
   Public,
   RequireUser,
   type AuthUser,
-} from '../common/auth/auth.decorators.js';
-import type { GqlContext } from '../common/gql-context.js';
+} from '@/common/auth/auth.decorators.js';
+import type { GqlContext } from '@/common/gql-context.js';
 import {
   CreateExperienceInput,
   Experience,
@@ -36,7 +36,7 @@ import { ExperienceService } from './experience.service.js';
 import {
   JobRoleCategoryEnum,
   type JobRoleCategory,
-} from '../common/job-role-category.js';
+} from '@/common/job-role-category.js';
 import { CompetencyAxisEnum } from './experience.model.js';
 
 @Resolver(() => Experience)

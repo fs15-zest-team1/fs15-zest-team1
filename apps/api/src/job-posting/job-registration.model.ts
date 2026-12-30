@@ -10,7 +10,7 @@ import {
 import {
   JobRoleCategoryEnum,
   type JobRoleCategory,
-} from '../common/job-role-category.js';
+} from '@/common/job-role-category.js';
 
 @InputType({ isAbstract: true })
 class PostingFields {

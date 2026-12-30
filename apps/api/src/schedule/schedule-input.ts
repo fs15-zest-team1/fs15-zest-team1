@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AppError, ErrorCode } from '../common/app-error.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
 import { SCHEDULE_TYPES } from './schedule-type.js';
 
 // Keeps the value inside what both ISO-8601 and timestamptz represent.

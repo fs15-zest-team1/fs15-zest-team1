@@ -1,10 +1,10 @@
 import { vi } from 'vitest';
-import { AppError } from '../common/app-error.js';
+import { AppError } from '@/common/app-error.js';
 import { ExperienceService } from './experience.service.js';
 import type { ExperienceRepository } from './experience.repository.js';
-import type { AiService } from '../common/ai/ai.service.js';
+import type { AiService } from '@/common/ai/ai.service.js';
 import type { ExtractionTokenService } from './extraction-token.service.js';
-import type { UserRepository } from '../user/user.repository.js';
+import type { UserRepository } from '@/user/user.repository.js';
 import type { GithubClient } from './github.client.js';
 
 const star = {

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { AppError, ErrorCode } from '../common/app-error.js';
-import { env } from '../env.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
+import { env } from '@/env.js';
 
 const GITHUB_API = 'https://api.github.com';
 const README_CHAR_LIMIT = 8000;

@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
 import { describe, expect, it } from 'vitest';
-import { env } from '../env.js';
+import { env } from '@/env.js';
 import { ExtractionTokenService } from './extraction-token.service.js';
 
 const extractionSecret = () =>

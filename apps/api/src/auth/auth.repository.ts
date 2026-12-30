@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { DB, type Db } from '../db/db.module.js';
-import { oauthAccounts, refreshTokens, users } from '../db/schema/index.js';
-import type { UserRow } from '../user/user.repository.js';
+import { DB, type Db } from '@/db/db.module.js';
+import { oauthAccounts, refreshTokens, users } from '@/db/schema/index.js';
+import type { UserRow } from '@/user/user.repository.js';
 import type { OAuthProfile } from './oauth-providers.js';
 
 export type RefreshTokenRow = typeof refreshTokens.$inferSelect;

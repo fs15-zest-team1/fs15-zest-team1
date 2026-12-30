@@ -19,8 +19,8 @@ import {
   expect,
   vi,
 } from 'vitest';
-import type { Db } from '../src/db/db.module.js';
-import * as schema from '../src/db/schema/index.js';
+import type { Db } from '@/db/db.module.js';
+import * as schema from '@/db/schema/index.js';
 import { testEnv } from './test-env.js';
 
 const connectionString = testEnv.TEST_DATABASE_URL;
@@ -61,8 +61,8 @@ describe.skipIf(!connectionString)('JOB registration → APP', () => {
     await migrate(db, {
       migrationsFolder: fileURLToPath(new URL('../drizzle/', import.meta.url)),
     });
-    const { AppModule } = await import('../src/app.module.js');
-    const { DB } = await import('../src/db/db.module.js');
+    const { AppModule } = await import('@/app.module.js');
+    const { DB } = await import('@/db/db.module.js');
     const mod = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(DB)
       .useValue(db)
@@ -262,11 +262,11 @@ describe.skipIf(!connectionString)('JOB registration → APP', () => {
 
   it('requires the APP delete first and rolls it back if JOB fails', async () => {
     const { JobDeletionService } =
-      await import('../src/job-posting/job-deletion.service.js');
+      await import('@/job-posting/job-deletion.service.js');
     const { JobPostingRepository } =
-      await import('../src/job-posting/job-posting.repository.js');
+      await import('@/job-posting/job-posting.repository.js');
     const { ApplicationService } =
-      await import('../src/application/application.service.js');
+      await import('@/application/application.service.js');
     const jobs = app.get(JobDeletionService);
     const service = app.get(ApplicationService);
     const a = (await gql(create, { input: input() })).data.createJobPosting;
@@ -300,7 +300,7 @@ describe.skipIf(!connectionString)('JOB registration → APP', () => {
 
   it('rolls back the posting and APP writes when the linked operation fails', async () => {
     const { ApplicationService } =
-      await import('../src/application/application.service.js');
+      await import('@/application/application.service.js');
     const service = app.get(ApplicationService);
     const original = service.createApplication.bind(service);
     vi.spyOn(service, 'createApplication').mockImplementationOnce(
@@ -327,7 +327,7 @@ describe.skipIf(!connectionString)('JOB registration → APP', () => {
     const extract =
       'mutation($url:String!){extractJobPostingUrl(url:$url){url extractedText}}';
     const args = { url: 'http://127.0.0.1/jobs' };
-    const { AiService } = await import('../src/common/ai/ai.service.js');
+    const { AiService } = await import('@/common/ai/ai.service.js');
     const generate = vi.spyOn(app.get(AiService), 'generate');
     expect((await gql(extract, args, '')).errors[0].extensions.code).toBe(
       'UNAUTHENTICATED',
@@ -383,7 +383,7 @@ describe.skipIf(!connectionString)('JOB registration → APP', () => {
   });
 
   it('checks identity, limits, consent and duplicate hints before AI calls', async () => {
-    const { AiService } = await import('../src/common/ai/ai.service.js');
+    const { AiService } = await import('@/common/ai/ai.service.js');
     const generate = vi.spyOn(app.get(AiService), 'generate');
     const first = input();
     expect(

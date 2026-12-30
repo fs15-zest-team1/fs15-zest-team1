@@ -10,12 +10,12 @@ import { Client } from 'pg';
 import { expect, it, vi } from 'vitest';
 import { beginJobPostingTest } from '../../test/job-posting-db.js';
 import { testEnv } from '../../test/test-env.js';
-import * as schema from '../db/schema/index.js';
+import * as schema from '@/db/schema/index.js';
 import { JobPosting } from './job-posting.model.js';
 import { JobPostingRepository } from './job-posting.repository.js';
 
 // The repository gets its client from the test, without booting the app pool.
-vi.mock('../db/db.module.js', () => ({ DB: Symbol('DB') }));
+vi.mock('@/db/db.module.js', () => ({ DB: Symbol('DB') }));
 
 it('matches the JobPosting contract without exposing owner or deletion fields', async () => {
   const builder = await Test.createTestingModule({

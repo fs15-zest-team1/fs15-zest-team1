@@ -6,7 +6,7 @@ import {
   ObjectType,
   registerEnumType,
 } from '@nestjs/graphql';
-import { ApplicationStats } from '../application/application.model.js';
+import { ApplicationStats } from '@/application/application.model.js';
 import { SCHEDULE_TYPES, type ScheduleType } from './schedule-type.js';
 
 export const ScheduleTypeEnum = Object.fromEntries(

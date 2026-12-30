@@ -9,10 +9,10 @@ import {
   type StarInterviewResult,
 } from '@zest/shared';
 import { z } from 'zod';
-import { AiService } from '../common/ai/ai.service.js';
-import { AppError, ErrorCode } from '../common/app-error.js';
-import { env } from '../env.js';
-import { UserRepository } from '../user/user.repository.js';
+import { AiService } from '@/common/ai/ai.service.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
+import { env } from '@/env.js';
+import { UserRepository } from '@/user/user.repository.js';
 import type {
   CreateExperienceInput,
   ExperienceFilterInput,

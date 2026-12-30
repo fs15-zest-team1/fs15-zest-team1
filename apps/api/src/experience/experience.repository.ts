@@ -11,8 +11,8 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
-import { DB, type Db } from '../db/db.module.js';
-import { experienceTags, experiences, tags } from '../db/schema/index.js';
+import { DB, type Db } from '@/db/db.module.js';
+import { experienceTags, experiences, tags } from '@/db/schema/index.js';
 import type {
   CompetencyAxis,
   ExperienceSourceType,

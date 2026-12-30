@@ -2,7 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as schema from './schema/index.js';
-import { env } from '../env.js';
+import { env } from '@/env.js';
 
 export const DB = Symbol('DB');
 export type Db = NodePgDatabase<typeof schema>;

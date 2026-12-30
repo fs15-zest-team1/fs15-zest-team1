@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AppError, ErrorCode } from '../common/app-error.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
 import { updateProfileSchema } from './profile-input.js';
 import type { UpdateProfileInput } from './user.model.js';
 import { UserRepository } from './user.repository.js';

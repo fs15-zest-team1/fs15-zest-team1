@@ -8,7 +8,7 @@ import {
 import {
   JobRoleCategoryEnum,
   type JobRoleCategory,
-} from '../common/job-role-category.js';
+} from '@/common/job-role-category.js';
 
 export const OAuthProviderEnum = {
   GOOGLE: 'GOOGLE',

@@ -19,8 +19,8 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { Db } from '../src/db/db.module.js';
-import * as schema from '../src/db/schema/index.js';
+import type { Db } from '@/db/db.module.js';
+import * as schema from '@/db/schema/index.js';
 import { testEnv } from './test-env.js';
 
 const connectionString = testEnv.TEST_DATABASE_URL;
@@ -68,7 +68,7 @@ describe.skipIf(!connectionString)('Cover letter GraphQL API', () => {
       migrationsFolder: fileURLToPath(new URL('../drizzle/', import.meta.url)),
     });
 
-    const { AppModule } = await import('../src/app.module.js');
+    const { AppModule } = await import('@/app.module.js');
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();

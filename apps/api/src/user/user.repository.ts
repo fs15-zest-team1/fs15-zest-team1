@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
-import { DB, type Db } from '../db/db.module.js';
-import { oauthAccounts, users } from '../db/schema/index.js';
+import { DB, type Db } from '@/db/db.module.js';
+import { oauthAccounts, users } from '@/db/schema/index.js';
 
 export type UserRow = typeof users.$inferSelect;
 

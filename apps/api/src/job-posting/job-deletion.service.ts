@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import type { ApplicationTransaction } from '../application/application.repository.js';
-import { ApplicationService } from '../application/application.service.js';
-import { AppError, ErrorCode } from '../common/app-error.js';
-import { DB, type Db } from '../db/db.module.js';
+import type { ApplicationTransaction } from '@/application/application.repository.js';
+import { ApplicationService } from '@/application/application.service.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
+import { DB, type Db } from '@/db/db.module.js';
 import { JobPostingRepository } from './job-posting.repository.js';
 
 const notFound = () =>
