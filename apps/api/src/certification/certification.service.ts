@@ -144,24 +144,28 @@ export class CertificationService {
     certificationId: string,
     input: UpdateCertificationInput,
   ) {
-    const current = await this.getCertification(userId, certificationId);
+    const id = requireUuid(certificationId);
     if (input.name === null) {
       throw validationError({ name: '시험·자격명을 입력해 주세요.' });
     }
-    const values = this.parseWritableFields({
-      name: input.name ?? current.name,
-      issuer: input.issuer === undefined ? current.issuer : input.issuer,
-      scoreOrGrade:
-        input.scoreOrGrade === undefined
-          ? current.scoreOrGrade
-          : input.scoreOrGrade,
-      acquiredAt:
-        input.acquiredAt === undefined ? current.acquiredAt : input.acquiredAt,
-      expiresAt:
-        input.expiresAt === undefined ? current.expiresAt : input.expiresAt,
-    });
 
     return this.repo.transaction(async (tx) => {
+      const current = await this.repo.findOwnedByIdForUpdate(tx, userId, id);
+      if (!current) return this.denyAccess(id);
+      const values = this.parseWritableFields({
+        name: input.name ?? current.name,
+        issuer: input.issuer === undefined ? current.issuer : input.issuer,
+        scoreOrGrade:
+          input.scoreOrGrade === undefined
+            ? current.scoreOrGrade
+            : input.scoreOrGrade,
+        acquiredAt:
+          input.acquiredAt === undefined
+            ? current.acquiredAt
+            : input.acquiredAt,
+        expiresAt:
+          input.expiresAt === undefined ? current.expiresAt : input.expiresAt,
+      });
       const updated = await this.repo.update(tx, userId, current.id, values);
       if (!updated) return this.denyAccess(current.id);
       return this.toView(updated);

@@ -5,7 +5,9 @@ export const CERTIFICATION_EXPIRING_SOON_DAYS = 30;
 
 function calendarDateToUtcMidnight(value: string): Date {
   const [year, month, day] = value.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, day));
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return date;
 }
 
 export function certificationExpiry(

@@ -44,4 +44,12 @@ describe('certificationExpiry', () => {
       isExpiringSoon: true,
     });
   });
+
+  it('keeps years below 100 instead of mapping them into the 1900s', () => {
+    const referenceAt = new Date('2026-12-30T12:00:00+09:00');
+    const year99 = certificationExpiry('0099-12-30', referenceAt);
+    const mapped1900s = certificationExpiry('1999-12-30', referenceAt);
+    expect(year99.daysUntilExpiry).not.toBe(mapped1900s.daysUntilExpiry);
+    expect(year99.daysUntilExpiry).toBeLessThan(-700_000);
+  });
 });

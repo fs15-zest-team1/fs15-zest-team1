@@ -35,6 +35,19 @@ export class CertificationRepository {
     return row;
   }
 
+  async findOwnedByIdForUpdate(
+    tx: CertificationTransaction,
+    userId: string,
+    certificationId: string,
+  ): Promise<CertificationRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(certifications)
+      .where(ownedCertification(userId, certificationId))
+      .for('update');
+    return row;
+  }
+
   async existsById(
     certificationId: string,
     tx?: CertificationTransaction,

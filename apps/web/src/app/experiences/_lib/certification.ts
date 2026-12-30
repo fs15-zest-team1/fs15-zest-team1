@@ -3,15 +3,12 @@ import type { CertificationFieldsFragment } from '@/gql/graphql';
 import { CertificationFieldsFragment as CertificationFieldsDoc } from '@/features/certification/fragments';
 import { formatDate } from './format';
 
-export type Certification = {
-  id: string;
-  name: string;
-  issuer: string | null;
-  scoreOrGrade: string | null;
+export type Certification = Omit<
+  CertificationFieldsFragment,
+  'acquiredAt' | 'expiresAt' | ' $fragmentName'
+> & {
   acquiredAt: string | null;
   expiresAt: string | null;
-  daysUntilExpiry: number | null;
-  isExpiringSoon: boolean;
 };
 
 export type CertificationDraft = {

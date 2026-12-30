@@ -16,6 +16,13 @@ import {
 import { DateField } from './date-field';
 
 const DATE_ORDER_ERROR = '만료일은 취득일 이후여야 해요.';
+const HANDLED_FIELDS = [
+  'name',
+  'issuer',
+  'scoreOrGrade',
+  'acquiredAt',
+  'expiresAt',
+] as const;
 
 export function CertificationFormDialog({
   trigger,
@@ -36,6 +43,11 @@ export function CertificationFormDialog({
       : EMPTY_CERTIFICATION_DRAFT,
   );
   const [nameError, setNameError] = useState<string | undefined>();
+  const [issuerError, setIssuerError] = useState<string | undefined>();
+  const [scoreOrGradeError, setScoreOrGradeError] = useState<
+    string | undefined
+  >();
+  const [acquiredError, setAcquiredError] = useState<string | undefined>();
   const [expiresError, setExpiresError] = useState<string | undefined>();
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -46,7 +58,14 @@ export function CertificationFormDialog({
         : EMPTY_CERTIFICATION_DRAFT,
     );
     setNameError(undefined);
+    setIssuerError(undefined);
+    setScoreOrGradeError(undefined);
+    setAcquiredError(undefined);
     setExpiresError(undefined);
+    setSubmitError(null);
+  }
+
+  function clearSubmitError() {
     setSubmitError(null);
   }
 
@@ -60,6 +79,9 @@ export function CertificationFormDialog({
         ? DATE_ORDER_ERROR
         : undefined;
     setNameError(nextNameError);
+    setIssuerError(undefined);
+    setScoreOrGradeError(undefined);
+    setAcquiredError(undefined);
     setExpiresError(nextExpiresError);
     setSubmitError(null);
     if (nextNameError || nextExpiresError) return;
@@ -69,9 +91,20 @@ export function CertificationFormDialog({
       setOpen(false);
     } catch (error) {
       const fields = fieldErrors(error);
-      if (fields.name) setNameError(fields.name);
-      if (fields.expiresAt) setExpiresError(fields.expiresAt);
-      if (!fields.name && !fields.expiresAt) {
+      setNameError(fields.name);
+      setIssuerError(fields.issuer);
+      setScoreOrGradeError(fields.scoreOrGrade);
+      setAcquiredError(fields.acquiredAt);
+      setExpiresError(fields.expiresAt);
+      const leftover = Object.entries(fields)
+        .filter(
+          ([field]) =>
+            !HANDLED_FIELDS.includes(field as (typeof HANDLED_FIELDS)[number]),
+        )
+        .map(([, message]) => message);
+      if (leftover.length > 0) {
+        setSubmitError([...new Set(leftover)].join(' '));
+      } else if (Object.keys(fields).length === 0) {
         setSubmitError(failureMessage(error));
       }
     }
@@ -81,7 +114,10 @@ export function CertificationFormDialog({
     <Dialog
       trigger={trigger}
       open={open}
+      dismissOnEscape={!pending}
+      dismissOnOutside={!pending}
       onOpenChange={(next) => {
+        if (!next && pending) return;
         setOpen(next);
         if (next) reset();
       }}
@@ -111,45 +147,57 @@ export function CertificationFormDialog({
             disabled={pending}
             invalid={Boolean(nameError)}
             placeholder="시험·자격명을 입력해 주세요"
-            onChange={(event) =>
-              setDraft((current) => ({ ...current, name: event.target.value }))
-            }
+            onChange={(event) => {
+              setDraft((current) => ({ ...current, name: event.target.value }));
+              setNameError(undefined);
+              clearSubmitError();
+            }}
           />
         </FormField>
-        <FormField label="발급 기관 (선택)">
+        <FormField label="발급 기관 (선택)" error={issuerError}>
           <Input
             value={draft.issuer}
             disabled={pending}
+            invalid={Boolean(issuerError)}
             placeholder="발급 기관을 입력해 주세요"
-            onChange={(event) =>
+            onChange={(event) => {
               setDraft((current) => ({
                 ...current,
                 issuer: event.target.value,
-              }))
-            }
+              }));
+              setIssuerError(undefined);
+              clearSubmitError();
+            }}
           />
         </FormField>
-        <FormField label="등급·점수 (선택)">
+        <FormField label="등급·점수 (선택)" error={scoreOrGradeError}>
           <Input
             value={draft.scoreOrGrade}
             disabled={pending}
+            invalid={Boolean(scoreOrGradeError)}
             placeholder="등급 또는 점수를 입력해 주세요"
-            onChange={(event) =>
+            onChange={(event) => {
               setDraft((current) => ({
                 ...current,
                 scoreOrGrade: event.target.value,
-              }))
-            }
+              }));
+              setScoreOrGradeError(undefined);
+              clearSubmitError();
+            }}
           />
         </FormField>
         <div className="grid gap-2.5 sm:grid-cols-2">
-          <FormField label="취득일 (선택)">
+          <FormField label="취득일 (선택)" error={acquiredError}>
             <DateField
               value={draft.acquiredAt}
               disabled={pending}
-              onChange={(acquiredAt) =>
-                setDraft((current) => ({ ...current, acquiredAt }))
-              }
+              invalid={Boolean(acquiredError)}
+              onChange={(acquiredAt) => {
+                setDraft((current) => ({ ...current, acquiredAt }));
+                setAcquiredError(undefined);
+                setExpiresError(undefined);
+                clearSubmitError();
+              }}
             />
           </FormField>
           <FormField label="만료일 (선택)" error={expiresError}>
@@ -157,9 +205,11 @@ export function CertificationFormDialog({
               value={draft.expiresAt}
               disabled={pending}
               invalid={Boolean(expiresError)}
-              onChange={(expiresAt) =>
-                setDraft((current) => ({ ...current, expiresAt }))
-              }
+              onChange={(expiresAt) => {
+                setDraft((current) => ({ ...current, expiresAt }));
+                setExpiresError(undefined);
+                clearSubmitError();
+              }}
             />
           </FormField>
         </div>

@@ -18,6 +18,7 @@ const owned = {
 function createService(overrides?: Partial<CertificationRepository>) {
   const repo = {
     findOwnedById: async () => owned,
+    findOwnedByIdForUpdate: async () => owned,
     existsById: async () => true,
     findOwned: async () => [owned],
     insert: async (_tx: unknown, values: Record<string, unknown>) => ({
@@ -68,6 +69,7 @@ describe('CertificationService', () => {
   it('returns NOT_FOUND when the certification does not exist', async () => {
     const service = createService({
       findOwnedById: async () => undefined,
+      findOwnedByIdForUpdate: async () => undefined,
       existsById: async () => false,
     });
     await expect(
