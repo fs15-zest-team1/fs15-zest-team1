@@ -53,7 +53,6 @@ export function DateField({
   const selected = parseIso(value);
   const today = new Date();
   const [open, setOpen] = useState(false);
-  const [boundary, setBoundary] = useState<HTMLElement | null>(null);
   const [cursor, setCursor] = useState(() => selected ?? today);
 
   function setButtonNode(node: HTMLButtonElement | null) {
@@ -64,11 +63,7 @@ export function DateField({
 
   function handleOpenChange(next: boolean) {
     if (disabled && next) return;
-    if (next) {
-      if (selected) setCursor(selected);
-      const dialog = buttonRef.current?.closest('[role="dialog"]');
-      setBoundary(dialog instanceof HTMLElement ? dialog : null);
-    }
+    if (next && selected) setCursor(selected);
     setOpen(next);
   }
 
@@ -135,7 +130,7 @@ export function DateField({
           />
         </button>
       </PopoverPrimitive.Trigger>
-      <PopoverPrimitive.Portal container={boundary ?? undefined}>
+      <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
           id={`${fieldId}-dialog`}
           aria-label="날짜 선택"
@@ -143,7 +138,6 @@ export function DateField({
           align="start"
           sideOffset={8}
           collisionPadding={8}
-          collisionBoundary={boundary ?? undefined}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             const panel = event.currentTarget;
@@ -155,16 +149,16 @@ export function DateField({
               panel.querySelector<HTMLButtonElement>('button');
             (selectedDay ?? firstControl)?.focus();
           }}
-          className="z-[60] max-h-[var(--radix-popover-content-available-height)] w-[280px] overflow-y-auto rounded-card border border-line bg-surface-default p-3 shadow-lg"
+          className="pointer-events-auto z-[60] flex max-h-[var(--radix-popover-content-available-height)] w-[344px] flex-col gap-4 overflow-y-auto rounded-card border border-line-subtle bg-surface-default p-4 shadow-lg"
         >
-          <div className="mb-3 flex items-center justify-between">
-            <p className="text-label">
+          <div className="flex h-10 items-center gap-2">
+            <p className="min-w-0 flex-1 text-heading-2">
               {cursor.getFullYear()}년 {cursor.getMonth() + 1}월
             </p>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center">
               <button
                 type="button"
-                className="text-label text-content-secondary"
+                className="flex h-10 w-[58px] items-center justify-center text-label text-content-primary"
                 onClick={() =>
                   setCursor(
                     new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1),
@@ -175,7 +169,7 @@ export function DateField({
               </button>
               <button
                 type="button"
-                className="text-label text-content-secondary"
+                className="flex h-10 w-[58px] items-center justify-center text-label text-content-primary"
                 onClick={() =>
                   setCursor(
                     new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1),
@@ -186,55 +180,58 @@ export function DateField({
               </button>
             </div>
           </div>
-          <div className="grid grid-cols-7 gap-1 text-center text-caption text-content-secondary">
-            {WEEKDAYS.map((day) => (
-              <span key={day} className="py-1">
-                {day}
-              </span>
-            ))}
-          </div>
-          <div className="mt-1 grid grid-cols-7 gap-1">
-            {cells.map((cell) => {
-              const isSelected = cell.iso === value;
-              const isToday =
-                cell.iso ===
-                toIso(today.getFullYear(), today.getMonth(), today.getDate());
-              return (
-                <button
-                  key={cell.iso}
-                  type="button"
-                  data-selected={isSelected || undefined}
-                  onClick={() => {
-                    onChange(cell.iso);
-                    handleOpenChange(false);
-                  }}
-                  className={cn(
-                    'flex size-8 items-center justify-center rounded-full text-body-small',
-                    cell.current
-                      ? 'text-content-primary'
-                      : 'text-content-secondary',
-                    isSelected && 'bg-selection text-selection-foreground',
-                    !isSelected && isToday && 'ring-1 ring-selection-border',
-                    !isSelected && 'hover:bg-surface-muted',
-                  )}
+          <div>
+            <div className="grid grid-cols-7 text-center text-caption text-content-secondary">
+              {WEEKDAYS.map((day) => (
+                <span
+                  key={day}
+                  className="flex h-7 items-center justify-center"
                 >
-                  {cell.day}
-                </button>
-              );
-            })}
+                  {day}
+                </span>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 border-t border-l border-line-subtle">
+              {cells.map((cell) => {
+                const isSelected = cell.iso === value;
+                const isToday =
+                  cell.iso ===
+                  toIso(today.getFullYear(), today.getMonth(), today.getDate());
+                return (
+                  <button
+                    key={cell.iso}
+                    type="button"
+                    data-selected={isSelected || undefined}
+                    onClick={() => {
+                      onChange(cell.iso);
+                      handleOpenChange(false);
+                    }}
+                    className={cn(
+                      'flex size-11 items-center justify-center border-r border-b border-line-subtle',
+                      isSelected && 'bg-selection-subtle',
+                      !isSelected && 'hover:bg-surface-muted',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'flex size-6 items-center justify-center rounded-full text-label',
+                        cell.current
+                          ? 'text-content-primary'
+                          : 'text-content-secondary',
+                        isSelected &&
+                          'border-[1.5px] border-focus bg-selection text-selection-foreground',
+                        !isSelected &&
+                          isToday &&
+                          'border-[1.5px] border-focus text-focus',
+                      )}
+                    >
+                      {cell.day}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          {value && (
-            <button
-              type="button"
-              className="mt-3 w-full text-label text-content-secondary"
-              onClick={() => {
-                onChange(null);
-                handleOpenChange(false);
-              }}
-            >
-              선택 해제
-            </button>
-          )}
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>
