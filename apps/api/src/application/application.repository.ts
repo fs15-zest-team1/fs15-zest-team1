@@ -11,14 +11,14 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
-import type { JobRoleCategory } from '../common/job-role-category.js';
-import { DB, type Db } from '../db/db.module.js';
+import type { JobRoleCategory } from '@/common/job-role-category.js';
+import { DB, type Db } from '@/db/db.module.js';
 import {
   applications,
   applicationSchedules,
   applicationStatusHistories,
   jobPostings,
-} from '../db/schema/index.js';
+} from '@/db/schema/index.js';
 import type { ApplicationStatus } from './application-status.js';
 
 export type ApplicationRow = typeof applications.$inferSelect;

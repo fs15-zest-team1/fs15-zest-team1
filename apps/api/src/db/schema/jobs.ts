@@ -48,6 +48,8 @@ export const jobPostings = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
+    clientRequestId: uuid('client_request_id'),
+    clientRequestHash: varchar('client_request_hash', { length: 64 }),
     externalJobId: uuid('external_job_id').references(
       () => externalJobPostings.id,
       { onDelete: 'set null' },
@@ -70,6 +72,7 @@ export const jobPostings = pgTable(
     deletedAt: instant('deleted_at'),
   },
   (t) => [
+    unique('jobs_user_request_uk').on(t.userId, t.clientRequestId),
     index('jobs_user_url_idx')
       .on(t.userId, t.sourceUrl)
       .where(sql`${t.sourceUrl} IS NOT NULL AND ${t.deletedAt} IS NULL`),

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { DB, type Db } from '../../db/db.module.js';
-import { aiUsageLogs } from '../../db/schema/index.js';
+import { DB, type Db } from '@/db/db.module.js';
+import { aiUsageLogs } from '@/db/schema/index.js';
 
 @Injectable()
 export class AiUsageRepository {

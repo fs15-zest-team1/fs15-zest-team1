@@ -5,7 +5,7 @@ import { get as getHttps } from 'node:https';
 import { Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
-import { AppError, ErrorCode } from '../common/app-error.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
 
 const excluded = new BlockList();
 for (const [address, prefix] of [

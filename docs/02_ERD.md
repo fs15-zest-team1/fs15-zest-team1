@@ -138,6 +138,8 @@ erDiagram
         uuid id PK
         uuid user_id FK
         uuid external_job_id FK
+        uuid client_request_id
+        varchar client_request_hash
         varchar company_name
         varchar position_title
         enum role_category
@@ -346,6 +348,8 @@ erDiagram
 | :--- | :--- | :---: | :--- | :--- |
 | `id` | `uuid` | N | `PK` | 내 공고 ID |
 | `user_id` | `uuid` | N | `FK -> users.id ON DELETE RESTRICT`, Partial `INDEX(user_id, source_url) WHERE source_url IS NOT NULL AND deleted_at IS NULL` | 등록 사용자. URL 인덱스는 중복 안내용 비고유 인덱스이며 공개 원본의 유일성은 아래 제약으로 관리 |
+| `client_request_id` | `uuid` | Y | `UNIQUE(user_id, client_request_id)` | 직접 등록 요청 식별자. 삭제된 행도 키를 유지하고 공개 공고 담기와 기존 행은 NULL |
+| `client_request_hash` | `varchar(64)` | Y | - | 수정 후에도 동일 요청을 식별하는 최초 등록 입력의 SHA-256. 요청 키가 없는 행은 NULL |
 | `external_job_id` | `uuid` | Y | `FK -> external_job_postings.id ON DELETE SET NULL`, **Partial Unique**: `UNIQUE(user_id, external_job_id) WHERE external_job_id IS NOT NULL AND deleted_at IS NULL` | 공공 피드 담기 원본 참조 (지원 종료 상태도 삭제 전까지 유일성 적용) |
 | `company_name` / `position_title` | `varchar(150)` | N | - | 기업명 / 포지션명 |
 | `role_category` | `job_role_category` | N | `'DEV'` | 직무 분류 (`DEV`/`PM`/`DESIGN`/`DATA`/`QA`/`ETC`) |

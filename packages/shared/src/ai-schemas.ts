@@ -195,3 +195,10 @@ export const MockInterviewFeedbackReportSchema = z.object({
     }),
   ),
 });
+
+export const JOB_PARSE_MAX_CHARS = 15_000;
+
+export const JobPostingDraftSchema =
+  InterviewContextSnapshotSchema.shape.jobPosting.extend({
+    deadlineAt: z.iso.datetime({ offset: true }).nullable(),
+  });

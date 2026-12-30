@@ -12,17 +12,17 @@ import {
   notInArray,
   sql,
 } from 'drizzle-orm';
-import type { ApplicationTransaction } from '../application/application.repository.js';
-import { DB, type Db } from '../db/db.module.js';
+import type { ApplicationTransaction } from '@/application/application.repository.js';
+import { DB, type Db } from '@/db/db.module.js';
 import {
   applications,
   applicationSchedules,
   jobPostings,
-} from '../db/schema/index.js';
+} from '@/db/schema/index.js';
 import {
   APPLICATION_STATUSES,
   isClosedApplicationStatus,
-} from '../application/application-status.js';
+} from '@/application/application-status.js';
 
 export type ScheduleRow = typeof applicationSchedules.$inferSelect;
 export type ScheduleWithJob = ScheduleRow & {

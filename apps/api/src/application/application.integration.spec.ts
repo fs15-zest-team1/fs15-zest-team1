@@ -16,8 +16,8 @@ import {
   vi,
 } from 'vitest';
 import { testEnv } from '../../test/test-env.js';
-import type { Db } from '../db/db.module.js';
-import * as schema from '../db/schema/index.js';
+import type { Db } from '@/db/db.module.js';
+import * as schema from '@/db/schema/index.js';
 import type { ApplicationStatus } from './application-status.js';
 import type {
   ApplicationRepository,

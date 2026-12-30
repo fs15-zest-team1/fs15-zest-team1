@@ -1,7 +1,8 @@
 'use client';
 
-import { Sparkles, FileText } from 'lucide-react';
-import { exampleUrl, exampleText } from './mock-job';
+import Link from 'next/link';
+import { Sparkles } from 'lucide-react';
+import { JOB_PARSE_MAX_CHARS } from '@zest/shared';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -15,15 +16,15 @@ type Props = {
   onContinue: (text: string, sourceUrl?: string) => void;
   onManual: (text: string, url?: string) => void;
   parsing: boolean;
-  maxCharacters: number;
+  existing?: { url: string; id: string };
 };
 
 export function JobContentInput({
   extractText,
+  existing,
   onContinue,
   onManual,
   parsing,
-  maxCharacters,
 }: Props) {
   const [mode, setMode] = useState<'url' | 'paste'>('url');
   const [consent, setConsent] = useState(false);
@@ -36,9 +37,9 @@ export function JobContentInput({
   const fromUrl = mode === 'url';
   const sourceUrl = fromUrl ? url.trim() : includeUrl ? failedUrl : undefined;
   const body = fromUrl ? (preview?.text ?? '') : pasted;
-  const count = Array.from(body).length;
-  const overLimit = count > maxCharacters;
-  const limit = maxCharacters.toLocaleString('ko-KR');
+  const count = body.length;
+  const overLimit = count > JOB_PARSE_MAX_CHARS;
+  const limit = JOB_PARSE_MAX_CHARS.toLocaleString('ko-KR');
 
   async function extract() {
     if (busy || !url.trim()) return;
@@ -92,26 +93,6 @@ export function JobContentInput({
           수동 등록
         </Button>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-surface-page p-3 text-body-small text-content-secondary">
-        <span className="flex items-center gap-2">
-          <FileText size={17} />
-          예시 공고로 검수 과정을 확인할 수 있어요.
-        </span>
-        <Button
-          type="button"
-          size="compact"
-          variant="secondary"
-          disabled={busy || Boolean(fromUrl ? url : pasted)}
-          onClick={() => {
-            setFailedUrl(undefined);
-            setIncludeUrl(false);
-            if (fromUrl) setUrl(exampleUrl);
-            else setPasted(exampleText);
-          }}
-        >
-          예시 채우기
-        </Button>
-      </div>
       {!fromUrl && failedUrl && (
         <div className="space-y-3 wrap-anywhere" role="alert">
           <InlineFeedback
@@ -136,7 +117,7 @@ export function JobContentInput({
         >
           <FormField
             label="채용 공고 URL"
-            description="개발 모드에서는 예시 URL만 불러올 수 있어요. 실제 공고는 본문을 붙여넣어 주세요."
+            description="공개된 채용 공고 주소를 입력해 주세요. 불러오기가 어려우면 본문을 붙여넣을 수 있어요."
             required
           >
             <Input
@@ -144,7 +125,10 @@ export function JobContentInput({
               disabled={busy}
               value={url}
               placeholder="https://"
-              onChange={(event) => setUrl(event.target.value)}
+              onChange={(event) => {
+                setUrl(event.target.value);
+                setPreview(undefined);
+              }}
             />
           </FormField>
           <Button
@@ -182,8 +166,22 @@ export function JobContentInput({
               }}
             />
           </FormField>
+          {existing && existing.url === sourceUrl && (
+            <InlineFeedback
+              variant="warning"
+              title="같은 URL의 공고가 있어요. 검수 후 새로 등록할 수 있습니다."
+              actions={
+                <Link
+                  className="text-label underline"
+                  href={`/applications/${existing.id}`}
+                >
+                  기존 지원 건 보기
+                </Link>
+              }
+            />
+          )}
           <Checkbox
-            label="공고 본문 AI 분석에 동의합니다 (모의 분석)"
+            label="이번 공고 본문을 외부 AI에 보내 분석하는 데 동의합니다. 개인정보는 미리 지워 주세요."
             checked={consent}
             onChange={(e) => setConsent(e.target.checked)}
           />

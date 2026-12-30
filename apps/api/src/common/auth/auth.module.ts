@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
-import { env } from '../../env.js';
+import { env } from '@/env.js';
 import { AuthGuard } from './auth.guard.js';
 
 @Module({
