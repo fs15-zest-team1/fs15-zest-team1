@@ -21,6 +21,10 @@ type Documents = {
     "\n  query GetJob($appId: ID!) {\n    application(id: $appId) {\n      id\n      isClosed\n      jobPosting {\n        id\n        companyName\n        positionTitle\n        roleCategory\n        sourceUrl\n        rawContent\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n        deadlineAt\n      }\n    }\n  }\n": typeof types.GetJobDocument,
     "\n  mutation DeleteJob($id: ID!) {\n    deleteJobPosting(id: $id)\n  }\n": typeof types.DeleteJobDocument,
     "\n  mutation UpdateJob($id: ID!, $input: UpdateJobPostingInput!) {\n    updateJobPosting(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateJobDocument,
+    "\n  fragment PublicCardFields on PublicJobPosting {\n    id\n    title\n    companyName\n    roleCategory\n    employmentType\n    location\n    deadlineAt\n  }\n": typeof types.PublicCardFieldsFragmentDoc,
+    "\n  query PublicJobs($filter: PublicJobPostingFilterInput!) {\n    publicJobPostings(filter: $filter) {\n      items {\n        ...PublicCardFields\n      }\n      nextCursor\n      hasNextPage\n    }\n  }\n": typeof types.PublicJobsDocument,
+    "\n  mutation ImportPublicJob($id: ID!) {\n    importPublicJobPosting(externalJobId: $id) {\n      id\n    }\n  }\n": typeof types.ImportPublicJobDocument,
+    "\n  query PublicJobDetail($id: ID!) {\n    publicJobPosting(id: $id) {\n      ...PublicCardFields\n      originalUrl\n      summaryText\n      importedApplicationId\n    }\n  }\n": typeof types.PublicJobDetailDocument,
     "\n  mutation GrantAiConsent($version: String!) {\n    grantAiConsent(version: $version) {\n      id\n    }\n  }\n": typeof types.GrantAiConsentDocument,
     "\n  query Me {\n    me {\n      id\n      email\n      nickname\n      preferredCategory\n      githubUsername\n      aiConsentAt\n      hasValidAiConsent\n      oauthAccount {\n        provider\n        providerUsername\n      }\n    }\n  }\n": typeof types.MeDocument,
     "\n  mutation UpdateProfile($input: UpdateProfileInput!) {\n    updateProfile(input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateProfileDocument,
@@ -69,6 +73,10 @@ const documents: Documents = {
     "\n  query GetJob($appId: ID!) {\n    application(id: $appId) {\n      id\n      isClosed\n      jobPosting {\n        id\n        companyName\n        positionTitle\n        roleCategory\n        sourceUrl\n        rawContent\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n        deadlineAt\n      }\n    }\n  }\n": types.GetJobDocument,
     "\n  mutation DeleteJob($id: ID!) {\n    deleteJobPosting(id: $id)\n  }\n": types.DeleteJobDocument,
     "\n  mutation UpdateJob($id: ID!, $input: UpdateJobPostingInput!) {\n    updateJobPosting(id: $id, input: $input) {\n      id\n    }\n  }\n": types.UpdateJobDocument,
+    "\n  fragment PublicCardFields on PublicJobPosting {\n    id\n    title\n    companyName\n    roleCategory\n    employmentType\n    location\n    deadlineAt\n  }\n": types.PublicCardFieldsFragmentDoc,
+    "\n  query PublicJobs($filter: PublicJobPostingFilterInput!) {\n    publicJobPostings(filter: $filter) {\n      items {\n        ...PublicCardFields\n      }\n      nextCursor\n      hasNextPage\n    }\n  }\n": types.PublicJobsDocument,
+    "\n  mutation ImportPublicJob($id: ID!) {\n    importPublicJobPosting(externalJobId: $id) {\n      id\n    }\n  }\n": types.ImportPublicJobDocument,
+    "\n  query PublicJobDetail($id: ID!) {\n    publicJobPosting(id: $id) {\n      ...PublicCardFields\n      originalUrl\n      summaryText\n      importedApplicationId\n    }\n  }\n": types.PublicJobDetailDocument,
     "\n  mutation GrantAiConsent($version: String!) {\n    grantAiConsent(version: $version) {\n      id\n    }\n  }\n": types.GrantAiConsentDocument,
     "\n  query Me {\n    me {\n      id\n      email\n      nickname\n      preferredCategory\n      githubUsername\n      aiConsentAt\n      hasValidAiConsent\n      oauthAccount {\n        provider\n        providerUsername\n      }\n    }\n  }\n": types.MeDocument,
     "\n  mutation UpdateProfile($input: UpdateProfileInput!) {\n    updateProfile(input: $input) {\n      id\n    }\n  }\n": types.UpdateProfileDocument,
@@ -152,6 +160,22 @@ export function graphql(source: "\n  mutation DeleteJob($id: ID!) {\n    deleteJ
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation UpdateJob($id: ID!, $input: UpdateJobPostingInput!) {\n    updateJobPosting(id: $id, input: $input) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateJob($id: ID!, $input: UpdateJobPostingInput!) {\n    updateJobPosting(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment PublicCardFields on PublicJobPosting {\n    id\n    title\n    companyName\n    roleCategory\n    employmentType\n    location\n    deadlineAt\n  }\n"): (typeof documents)["\n  fragment PublicCardFields on PublicJobPosting {\n    id\n    title\n    companyName\n    roleCategory\n    employmentType\n    location\n    deadlineAt\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query PublicJobs($filter: PublicJobPostingFilterInput!) {\n    publicJobPostings(filter: $filter) {\n      items {\n        ...PublicCardFields\n      }\n      nextCursor\n      hasNextPage\n    }\n  }\n"): (typeof documents)["\n  query PublicJobs($filter: PublicJobPostingFilterInput!) {\n    publicJobPostings(filter: $filter) {\n      items {\n        ...PublicCardFields\n      }\n      nextCursor\n      hasNextPage\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ImportPublicJob($id: ID!) {\n    importPublicJobPosting(externalJobId: $id) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation ImportPublicJob($id: ID!) {\n    importPublicJobPosting(externalJobId: $id) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query PublicJobDetail($id: ID!) {\n    publicJobPosting(id: $id) {\n      ...PublicCardFields\n      originalUrl\n      summaryText\n      importedApplicationId\n    }\n  }\n"): (typeof documents)["\n  query PublicJobDetail($id: ID!) {\n    publicJobPosting(id: $id) {\n      ...PublicCardFields\n      originalUrl\n      summaryText\n      importedApplicationId\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
