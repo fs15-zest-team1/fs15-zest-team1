@@ -165,6 +165,44 @@ test('공개 목록에서 더 보기·직군 선택·검색을 하면 커서를 
   await expect(page.getByText('채용 공고 1')).toBeVisible();
 });
 
+test('회원 확인이 늦어도 직군과 적용한 검색어, 입력 중인 내용을 모두 유지한다', async ({
+  page,
+}) => {
+  const state = await setup(page, true);
+  const viewer = Promise.withResolvers<void>();
+  await page.route('**/graphql', async (route) => {
+    if (route.request().postData()?.includes('query JobViewer')) {
+      await viewer.promise;
+    }
+    return route.fallback();
+  });
+  await page.goto('/jobs');
+  const role = page.getByRole('combobox', { name: '직군' });
+  const search = page.getByRole('searchbox');
+  try {
+    await role.click();
+    await page.getByRole('option', { name: '개발' }).click();
+    await search.fill('회사 1');
+    await search.press('Enter');
+    await expect(page.getByText('조건에 맞는 공고가 없어요.')).toBeVisible();
+    await search.fill('회사 0');
+  } finally {
+    viewer.resolve();
+  }
+  await expect(
+    page.getByRole('link', { name: '지원함', exact: true }),
+  ).toBeVisible();
+  await expect(search).toHaveValue('회사 0');
+  await expect(role).toHaveText(/개발/);
+  await expect(page.getByText('조건에 맞는 공고가 없어요.')).toBeVisible();
+  expect(state.filters.at(-1)).toMatchObject({
+    query: '회사 1',
+    roleCategory: 'DEV',
+  });
+  await search.press('Enter');
+  await expect(page.getByText('채용 공고 0')).toBeVisible();
+});
+
 test('미리보기 오류를 재시도하고 모집 중인 공고가 없어도 전체 보기 링크를 유지한다', async ({
   page,
 }) => {

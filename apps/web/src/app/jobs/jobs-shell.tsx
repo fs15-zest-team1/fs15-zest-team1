@@ -1,6 +1,12 @@
 'use client';
 
-import { createContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -16,7 +22,34 @@ import { JobViewer } from '../applications/new/job-operations';
 
 export const CanImportJob = createContext(false);
 
+function useSearchFields() {
+  const [text, setText] = useState('');
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('all');
+  return { text, setText, query, setQuery, category, setCategory };
+}
+
+const JobSearchContext = createContext<ReturnType<
+  typeof useSearchFields
+> | null>(null);
+
+export function useJobSearch() {
+  const search = useContext(JobSearchContext);
+  if (!search) throw new Error('공고 검색은 JobsShell 안에서 사용해 주세요.');
+  return search;
+}
+
+// 회원 확인 후 레이아웃이 교체돼도 입력 중인 문구와 적용된 검색 조건을 유지한다.
 export function JobsShell({ children }: { children: ReactNode }) {
+  const search = useSearchFields();
+  return (
+    <JobSearchContext value={search}>
+      <ViewerShell>{children}</ViewerShell>
+    </JobSearchContext>
+  );
+}
+
+function ViewerShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const status = useSessionStatus();
   const [failed, setFailed] = useState(false);

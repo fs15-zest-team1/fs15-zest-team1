@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/select';
 import { PageHeader } from '@/components/layout/page-header';
 import { JobRoleCategorySchema } from '@zest/shared';
 import { roles } from '../applications/new/job-draft';
+import { useJobSearch } from './jobs-shell';
 import { PublicJobCards } from './public-job-cards';
 
 const options = [
@@ -16,8 +17,8 @@ const options = [
 ];
 export default function Page() {
   const search = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('all');
+  const { text, setText, query, setQuery, category, setCategory } =
+    useJobSearch();
   const role = JobRoleCategorySchema.safeParse(category);
   return (
     <div className="mx-auto max-w-6xl space-y-6 text-content-primary">
@@ -30,9 +31,7 @@ export default function Page() {
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
-          setQuery(
-            String(new FormData(event.currentTarget).get('query') ?? '').trim(),
-          );
+          setQuery(text.trim());
         }}
       >
         <div className="w-full sm:w-40">
@@ -51,7 +50,9 @@ export default function Page() {
             type="search"
             name="query"
             placeholder="회사명 또는 공고명"
+            value={text}
             onChange={(event) => {
+              setText(event.target.value);
               if (!event.target.value) setQuery('');
             }}
           />
@@ -65,12 +66,10 @@ export default function Page() {
         role={role.success ? role.data : undefined}
         limit={20}
         onReset={() => {
+          setText('');
           setQuery('');
           setCategory('all');
-          if (search.current) {
-            search.current.value = '';
-            search.current.focus();
-          }
+          search.current?.focus();
         }}
       />
     </div>
