@@ -96,6 +96,9 @@ describe('공고 응답 처리', () => {
     options.lookup('jobs.example', {}, done);
     expect(done).toHaveBeenCalledWith(null, '1.1.1.1', 4);
     expect(options.agent).toBe(false);
+    expect(options.headers['User-Agent']).toBe(
+      'Mozilla/5.0 (compatible; Zest/1.0)',
+    );
   });
   it('리다이렉트 응답을 직접 따라가지 않는다', async () => {
     const stream = mockResponse(302, { location: '/next' }, '');
