@@ -131,6 +131,7 @@ export function SpecsListView() {
         document: CertificationsQuery,
         signal,
       }),
+    refetchOnMount: 'always',
   });
 
   const certifications =

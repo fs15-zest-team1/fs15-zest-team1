@@ -217,9 +217,9 @@ export function DateField({
             event.preventDefault();
             focusPanelControl();
           }}
-          className="pointer-events-auto z-[60] flex max-h-[var(--radix-popover-content-available-height)] w-[344px] flex-col items-center gap-4 overflow-y-auto rounded-card border border-line-subtle bg-surface-default p-4 shadow-lg"
+          className="pointer-events-auto z-[60] flex max-h-[var(--radix-popover-content-available-height)] w-[min(344px,calc(100vw-16px))] flex-col items-center gap-4 overflow-y-auto rounded-card border border-line-subtle bg-surface-default p-4 shadow-lg"
         >
-          <div className="flex h-10 w-[308px] items-center gap-2">
+          <div className="flex h-10 w-full max-w-[308px] items-center gap-2">
             {view === 'year' ? (
               <p className="min-w-0 flex-1 text-heading-2">{title}</p>
             ) : (
@@ -252,7 +252,7 @@ export function DateField({
             </div>
           </div>
           {view === 'day' ? (
-            <div className="w-[308px]">
+            <div className="w-full max-w-[308px]">
               <div className="grid grid-cols-7 text-center text-caption text-content-secondary">
                 {WEEKDAYS.map((day) => (
                   <span
@@ -283,7 +283,7 @@ export function DateField({
                         handleOpenChange(false);
                       }}
                       className={cn(
-                        'flex size-11 items-center justify-center border-r border-b border-line-subtle',
+                        'flex aspect-square w-full items-center justify-center border-r border-b border-line-subtle',
                         isSelected && 'bg-selection-subtle',
                         !isSelected && 'hover:bg-surface-muted',
                       )}
@@ -310,7 +310,7 @@ export function DateField({
             </div>
           ) : null}
           {view === 'month' ? (
-            <div className="grid w-[308px] grid-cols-3 gap-x-1 gap-y-2">
+            <div className="grid w-full max-w-[308px] grid-cols-3 gap-x-1 gap-y-2">
               {MONTHS.map((monthNumber) => {
                 const isCurrent = monthNumber === month + 1;
                 return (
@@ -336,7 +336,7 @@ export function DateField({
             </div>
           ) : null}
           {view === 'year' ? (
-            <div className="grid w-[308px] grid-cols-3 gap-x-1 gap-y-2">
+            <div className="grid w-full max-w-[308px] grid-cols-3 gap-x-1 gap-y-2">
               {years.map((yearNumber) => {
                 const isCurrent = yearNumber === year;
                 return (
@@ -360,6 +360,18 @@ export function DateField({
                 );
               })}
             </div>
+          ) : null}
+          {value ? (
+            <button
+              type="button"
+              className="flex h-10 w-full max-w-[308px] items-center justify-center text-label text-content-primary"
+              onClick={() => {
+                onChange(null);
+                handleOpenChange(false);
+              }}
+            >
+              선택 해제
+            </button>
           ) : null}
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>

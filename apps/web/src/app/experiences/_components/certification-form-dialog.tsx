@@ -37,6 +37,8 @@ export function CertificationFormDialog({
 }) {
   const formId = useId();
   const [open, setOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const busy = pending || submitting;
   const [draft, setDraft] = useState<CertificationDraft>(
     certification
       ? certificationToDraft(certification)
@@ -86,6 +88,7 @@ export function CertificationFormDialog({
     setSubmitError(null);
     if (nextNameError || nextExpiresError) return;
 
+    setSubmitting(true);
     try {
       await onSubmit(draft);
       setOpen(false);
@@ -107,6 +110,8 @@ export function CertificationFormDialog({
       } else if (Object.keys(fields).length === 0) {
         setSubmitError(failureMessage(error));
       }
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -114,10 +119,10 @@ export function CertificationFormDialog({
     <Dialog
       trigger={trigger}
       open={open}
-      dismissOnEscape={!pending}
-      dismissOnOutside={!pending}
+      dismissOnEscape={!busy}
+      dismissOnOutside={!busy}
       onOpenChange={(next) => {
-        if (!next && pending) return;
+        if (!next && busy) return;
         setOpen(next);
         if (next) reset();
       }}
@@ -126,11 +131,11 @@ export function CertificationFormDialog({
       actions={
         <>
           <DialogClose asChild>
-            <Button variant="secondary" disabled={pending}>
+            <Button variant="secondary" disabled={busy}>
               취소
             </Button>
           </DialogClose>
-          <Button type="submit" form={formId} loading={pending}>
+          <Button type="submit" form={formId} loading={busy}>
             저장
           </Button>
         </>
@@ -144,7 +149,7 @@ export function CertificationFormDialog({
         <FormField label="시험·자격명" required error={nameError}>
           <Input
             value={draft.name}
-            disabled={pending}
+            disabled={busy}
             invalid={Boolean(nameError)}
             placeholder="시험·자격명을 입력해 주세요"
             onChange={(event) => {
@@ -157,7 +162,7 @@ export function CertificationFormDialog({
         <FormField label="발급 기관 (선택)" error={issuerError}>
           <Input
             value={draft.issuer}
-            disabled={pending}
+            disabled={busy}
             invalid={Boolean(issuerError)}
             placeholder="발급 기관을 입력해 주세요"
             onChange={(event) => {
@@ -173,7 +178,7 @@ export function CertificationFormDialog({
         <FormField label="등급·점수 (선택)" error={scoreOrGradeError}>
           <Input
             value={draft.scoreOrGrade}
-            disabled={pending}
+            disabled={busy}
             invalid={Boolean(scoreOrGradeError)}
             placeholder="등급 또는 점수를 입력해 주세요"
             onChange={(event) => {
@@ -190,7 +195,7 @@ export function CertificationFormDialog({
           <FormField label="취득일 (선택)" error={acquiredError}>
             <DateField
               value={draft.acquiredAt}
-              disabled={pending}
+              disabled={busy}
               invalid={Boolean(acquiredError)}
               onChange={(acquiredAt) => {
                 setDraft((current) => ({ ...current, acquiredAt }));
@@ -203,7 +208,7 @@ export function CertificationFormDialog({
           <FormField label="만료일 (선택)" error={expiresError}>
             <DateField
               value={draft.expiresAt}
-              disabled={pending}
+              disabled={busy}
               invalid={Boolean(expiresError)}
               onChange={(expiresAt) => {
                 setDraft((current) => ({ ...current, expiresAt }));

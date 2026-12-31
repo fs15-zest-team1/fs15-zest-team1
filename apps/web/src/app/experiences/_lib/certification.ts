@@ -76,22 +76,55 @@ export function expiryDateLabel(certification: Certification): string {
   return formatDate(certification.expiresAt);
 }
 
-export function expiryRemainingLabel(certification: Certification): {
+/** 01_SPEC 4.2: 오늘 포함 30일 이내를 만료 임박으로 본다. */
+const CERTIFICATION_EXPIRING_SOON_DAYS = 30;
+
+export function kstTodayKey(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
+export function certificationExpiryView(
+  expiresAt: string | null,
+  now = new Date(),
+): { daysUntilExpiry: number | null; isExpiringSoon: boolean } {
+  if (!expiresAt) {
+    return { daysUntilExpiry: null, isExpiringSoon: false };
+  }
+  const daysUntilExpiry =
+    (Date.parse(expiresAt) - Date.parse(kstTodayKey(now))) / 86_400_000;
+  return {
+    daysUntilExpiry,
+    isExpiringSoon:
+      daysUntilExpiry >= 0 &&
+      daysUntilExpiry <= CERTIFICATION_EXPIRING_SOON_DAYS,
+  };
+}
+
+export function expiryRemainingLabel(
+  certification: Certification,
+  now = new Date(),
+): {
   text: string;
   emphasize: boolean;
 } {
-  if (certification.daysUntilExpiry == null) {
+  const { daysUntilExpiry, isExpiringSoon } = certificationExpiryView(
+    certification.expiresAt,
+    now,
+  );
+  if (daysUntilExpiry == null) {
     return { text: '—', emphasize: false };
   }
-  if (certification.daysUntilExpiry < 0) {
+  if (daysUntilExpiry < 0) {
     return { text: '만료됨', emphasize: true };
   }
-  if (certification.isExpiringSoon) {
+  if (isExpiringSoon) {
     return {
-      text:
-        certification.daysUntilExpiry === 0
-          ? 'D-Day'
-          : `D-${certification.daysUntilExpiry}`,
+      text: daysUntilExpiry === 0 ? 'D-Day' : `D-${daysUntilExpiry}`,
       emphasize: true,
     };
   }
@@ -99,12 +132,5 @@ export function expiryRemainingLabel(certification: Certification): {
 }
 
 export function kstTodayLabel(now = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Seoul',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now);
-  const month = parts.find((part) => part.type === 'month')?.value ?? '';
-  const day = parts.find((part) => part.type === 'day')?.value ?? '';
-  return `${month}.${day}`;
+  return kstTodayKey(now).slice(5).replace('-', '.');
 }
