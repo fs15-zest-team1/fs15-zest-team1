@@ -5,6 +5,7 @@ import {
   isValidApplicationScheduleDates,
   startOfSeoulDay,
 } from '@/application/application-schedule-date.js';
+import { CertificationService } from '@/certification/certification.service.js';
 import { AppError, ErrorCode } from '@/common/app-error.js';
 import { DB, type Db } from '@/db/db.module.js';
 import {
@@ -42,6 +43,7 @@ export class ScheduleService {
     @Inject(DB) private readonly db: Db,
     private readonly repo: ScheduleRepository,
     private readonly applications: ApplicationService,
+    private readonly certifications: CertificationService,
   ) {}
 
   async getSchedules(
@@ -105,25 +107,35 @@ export class ScheduleService {
   }
 
   async getDashboardSummary(userId: string, now = new Date()) {
-    const [applicationStats, upcomingSchedules, undecidedSchedules] =
-      await Promise.all([
-        this.applications.getApplicationStats(userId),
-        this.repo.findOwned(userId, {
-          from: startOfSeoulDay(now),
-          dated: true,
-          undated: false,
-          completed: false,
-          closedApplications: UPCOMING_INCLUDES_CLOSED,
-          limit: UPCOMING_SCHEDULE_LIMIT,
-        }),
-        this.repo.findOwned(userId, {
-          dated: false,
-          undated: true,
-          completed: false,
-          closedApplications: true,
-        }),
-      ]);
-    return { applicationStats, upcomingSchedules, undecidedSchedules };
+    const [
+      applicationStats,
+      upcomingSchedules,
+      undecidedSchedules,
+      expiringCertifications,
+    ] = await Promise.all([
+      this.applications.getApplicationStats(userId),
+      this.repo.findOwned(userId, {
+        from: startOfSeoulDay(now),
+        dated: true,
+        undated: false,
+        completed: false,
+        closedApplications: UPCOMING_INCLUDES_CLOSED,
+        limit: UPCOMING_SCHEDULE_LIMIT,
+      }),
+      this.repo.findOwned(userId, {
+        dated: false,
+        undated: true,
+        completed: false,
+        closedApplications: true,
+      }),
+      this.certifications.getExpiringCertifications(userId),
+    ]);
+    return {
+      applicationStats,
+      upcomingSchedules,
+      undecidedSchedules,
+      expiringCertifications,
+    };
   }
 
   createSchedule(

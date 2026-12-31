@@ -166,6 +166,7 @@ input CreateScheduleInput {
 
 type DashboardSummary {
   applicationStats: ApplicationStats!
+  expiringCertifications: [Certification!]!
   undecidedSchedules: [ApplicationSchedule!]!
   upcomingSchedules: [ApplicationSchedule!]!
 }

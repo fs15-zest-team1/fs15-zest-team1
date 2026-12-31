@@ -38,6 +38,7 @@ const DASHBOARD = `
       applicationStats { totalCount activeCount closedCount }
       upcomingSchedules { title }
       undecidedSchedules { title }
+      expiringCertifications { name daysUntilExpiry }
     }
   }
 `;
@@ -253,7 +254,41 @@ describe.skipIf(!connectionString)('Schedule list and dashboard API', () => {
       applicationStats: { totalCount: 2, activeCount: 1, closedCount: 1 },
       upcomingSchedules: [{ title: 'today' }, { title: 'd2' }, { title: 'd3' }],
       undecidedSchedules: [{ title: 'undecided' }],
+      // 스펙이 없어도 전형 일정 요약은 그대로 나온다.
+      expiringCertifications: [],
     });
+  });
+
+  it('adds only own certifications that expire within 30 days', async () => {
+    const seed = (name: string, days: number | null, userId = ownerId) =>
+      db.insert(schema.certifications).values({
+        userId,
+        name,
+        expiresAt:
+          days === null
+            ? null
+            : new Date(
+                startOfSeoulDay(new Date()).getTime() +
+                  9 * 60 * 60 * 1000 +
+                  days * DAY,
+              )
+                .toISOString()
+                .slice(0, 10),
+      });
+    await seed('d30', 30);
+    await seed('d31', 31);
+    await seed('today', 0);
+    await seed('expired', -1);
+    await seed('no expiry', null);
+    await seed('foreign', 1, strangerId);
+
+    const body = await gql(DASHBOARD);
+
+    expect(body.errors).toBeUndefined();
+    expect(body.data.dashboardSummary.expiringCertifications).toEqual([
+      { name: 'today', daysUntilExpiry: 0 },
+      { name: 'd30', daysUntilExpiry: 30 },
+    ]);
   });
 
   it('rejects anonymous and admin access', async () => {
