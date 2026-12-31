@@ -75,7 +75,7 @@
 | `FORBIDDEN` | 역할 불일치(`ADMIN`의 개인 워크스페이스 접근, `USER`의 관리자 접근, 타인 리소스 접근) | 권한 없음 안내 및 역할별 홈(`/applications` 또는 `/admin/ai-logs`, `06_UI_FLOW.md` 1장) 리다이렉트 | 권한 안내 토스트 + 역할별 홈 리다이렉트 |
 | `NOT_FOUND` | 미존재 ID 또는 `deleted_at IS NOT NULL` 리소스, 삭제된 상위 지원 건에 연결된 리소스의 직접 조회·변경·AI 요청 | 목록 복귀 또는 빈 상태 안내 | 빈 상태(Empty State) / 목록 복귀 CTA |
 | `VALIDATION_ERROR` | Zod/DB `CHECK` 제약 위반(기간 역전, `scheduledAt` 없이 `endsAt` 단독 입력, 경험 0건 상태에서 갭 분석 요청 등) | `fieldErrors: Record<string, string>` 제공 → 필드별 인라인 오류 표시 | 필드별 인라인 오류 메시지 |
-| `CONFLICT` | 중복 제약 위반(동일 면접 턴 이중 제출 `409`, 중복 태그명, 이미 담아온 공개 공고, 이미 처리된 신고 재처리) | `existingId?: string` 포함 → 최신 상태 재조회. 동일 공개 공고 중복 담기의 `existingId`는 요청 사용자 소유의 삭제되지 않은 기존 `applications.id`를 의미하며, 유효한 기존 건 확인 시 반환하여 해당 지원 건으로 이동할 수 있도록 합니다(6장) | 안내 토스트 + 최신 상태 재조회 / 기존 건 이동 CTA |
+| `CONFLICT` | 중복 제약 위반(동일 면접 턴 이중 제출 `409`, 진행 중인 면접이 있는 지원 건에서 새 면접 시작, 중복 태그명, 이미 담아온 공개 공고, 이미 처리된 신고 재처리) | `existingId?: string` 포함 → 최신 상태 재조회. 동일 공개 공고 중복 담기의 `existingId`는 요청 사용자 소유의 삭제되지 않은 기존 `applications.id`를 의미하며, 유효한 기존 건 확인 시 반환하여 해당 지원 건으로 이동할 수 있도록 합니다(6장). 새 면접 시작의 `existingId`는 진행 중인 기존 면접 세션 ID입니다(6장 11번) | 안내 토스트 + 최신 상태 재조회 / 기존 건 이동 CTA |
 | `INVALID_STATE_TRANSITION` | 진행 단계 역행·동일 상태 전이 또는 허용되지 않는 전이 요청. 종료 직전 활성 상태 정정은 6장에서 허용하는 예외 | 변경 불가 사유 토스트 표시 + 보드 상태 롤백 | 불가 사유 토스트 + 보드/UI 상태 롤백 |
 | `APPLICATION_CLOSED` | `ACCEPTED` / `REJECTED` / `WITHDRAWN` 종료 상태에서 제한된 일반 변경·신규 분석·생성·면접 진행 요청(명시된 상태 정정 및 기존 면접 종료·중단·피드백 생성/실패 재시도 예외는 6장) | 종료 잠금 안내 배지 표시 | 종료 잠금 안내 배지 (읽기 전용 유지) |
 | `AI_CONSENT_REQUIRED` | `ai_consent_at IS NULL` 또는 약관 버전 불일치 상태에서 AI 기능 호출 | `requiredVersion: string` 제공 → 동의 모달 완료 후 원 요청 재실행 | 현재 URL 인라인 동의 모달 → 원 요청 재개 |
@@ -167,9 +167,9 @@ enum ScheduleType {
 }
 
 enum MockInterviewStatus {
-  IN_PROGRESS
-  COMPLETED
-  ABANDONED
+  IN_PROGRESS                      # 화면을 벗어나도 유지, 기한 없이 이어하기 가능
+  COMPLETED                        # 이어하기 불가
+  ABANDONED                        # 이어하기·피드백 생성 불가
 }
 
 enum InterviewMessageRole {
@@ -646,12 +646,26 @@ type RunJobGapAnalysisPayload {
 # 5. Domain 4 — Cover Letter & Fact Check (P0 / P1)
 # ============================================================================
 
+type CoverLetterExperienceSnapshot { # 경험을 연결하거나 AI 초안을 적용한 시점의 내용
+  title: String!
+  roleTitle: String
+  periodStart: Date
+  periodEnd: Date
+  isOngoing: Boolean!
+  toolsAndSkills: [String!]!
+  situation: String!
+  task: String!
+  action: String!
+  result: String!
+}
+
 type CoverLetterCitation {
-  citationNumber: Int!             # 단조 증가 불변 번호 (전면 재생성 시에만 1..N 재번호)
+  citationNumber: Int!             # 단조 증가 불변 번호 (전면 재생성 초안을 적용할 때에만 1..N 재번호)
   marker: String!                  # 예: "[출처: 경험1]"
   experienceId: ID!
   isExperienceDeleted: Boolean!    # true 시 UI에서 "[삭제된 경험]" 읽기 전용 표시
-  experience: Experience!          # Soft Delete된 경험도 읽기 전용 스냅샷처럼 조회 허용
+  experienceSnapshot: CoverLetterExperienceSnapshot! # 출처 대조 화면에 표시하는 작성 당시 내용
+  experience: Experience!          # "경험 상세 보기"용 최신 경험 (Soft Delete된 경험도 읽기 전용 조회 허용)
 }
 
 type FactCheckWarning { # P1
@@ -680,11 +694,11 @@ type CoverLetter {
   charLimit: Int!
   includeSpaces: Boolean!
   content: String!
-  charCountWithSpaces: Int!
-  charCountWithoutSpaces: Int!
+  charCountWithSpaces: Int!        # 출처 표시 제외, 줄바꿈은 1자 (6장 4번 글자 수 규칙)
+  charCountWithoutSpaces: Int!     # 출처 표시·공백·줄바꿈 제외
   nextCitationNumber: Int!
   isAiDraft: Boolean!
-  generationCount: Int!
+  generationCount: Int!            # AI 초안을 적용할 때 1 증가
   citedExperiences: [CoverLetterCitation!]!
   latestFactCheck: CoverLetterFactCheck # P1
   createdAt: DateTime!
@@ -699,6 +713,11 @@ input CreateCoverLetterInput {
   experienceIds: [ID!] = []
 }
 
+input CoverLetterCitationInput {
+  experienceId: ID!
+  citationNumber: Int!
+}
+
 input UpdateCoverLetterInput {
   questionText: String
   questionOrder: Int
@@ -706,10 +725,19 @@ input UpdateCoverLetterInput {
   includeSpaces: Boolean
   content: String
   isAiDraft: Boolean
+  citations: [CoverLetterCitationInput!] # 있으면 content와 함께 AI 초안 적용으로 처리 (6장 4번)
 }
 
-type GenerateCoverLetterDraftPayload {
-  coverLetter: CoverLetter!
+type CoverLetterDraftCitation {
+  experienceId: ID!
+  citationNumber: Int!
+  marker: String!                  # 예: "[출처: 경험1]"
+}
+
+type GenerateCoverLetterDraftPayload { # 생성 결과만 반환하고 저장하지 않음
+  coverLetterId: ID!
+  content: String!
+  citations: [CoverLetterDraftCitation!]!
   remainingAiQuota: Int!
 }
 
@@ -858,7 +886,7 @@ type SnapshotExperience {
 
 type InterviewContextSnapshot {
   jobPosting: SnapshotJobPosting!
-  gapAnalysis: SnapshotGapSummary          # 갭 분석 미실행 상태에서 시작 시 null
+  gapAnalysis: SnapshotGapSummary          # 갭 분석 미실행 또는 includeGapAnalysis: false로 시작 시 null
   coverLetters: [SnapshotCoverLetter!]!    # 자소서 미작성 상태에서 시작 시 []
   experiences: [SnapshotExperience!]!
 }
@@ -880,12 +908,10 @@ type MockInterviewMessage {
   createdAt: DateTime!
 }
 
-type StarEvaluationScores {
-  situation: Int!                  # 1 ~ 5 ([OPEN-05])
-  task: Int!                       # 1 ~ 5
-  action: Int!                     # 1 ~ 5
-  result: Int!                     # 1 ~ 5
-  overall: Float!                  # 1.0 ~ 5.0
+type InterviewFeedbackPoint {
+  title: String!
+  detail: String!
+  evidenceTurnNumber: Int!         # 사용자가 실제로 답변한 턴만 허용 (6장 11번)
 }
 
 type InterviewTurnFeedback {
@@ -904,10 +930,8 @@ type InterviewImprovementAction {
 }
 
 type MockInterviewFeedbackReport {
-  overallComment: String!
-  starScores: StarEvaluationScores!
-  strengths: [String!]!
-  improvements: [String!]!
+  strengths: [InterviewFeedbackPoint!]!
+  improvements: [InterviewFeedbackPoint!]!
   turnFeedbacks: [InterviewTurnFeedback!]!
   actionItems: [InterviewImprovementAction!]!
 }
@@ -920,7 +944,7 @@ type MockInterviewSession {
   currentTurn: Int!                # 완료된 질문-답변 사이클 수 (0..maxTurns)
   maxTurns: Int!                   # 1..7 (기본 7)
   canFinish: Boolean!              # CANDIDATE 메시지 수 >= 1 여부
-  needsReportRecovery: Boolean!    # COMPLETED, 리포트 없음, 생성 실패 확인, 진행 중인 생성 시도 없음일 때만 true (6장 11번)
+  needsReportRecovery: Boolean!    # COMPLETED, 리포트 없음, 생성 실패 또는 쿼터 부족 확인, 진행 중인 생성 시도 없음일 때만 true (6장 11번)
   contextSnapshot: InterviewContextSnapshot!
   feedbackReport: MockInterviewFeedbackReport
   messages: [MockInterviewMessage!]!
@@ -932,6 +956,7 @@ input StartMockInterviewInput {
   applicationId: ID!
   selectedExperienceIds: [ID!]!    # 최소 1개 이상 필수
   selectedCoverLetterIds: [ID!] = []
+  includeGapAnalysis: Boolean = true # false면 갭 분석 제외, true인데 결과가 없으면 오류 없이 무시
   interviewerPersona: JobRoleCategory # 미지정 시 연결 공고의 roleCategory 적용
   maxTurns: Int = 7                # 1..7 범위 검증
 }
@@ -952,7 +977,7 @@ type SubmitInterviewAnswerPayload {
 
 type FinishMockInterviewPayload {
   session: MockInterviewSession!
-  reportGenerated: Boolean!        # 리포트 LLM만 실패 시 COMPLETED는 유지되고 false 반환 가능
+  reportGenerated: Boolean!        # 리포트 LLM 실패 또는 쿼터 부족 시 COMPLETED는 유지되고 false 반환
   remainingAiQuota: Int!
 }
 
@@ -1223,7 +1248,7 @@ type Mutation {
   updateCoverLetter(id: ID!, input: UpdateCoverLetterInput!): CoverLetter! @requireUser
   updateCoverLetterExperiences(id: ID!, experienceIds: [ID!]!): CoverLetter! @requireUser
   deleteCoverLetter(id: ID!): Boolean! @requireUser
-  generateCoverLetterDraft(id: ID!, experienceIds: [ID!]!, isFullRegeneration: Boolean!): GenerateCoverLetterDraftPayload! @requireAiConsent # 비스트리밍 폴백/테스트용 (실시간은 SSE 사용)
+  generateCoverLetterDraft(id: ID!, experienceIds: [ID!]!, isFullRegeneration: Boolean!): GenerateCoverLetterDraftPayload! @requireAiConsent # 비스트리밍 폴백/테스트용, 저장하지 않음 (실시간은 SSE 사용)
   runCoverLetterFactCheck(id: ID!): RunCoverLetterFactCheckPayload! @requireAiConsent # P1
 
   # --- Application & Schedule (P0) ---
@@ -1280,13 +1305,15 @@ type Mutation {
   - 현재 `family_id` 전체 `revoked_at = now()` 폐기 + `zest_rt` 쿠키 삭제 → `204 No Content`.
 
 ### 4.2 자소서 초안 SSE 스트리밍 (`POST /api/stream/cover-letters/:id/draft`)
-- **가드 / 연결 관리**: `@requireAiConsent` + 2.1의 일반 변경·AI 실행용 검증(대상 자소서 및 상위 지원 건). 삭제된 지원 건(`404 NOT_FOUND`), 종료 지원 건(`403 APPLICATION_CLOSED`)의 신규 초안 생성·재생성은 스트림 개시·AI 호출·쿼터 차감 전에 차단합니다(4.5). 허용된 요청은 AI 쿼터 래퍼(`AiFeatureType = DRAFT`)를 통과합니다. NestJS Express 어댑터에서 클라이언트 연결 종료(`res.on('close')`, 응답 완료 전) 감지 시 업스트림 LLM 스트림을 중단(`AbortController`)하고 미완성 본문 저장을 방지합니다.
+- **가드 / 연결 관리**: `@requireAiConsent` + 2.1의 일반 변경·AI 실행용 검증(대상 자소서 및 상위 지원 건). 삭제된 지원 건(`404 NOT_FOUND`), 종료 지원 건(`403 APPLICATION_CLOSED`)의 신규 초안 생성·재생성은 스트림 개시·AI 호출·쿼터 차감 전에 차단합니다(4.5). 허용된 요청은 AI 쿼터 래퍼(`AiFeatureType = DRAFT`)를 통과합니다. NestJS Express 어댑터에서 클라이언트 연결 종료(`res.on('close')`, 응답 완료 전) 감지 시 업스트림 LLM 스트림을 중단(`AbortController`)합니다.
+- **저장 시점**: 첫 생성을 포함해 서버는 완성된 초안도 저장하지 않습니다. 사용자가 적용하면 `updateCoverLetter`에 `content`와 `citations`를 함께 보내 저장합니다(6장 4번).
+ 사용자가 중단하거나 오류로 끊긴 초안도 그때까지 받은 본문을 `event: meta`의 `citations`와 함께 보내 같은 방식으로 적용합니다.
 - **Request JSON**:
   ```json
   { "experienceIds": ["uuid-1", "uuid-2"], "isFullRegeneration": false }
   ```
 - **SSE 이벤트 프레임 순서**:
-  1. `event: meta` — 출처 번호 매핑 확정 정보 (`isFullRegeneration: true`일 때만 `1..N` 재할당, `false`는 기존 번호 유지 + 신규만 `next_citation_number` 발급)
+  1. `event: meta` — 초안에 사용한 출처 번호 매핑 (`isFullRegeneration: true`일 때만 `1..N` 재할당, `false`는 기존 번호 유지 + 신규는 현재 `next_citation_number`부터 부여). 번호는 초안을 적용할 때 저장
      ```json
      { "citations": [{ "experienceId": "uuid-1", "citationNumber": 1, "marker": "[출처: 경험1]" }] }
      ```
@@ -1294,11 +1321,11 @@ type Mutation {
      ```json
      { "delta": "백엔드 아키텍처를 설계하며 " }
      ```
-  3. `event: done` — DB 저장(`cover_letters.content`, `is_ai_draft = true`, `generation_count + 1`, `cover_letter_experiences`) 완료 후 최종 스냅샷
+  3. `event: done` — 생성이 끝난 초안 전문 (DB에는 저장하지 않음)
      ```json
-     { "coverLetterId": "uuid", "content": "...", "nextCitationNumber": 3, "generationCount": 1, "remainingAiQuota": 29 }
+     { "coverLetterId": "uuid", "content": "...", "remainingAiQuota": 29 }
      ```
-  4. `event: error` *(스트리밍 중 장애 발생 시)* — 서버는 미완성 본문으로 기존 DB `content`를 덮어쓰지 않고 쿼터를 복구하며, 클라이언트는 이미 수신한 `chunk` 버퍼를 에디터에 유지
+  4. `event: error` *(스트리밍 중 장애 발생 시)* — 서버는 기존 DB `content`를 변경하지 않고 쿼터를 복구하며, 클라이언트는 이미 수신한 `chunk` 버퍼를 에디터에 유지
      ```json
      { "code": "AI_UPSTREAM_ERROR", "message": "초안 생성이 중단되었습니다. 수신된 내용을 편집하거나 재시도할 수 있습니다." }
      ```
@@ -1364,6 +1391,7 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
 | `ToolsAndSkillsSchema` | `experiences.tools_and_skills` | P0 |
 | `ExperienceSourceMetadataSchema` | `experiences.source_metadata` | P0 |
 | `RadarAxisScoreSchema`, `RequirementCheckSchema`, `RecommendedExperienceItemSchema`, `JobGapAnalysisResultSchema` | `job_gap_analyses` (`radar_scores`, `requirement_checks`, `recommended_experiences`) | P0 |
+| `CoverLetterExperienceSnapshotSchema` | `cover_letter_experiences.experience_snapshot` | P0 |
 | `FactCheckWarningSchema` | `cover_letter_fact_checks.warnings` | P1 |
 | `InterviewContextSnapshotSchema` | `mock_interview_sessions.context_snapshot` | P0 |
 | `CitedContextSchema` | `mock_interview_messages.cited_context` | P0 |
@@ -1386,7 +1414,7 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
        AND (quota_reset_date < $todayKst OR daily_ai_quota_used < daily_ai_quota_limit)
      RETURNING daily_ai_quota_limit - daily_ai_quota_used AS remaining_quota, quota_reset_date;
      ```
-   - `0 rows` 반환 시 `AI_QUOTA_EXCEEDED` 발생.
+   - `0 rows` 반환 시 `AI_QUOTA_EXCEEDED` 발생. `finishMockInterview`는 예외로 오류 대신 11번의 규칙을 따릅니다.
    - 외부 LLM 실패(429·타임아웃·Zod 검증 실패) 시 **반드시 `WHERE id = $userId AND quota_reset_date = $chargedDate AND daily_ai_quota_used > 0` 조건으로 `-1` 복구** 후 `ai_usage_logs` 기록(`error_message` 내 사용자 원문·이메일·토큰 마스킹 필수).
    - 사용자가 연결을 끊어 스트리밍이 중단된 경우 쿼터를 복구하지 않으며, `ai_usage_logs`에는 `ERROR`와 `사용자 중단`으로 기록합니다.
 2. **`extractionToken` 서명 검증 (`createExperience`)**:
@@ -1406,9 +1434,12 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
    - 종료 상태 정정 시 `current_status`를 검증된 직전 활성 상태로 갱신하고 `closed_at = NULL`로 초기화합니다. 현재 종료 상태를 `from_status`, 복구된 활성 상태를 `to_status`로 하는 새 이력을 추가합니다. 기존 이력은 수정·삭제하지 않으며 상태·시각·이력의 변경 중 하나라도 실패하면 전체 롤백합니다. 정정 이후 기존 활성 상태의 기능별 제한 해제 및 갭 분석 최신성 재검증·면접 진행 조건은 이 장의 5·11번을 따릅니다.
    - `updateApplicationNotes`는 2.1 일반 변경 검증을 적용합니다.
    - `transitionApplicationStatus`가 `INTERNAL_SERVER_ERROR`를 반환하면 클라이언트는 미반영으로 단정하지 않고 `application`을 다시 조회합니다.
-4. **자소서 출처 번호 단조 증가 (`updateCoverLetterExperiences` / `generateCoverLetterDraft`)**:
+4. **자소서 초안 적용·출처 번호·글자 수 (`updateCoverLetter` / `updateCoverLetterExperiences` / `generateCoverLetterDraft`)**:
    - 부분 추가 시 기존 `(cover_letter_id, experience_id)`의 `citation_number`는 절대 변경하지 않으며, 신규 경험만 `UPDATE cover_letters SET next_citation_number = next_citation_number + $newCount WHERE id = $id RETURNING next_citation_number`로 원자적 번호 할당.
-   - `isFullRegeneration = true`일 때만 `cover_letter_experiences`를 `1..N`으로 재구성하고 `next_citation_number = N + 1`로 재설정. 재번호는 기존 출처 매핑을 `DELETE`한 뒤 `1..N`으로 `INSERT`하며, `UPDATE`로 재번호하지 않습니다.
+   - **초안 생성**: `generateCoverLetterDraft`와 4.2 SSE는 초안과 출처 번호 매핑만 반환하고 `cover_letters`·`cover_letter_experiences`를 변경하지 않습니다. `isFullRegeneration = true`일 때만 `1..N`으로 재번호합니다.
+   - **초안 적용 (`updateCoverLetter.citations`)**: `citations`가 있으면 한 트랜잭션에서 `content`를 저장하고 출처 매핑을 `citations`로 모두 교체합니다. 기존 매핑을 `DELETE`한 뒤 `INSERT`하며, `UPDATE`로 재번호하지 않습니다. 이때 `is_ai_draft = true`, `generation_count + 1`로 바꾸고, `next_citation_number`는 현재 값과 `citations`의 가장 큰 번호 + 1 중 큰 값으로 저장해 전면 재생성 후에도 줄이지 않습니다. 본인의 경험이 아니거나 본문의 출처 번호가 `citations`에 없으면 `VALIDATION_ERROR`를 반환합니다.
+   - **작성 당시 경험**: 경험을 연결하거나(`createCoverLetter` / `updateCoverLetterExperiences` / `createExperience`의 `connectCoverLetterId`) 초안을 적용할 때 그 시점의 경험 내용을 `experience_snapshot`에 저장합니다. `updateCoverLetterExperiences`는 새로 연결한 경험만 저장하고 기존 연결의 내용은 유지합니다.
+   - **글자 수**: `[출처: 경험N]` 표시는 세지 않습니다. 줄바꿈은 공백으로 보아 공백 포함이면 1자로 세고, 공백 제외면 세지 않습니다. 복사한 본문과 AI에 전달하는 목표 글자 수에도 같은 기준을 적용하며, 웹과 서버는 `packages/shared`의 같은 함수를 사용합니다.
    - **문항 순서 변경 (`updateCoverLetter.questionOrder`)**: `UNIQUE(application_id, question_order)` 충돌을 피하기 위해 한 트랜잭션에서 대상 문항들을 임시값으로 1차 `UPDATE`한 뒤 최종값으로 2차 `UPDATE`합니다. 임시값은 `CHECK (question_order >= 1)`을 지키도록 양수 오프셋(예: 현재 최대값 + 1000)을 사용합니다.
 5. **갭 분석 Stale 해시 (`analysis_input_hash`)**:
    - 분석 요청과 최신성 조회에 같은 해시 함수를 사용합니다. 입력은 `JSON.stringify({ experiences, expTags, certifications, jobPostingUpdatedAt })`의 UTF-8 바이트이며 SHA-256 결과를 소문자 16진수로 표현합니다.
@@ -1456,7 +1487,10 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
 11. **CL·INT 지원 상태별 접근 및 종료 상태 예외**:
     - `coverLetters` / `coverLetter`는 2.1 조회용 검증을 적용합니다. `createCoverLetter` / `updateCoverLetter` / `updateCoverLetterExperiences` / `deleteCoverLetter` / `generateCoverLetterDraft`(비스트리밍)와 4.2 SSE에는 2.1 일반 변경·AI 실행용 검증을 적용합니다. `runCoverLetterFactCheck`(P1)는 삭제된 지원 건을 차단하고 종료 상태 신규 실행 여부는 `OPEN-11`에서 결정합니다. 저장된 점검 결과는 자소서 조회 규칙을 적용합니다.
     - `mockInterviewSessions` / `mockInterviewSession`은 2.1 조회용 검증을 적용합니다. `startMockInterview` / `submitInterviewAnswer` / `retryInterviewQuestion` 및 4.3 SSE는 2.1 일반 변경·AI 실행용 검증을 적용하며, 기존 세션 진행·재시도에는 `IN_PROGRESS` 조건도 충족해야 합니다.
-    - `finishMockInterview`는 종료 상태에서도 기존 `IN_PROGRESS` 세션에 `CANDIDATE` 답변이 1건 이상 존재할 때 허용하며 세션 `COMPLETED` 상태를 커밋한 뒤 리포트를 생성합니다. 리포트 생성 실패 시에도 세션 완료 상태를 유지합니다. `abandonMockInterview`는 활성·종료 지원 건의 기존 `IN_PROGRESS` 세션을 `ABANDONED`로 변경하며 AI 쿼터를 차감하지 않습니다. `finishMockInterview` / `regenerateMockInterviewReport` / `abandonMockInterview`는 모두 2.1의 종료 상태 예외 검증을 적용하고 삭제된 지원 건에는 허용하지 않습니다.
-    - **리포트 복구 판정**: `needsReportRecovery`는 `COMPLETED` 세션에서 `feedbackReport == null`이고 리포트 생성 실패가 확인되었으며 진행 중인 생성 시도가 없을 때만 `true`를 반환합니다. 최초 생성 및 재시도 진행 중에는 `feedbackReport == null`이어도 `false`를 반환하고 생성 성공 후에도 `false`를 반환합니다. `regenerateMockInterviewReport`는 이 복구 조건을 실제 실행 시점에 서버에서 재검증하며 조건이 충족된 실패 리포트에만 허용합니다.
+    - **면접 시작 및 이어하기**: `startMockInterview`는 해당 지원 건에 `IN_PROGRESS` 세션이 있으면 쿼터 차감 전에 `CONFLICT`와 `existingId`(기존 세션 ID)를 반환합니다. 동시 요청은 DB 부분 UNIQUE(`uq_in_progress_mock_interview`)로 최종 차단하고 같은 오류를 반환합니다.  이때 `CONFLICT`를 받은 요청이 차감한 AI 쿼터는 복구합니다. 세션은 첫 질문 생성에 성공했을 때만 저장합니다. `IN_PROGRESS` 세션은 `mockInterviewSession` 조회 결과로 화면을 복원해 기한 없이 이어서 진행합니다.
+    - **갭 분석 사용 여부**: `includeGapAnalysis: false`이면 갭 분석을 `context_snapshot`과 AI 입력에 넣지 않습니다. `true`인데 결과가 없으면 오류 없이 `null`로 저장합니다.
+    - `finishMockInterview`는 종료 상태에서도 기존 `IN_PROGRESS` 세션에 `CANDIDATE` 답변이 1건 이상 존재할 때 허용하며 세션 `COMPLETED` 상태를 커밋한 뒤 쿼터를 확인하고 리포트를 생성합니다. 쿼터가 없으면 오류 대신 `reportGenerated: false`와 `needsReportRecovery: true`로 응답합니다. 리포트 생성 실패 시에도 세션 완료 상태를 유지합니다. `abandonMockInterview`는 활성·종료 지원 건의 기존 `IN_PROGRESS` 세션을 `ABANDONED`로 변경하며 AI 쿼터를 차감하지 않습니다. `finishMockInterview` / `regenerateMockInterviewReport` / `abandonMockInterview`는 모두 2.1의 종료 상태 예외 검증을 적용하고 삭제된 지원 건에는 허용하지 않습니다.
+    - **피드백 근거 답변**: `strengths`·`improvements`의 `evidenceTurnNumber`는 같은 세션에서 사용자가 실제로 답변한 턴이어야 합니다. 아니면 AI 응답 검증 실패로 보고 쿼터 복구와 리포트 재생성 규칙을 적용합니다.
+    - **리포트 복구 판정**: `needsReportRecovery`는 `COMPLETED` 세션에서 `feedbackReport == null`이고 리포트 생성 실패 또는 쿼터 부족으로 생성하지 못한 것이 확인되었으며 진행 중인 생성 시도가 없을 때만 `true`를 반환합니다. 최초 생성 및 재시도 진행 중에는 `feedbackReport == null`이어도 `false`를 반환하고 생성 성공 후에도 `false`를 반환합니다. `regenerateMockInterviewReport`는 이 복구 조건을 실제 실행 시점에 서버에서 재검증하며 조건이 충족된 세션에만 허용합니다.
     - **중복 생성 방지**: 동일 세션의 최초 리포트 생성과 실패 재시도는 진행 중인 생성 시도가 최대 하나임을 보장해야 하며 세션의 `COMPLETED` 상태 커밋 시점부터 최초 생성 진행 여부를 일관되게 판정해야 합니다. 생성 가능 여부 및 진행 중인 시도 유무를 검증하고 생성 실행 권한을 원자적으로 확보한 후 AI 쿼터 차감·LLM 호출을 수행합니다. 생성 진행 중 요청, 동시 재시도 중 실행 권한을 확보하지 못한 요청 및 이미 성공한 리포트의 재시도는 추가 AI 호출·쿼터 차감·리포트 덮어쓰기 전에 차단합니다. 정상 생성·실패 재시도에는 기존 동의·쿼터 및 실패 복구 규칙을 적용하며, 생성 상태 저장 구조·동시성 제어·중단된 생성 작업 복구 방식은 `OPEN-20`에서 결정합니다.
     - 지원 상태 전이 자체는 기존 면접 세션 상태를 변경하지 않습니다. 활성 상태 정정 이후 기존 `IN_PROGRESS` 세션은 기존 진행 경로에서 재개 가능하며, `COMPLETED`·`ABANDONED` 세션은 재개할 수 없습니다. 정정 자체로 AI 호출이나 신규 자소서·면접 세션을 생성하지 않습니다.
