@@ -12,6 +12,16 @@ type MonthEntry = Pick<
   suffix?: string;
 };
 
+/** 전형 일정과 스펙 만료를 나눠 센다. 0인 쪽은 뺀다. */
+export function countLabel(schedules: number, expiries: number) {
+  return [
+    (schedules || !expiries) && `일정 ${schedules}개`,
+    expiries && `스펙 만료 ${expiries}개`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
 export type MonthGridProps = {
   monthKey: string;
   todayKey: string;
@@ -59,6 +69,7 @@ export function MonthGrid({
               const outside = !dateKey.startsWith(monthKey);
               const selected = dateKey === selectedKey;
               const today = dateKey === todayKey;
+              const expiries = items.filter((item) => item.suffix).length;
               return (
                 <td
                   key={dateKey}
@@ -74,7 +85,7 @@ export function MonthGrid({
                     aria-current={today ? 'date' : undefined}
                     aria-label={`${cellMonth}월 ${cellDay}일${
                       items.length
-                        ? `, 일정 ${items.length}개: ${items
+                        ? `, ${countLabel(items.length - expiries, expiries)}: ${items
                             .map((item) =>
                               item.suffix
                                 ? `${item.title} ${item.suffix}`

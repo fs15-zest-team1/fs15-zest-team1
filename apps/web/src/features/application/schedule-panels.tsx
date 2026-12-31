@@ -7,6 +7,7 @@ import {
   formatKstTime,
   weekdayOf,
 } from './date';
+import { countLabel } from './month-grid';
 import { ScheduleExportDialog } from './schedule-export-dialog';
 import { type DatedSchedule, formatDDay } from './schedule-selectors';
 import type { ExpiringCertification, ScheduleData } from './types';
@@ -202,8 +203,8 @@ export function DaySchedules({
       className="space-y-2 rounded-card border border-line p-3"
     >
       <h2 id="day-schedules" className="text-label">
-        {month}월 {day}일 {weekdayOf(dateKey)}요일 · 일정{' '}
-        {schedules.length + certifications.length}개
+        {month}월 {day}일 {weekdayOf(dateKey)}요일 ·{' '}
+        {countLabel(schedules.length, certifications.length)}
       </h2>
       <ul className="grid gap-2 sm:grid-cols-2">
         {schedules.map((schedule) => (

@@ -99,7 +99,13 @@ const certification = (id: string, name: string, expiresAt: string) => ({
 
 test('만료 예정 스펙을 D-day와 날짜 칸에 표시', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2027-01-05T09:00:00+09:00'));
-  await respond(page, noSchedules, () =>
+  const sameDay = {
+    data: {
+      schedules: [schedule('1', '직무 면접', '2027-01-15T14:00:00+09:00')],
+      applications: [{ __typename: 'Application', id: '1', isClosed: false }],
+    },
+  };
+  await respond(page, sameDay, () =>
     summary([
       // 자정 전에 받은 어제 만료분은 표시하지 않는다.
       certification('1', 'OPIc', '2027-01-04'),
@@ -119,13 +125,19 @@ test('만료 예정 스펙을 D-day와 날짜 칸에 표시', async ({ page }) =
   await expect(
     expiring.getByRole('link', { name: '내 스펙 보기' }).first(),
   ).toHaveAttribute('href', '/experiences?tab=specs');
-  await expect(page.getByText('다가오는 일정이 없어요.')).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: '다가오는 일정' }),
+  ).toContainText('직무 면접');
 
   await page
-    .getByRole('button', { name: '1월 15일, 일정 1개: SQLD 만료' })
+    .getByRole('button', {
+      name: '1월 15일, 일정 1개, 스펙 만료 1개: 직무 면접, SQLD 만료',
+    })
     .click();
   await expect(
-    page.getByRole('region', { name: '1월 15일 금요일 · 일정 1개' }),
+    page.getByRole('region', {
+      name: '1월 15일 금요일 · 일정 1개, 스펙 만료 1개',
+    }),
   ).toContainText('SQLD');
 });
 
@@ -141,7 +153,7 @@ test('이름이 긴 스펙도 날짜 칸에서 만료 글자가 잘리지 않는
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/calendar');
     const cell = page.getByRole('button', {
-      name: '1월 15일, 일정 1개: 컴퓨터활용능력 1급 실기 만료',
+      name: '1월 15일, 스펙 만료 1개: 컴퓨터활용능력 1급 실기 만료',
     });
     const suffix = cell.getByText('만료', { exact: true });
     await expect(suffix).toBeVisible();
