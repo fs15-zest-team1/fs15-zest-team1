@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import type { Db } from '@/db/db.module.js';
 import { externalJobPostings } from '@/db/schema/index.js';
 import { importFields, seedSections } from '@/job-posting/public-job-import.js';
@@ -104,7 +105,7 @@ export async function seedJobs(
       .values(job)
       .onConflictDoUpdate({
         target: [externalJobPostings.sourceApi, externalJobPostings.externalId],
-        set: job,
+        set: { ...job, syncedAt: sql`now()` },
       });
   }
 }

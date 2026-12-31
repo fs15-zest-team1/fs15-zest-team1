@@ -19,9 +19,9 @@ import {
   expect,
   vi,
 } from 'vitest';
-import type { Db } from '@/db/db.module.js';
-import * as schema from '@/db/schema/index.js';
-import { sampleJobs, seedJobs } from '@/db/seed/jobs.js';
+import type { Db } from '../src/db/db.module.js';
+import * as schema from '../src/db/schema/index.js';
+import { sampleJobs, seedJobs } from '../src/db/seed/jobs.js';
 import { testEnv } from './test-env.js';
 
 const connectionString = testEnv.TEST_DATABASE_URL;
@@ -64,8 +64,8 @@ describe.skipIf(!connectionString)('JOB-05 public search', () => {
     await migrate(db, {
       migrationsFolder: fileURLToPath(new URL('../drizzle/', import.meta.url)),
     });
-    const { AppModule } = await import('@/app.module.js');
-    const { DB } = await import('@/db/db.module.js');
+    const { AppModule } = await import('../src/app.module.js');
+    const { DB } = await import('../src/db/db.module.js');
     const mod = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(DB)
       .useValue(db)
@@ -218,7 +218,7 @@ describe.skipIf(!connectionString)('JOB-05 public search', () => {
     ).toBeNull();
   });
 
-  it('시드를 다시 등록해도 원본 ID가 유지되고 네 배열과 본문이 일치한다', async () => {
+  it('시드를 다시 등록하면 동기화 시각만 갱신하고 ID와 공고 내용을 유지한다', async () => {
     await db
       .transaction(async (tx) => {
         const readSeeds = () =>
@@ -235,6 +235,16 @@ describe.skipIf(!connectionString)('JOB-05 public search', () => {
         await seedJobs(tx);
         const first = (await readSeeds()).filter((s) => s.sourceApi === 'SEED');
         expect(first).toHaveLength(6);
+        // now() is fixed within this transaction. Simulate an earlier seed run.
+        await tx
+          .update(postings)
+          .set({ syncedAt: new Date('2000-01-01T00:00:00Z') })
+          .where(
+            inArray(
+              postings.id,
+              first.map((row) => row.id),
+            ),
+          );
         await seedJobs(tx);
         expect(
           (await readSeeds()).filter((s) => s.sourceApi === 'SEED'),
@@ -393,7 +403,7 @@ describe.skipIf(!connectionString)('JOB-05 public search', () => {
 
   it('APP 처리 중 실패하면 개인 공고와 지원 건을 함께 롤백한다', async () => {
     const { ApplicationService } =
-      await import('@/application/application.service.js');
+      await import('../src/application/application.service.js');
     const service = app.get(ApplicationService);
     const create = service.createApplication.bind(service);
     vi.spyOn(service, 'createApplication').mockImplementationOnce(
