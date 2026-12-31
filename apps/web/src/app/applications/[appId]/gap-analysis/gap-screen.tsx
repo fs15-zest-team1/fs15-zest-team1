@@ -99,6 +99,12 @@ export function GapScreen({
     cache.invalidateQueries({ queryKey: queryKeys.application(appId) });
   const run = useMutation({
     mutationKey: key,
+    // A returning screen reads the cache without attaching an observer to
+    // the original mutation. Retain it for one quota day, even after unmount.
+    gcTime: 24 * 60 * 60 * 1000,
+    onMutate: () => ({
+      jobUpdatedAt: query.data?.application.jobPosting.updatedAt,
+    }),
     retry: false,
     mutationFn: () =>
       withAiConsent(async () => {
@@ -135,7 +141,9 @@ export function GapScreen({
 
   // A new mutation observer has no history after navigating back. Read the
   // latest attempt for this application, including its eventual result/error.
-  const latest = useMutationState<MutationState<typeof run.data>>({
+  const latest = useMutationState<
+    MutationState<typeof run.data, Error, void, typeof run.context>
+  >({
     filters: mutation,
   }).at(-1);
   const pending = latest?.status === 'pending';
@@ -193,6 +201,15 @@ export function GapScreen({
   const { application, experiences } = query.data;
   const job = application.jobPosting;
   const titles = new Map(experiences.map((row) => [row.id, row.title]));
+  const unresolvedJobError =
+    !!failure.fieldErrors?.jobPosting &&
+    latest?.context?.jobUpdatedAt === job.updatedAt;
+  // The server rejects experiences only when none remain. A successful
+  // refresh with at least one experience supersedes that specific error.
+  const experienceAdded =
+    !!failure.fieldErrors?.experiences &&
+    !query.isRefetchError &&
+    titles.size > 0;
   const closed =
     application.isClosed ||
     (query.isRefetchError && failure.code === 'APPLICATION_CLOSED');
@@ -240,7 +257,7 @@ export function GapScreen({
         closed={closed}
         hasExperiences={titles.size > 0}
         missingRequirements={
-          !!failure.fieldErrors?.jobPosting ||
+          unresolvedJobError ||
           [
             job.requiredSkills,
             job.mainTasks,
@@ -257,6 +274,7 @@ export function GapScreen({
           latest?.status === 'error' &&
           !exceeded &&
           !declined &&
+          !experienceAdded &&
           failure.code !== 'APPLICATION_CLOSED' &&
           !failure.fieldErrors?.jobPosting
             ? (failure.fieldErrors?.experiences ?? failure.message)

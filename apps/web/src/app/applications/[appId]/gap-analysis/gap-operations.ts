@@ -34,6 +34,7 @@ export const GetJobGap = graphql(`
       id
       isClosed
       jobPosting {
+        updatedAt
         companyName
         positionTitle
         requiredSkills

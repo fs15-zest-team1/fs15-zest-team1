@@ -47,6 +47,7 @@ async function setup(page: Page) {
     runs: 0,
     grants: 0,
     role: 'USER',
+    jobUpdatedAt: '2026-12-28T10:00:00Z',
     closed: false,
     skills: ['SQL'],
     experiences: [exp],
@@ -103,6 +104,7 @@ async function setup(page: Page) {
           id: appId,
           isClosed: state.closed,
           jobPosting: {
+            updatedAt: state.jobUpdatedAt,
             companyName: '감귤',
             positionTitle: '개발자',
             requiredSkills: state.skills,
@@ -174,6 +176,9 @@ for (const outcome of ['success', 'AI_UPSTREAM_ERROR', 'AI_QUOTA_EXCEEDED']) {
     } finally {
       pending.resolve();
     }
+    await expect(page.getByRole('button', { name: '분석 중…' })).toHaveCount(0);
+    // Cross the default five-minute mutation GC boundary after remount.
+    await page.clock.fastForward('06:00');
     if (outcome === 'success') {
       await expect(page.getByRole('table')).toBeVisible();
       await expect(page.getByText('오늘 남은 AI 사용 횟수 29회')).toBeVisible();
@@ -335,6 +340,10 @@ test('마지막 경험이 삭제되면 다시 조회하고 경험 등록 후 돌
       url.pathname === '/experiences/new' &&
       url.searchParams.get('returnTo') === path,
   );
+  state.experiences = [{ ...exp, id: '16ebcd7c-a9f6-4695-87c0-000000000025' }];
+  await page.goBack();
+  await expect(start).toBeEnabled();
+  await expect(page.getByText('분석을 완료하지 못했습니다.')).toHaveCount(0);
   expect(state.runs).toBe(1);
 });
 
@@ -352,6 +361,7 @@ test('구조화된 정보가 없는 기존 공고도 분석 전에 공고 보완
 test('판단할 요구 사항이 없으면 공고 수정을 안내하고 자동 재실행하지 않는다', async ({
   page,
 }) => {
+  await page.clock.install({ time: new Date('2026-12-29T08:00:00Z') });
   const state = await setup(page);
   state.runError = 'VALIDATION_ERROR';
   await page.goto(path);
@@ -361,6 +371,15 @@ test('판단할 요구 사항이 없으면 공고 수정을 안내하고 자동 
   ).toBeVisible();
   await expect(page.getByRole('button', { name: '공고 수정' })).toBeVisible();
   await expect(page.getByText('종합 적합도')).toHaveCount(0);
+  await remountGap(page, state);
+  await expect(page.getByRole('button', { name: '공고 수정' })).toBeVisible();
+  state.jobUpdatedAt = '2026-12-29T10:00:00Z';
+  await remountGap(page, state);
+  await expect(page.getByRole('button', { name: '공고 수정' })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: '역량 분석 시작' }),
+  ).toBeEnabled();
+  await expect(page.getByText('분석을 완료하지 못했습니다.')).toHaveCount(0);
   expect(state.runs).toBe(1);
 });
 
