@@ -285,6 +285,7 @@ type Mutation {
   deleteSchedule(id: ID!): Boolean!
   extractGithubExperience(input: ExtractGithubExperienceInput!): ExtractGithubExperiencePayload!
   extractJobPostingUrl(url: String!): ExtractJobPostingUrlPayload!
+  importPublicJobPosting(externalJobId: ID!): Application!
   parseJobPosting(rawContent: String!, sourceUrl: String): ParseJobPostingPayload!
   suggestExperienceTags(input: SuggestExperienceTagsInput!): SuggestExperienceTagsPayload!
   transitionApplicationStatus(id: ID!, memo: String, toStatus: ApplicationStatus!): Application!
@@ -314,6 +315,37 @@ type ParseJobPostingPayload {
   remainingAiQuota: Int!
 }
 
+type PublicJobPosting {
+  companyName: String!
+  deadlineAt: DateTime
+  employmentType: String
+  externalId: String!
+  id: ID!
+  importedApplicationId: ID
+  location: String
+  originalUrl: String
+  roleCategory: JobRoleCategory
+  sourceApi: String!
+  summaryText: String
+  syncedAt: DateTime!
+  title: String!
+}
+
+type PublicJobPostingConnection {
+  hasNextPage: Boolean!
+  items: [PublicJobPosting!]!
+  nextCursor: String
+}
+
+input PublicJobPostingFilterInput {
+  cursor: String
+  includeExpired: Boolean = false
+  limit: Int = 20
+  query: String
+  roleCategory: JobRoleCategory
+  sourceApi: String
+}
+
 type Query {
   application(id: ID!): Application!
   applicationStats: ApplicationStats!
@@ -326,6 +358,8 @@ type Query {
   experiences(filter: ExperienceFilterInput): [Experience!]!
   health: String!
   me: User!
+  publicJobPosting(id: ID!): PublicJobPosting!
+  publicJobPostings(filter: PublicJobPostingFilterInput): PublicJobPostingConnection!
   schedules(filter: ScheduleFilterInput): [ApplicationSchedule!]!
   tags(axis: CompetencyAxis, onlyActive: Boolean = true, targetCategory: JobRoleCategory): [Tag!]!
 }

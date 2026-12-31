@@ -9,6 +9,7 @@ export class AppError extends GraphQLError {
     message: string,
     extensions?: {
       fieldErrors?: Record<string, string>;
+      existingId?: string;
       quotaLimit?: number;
       quotaUsed?: number;
       quotaResetAt?: string;
