@@ -36,6 +36,11 @@ type Documents = {
     "\n  query ApplicationDetailPage($id: ID!) {\n    application(id: $id) {\n      ...ApplicationDetail\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n  }\n": typeof types.ApplicationDetailPageDocument,
     "\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n": typeof types.CalendarSchedulesDocument,
     "\n  query ApplicationCoverLetterState($applicationId: ID!) {\n    coverLetters(applicationId: $applicationId) {\n      id\n    }\n  }\n": typeof types.ApplicationCoverLetterStateDocument,
+    "\n  fragment CertificationFields on Certification {\n    id\n    name\n    issuer\n    scoreOrGrade\n    acquiredAt\n    expiresAt\n    daysUntilExpiry\n    isExpiringSoon\n  }\n": typeof types.CertificationFieldsFragmentDoc,
+    "\n  mutation CreateCertification($input: CreateCertificationInput!) {\n    createCertification(input: $input) {\n      ...CertificationFields\n    }\n  }\n": typeof types.CreateCertificationDocument,
+    "\n  mutation UpdateCertification($id: ID!, $input: UpdateCertificationInput!) {\n    updateCertification(id: $id, input: $input) {\n      ...CertificationFields\n    }\n  }\n": typeof types.UpdateCertificationDocument,
+    "\n  mutation DeleteCertification($id: ID!) {\n    deleteCertification(id: $id)\n  }\n": typeof types.DeleteCertificationDocument,
+    "\n  query Certifications {\n    certifications {\n      ...CertificationFields\n    }\n  }\n": typeof types.CertificationsDocument,
     "\n  mutation CreateCoverLetter(\n    $applicationId: ID!\n    $input: CreateCoverLetterInput!\n  ) {\n    createCoverLetter(applicationId: $applicationId, input: $input) {\n      id\n      ...CoverLetterFields\n    }\n  }\n": typeof types.CreateCoverLetterDocument,
     "\n  mutation UpdateCoverLetter($id: ID!, $input: UpdateCoverLetterInput!) {\n    updateCoverLetter(id: $id, input: $input) {\n      id\n      ...CoverLetterFields\n    }\n  }\n": typeof types.UpdateCoverLetterDocument,
     "\n  mutation DeleteCoverLetter($id: ID!) {\n    deleteCoverLetter(id: $id)\n  }\n": typeof types.DeleteCoverLetterDocument,
@@ -77,6 +82,11 @@ const documents: Documents = {
     "\n  query ApplicationDetailPage($id: ID!) {\n    application(id: $id) {\n      ...ApplicationDetail\n      jobPosting {\n        companyName\n        positionTitle\n      }\n    }\n  }\n": types.ApplicationDetailPageDocument,
     "\n  query CalendarSchedules {\n    schedules(filter: { includeUndecided: true }) {\n      ...CalendarSchedule\n    }\n    applications {\n      id\n      isClosed\n    }\n  }\n": types.CalendarSchedulesDocument,
     "\n  query ApplicationCoverLetterState($applicationId: ID!) {\n    coverLetters(applicationId: $applicationId) {\n      id\n    }\n  }\n": types.ApplicationCoverLetterStateDocument,
+    "\n  fragment CertificationFields on Certification {\n    id\n    name\n    issuer\n    scoreOrGrade\n    acquiredAt\n    expiresAt\n    daysUntilExpiry\n    isExpiringSoon\n  }\n": types.CertificationFieldsFragmentDoc,
+    "\n  mutation CreateCertification($input: CreateCertificationInput!) {\n    createCertification(input: $input) {\n      ...CertificationFields\n    }\n  }\n": types.CreateCertificationDocument,
+    "\n  mutation UpdateCertification($id: ID!, $input: UpdateCertificationInput!) {\n    updateCertification(id: $id, input: $input) {\n      ...CertificationFields\n    }\n  }\n": types.UpdateCertificationDocument,
+    "\n  mutation DeleteCertification($id: ID!) {\n    deleteCertification(id: $id)\n  }\n": types.DeleteCertificationDocument,
+    "\n  query Certifications {\n    certifications {\n      ...CertificationFields\n    }\n  }\n": types.CertificationsDocument,
     "\n  mutation CreateCoverLetter(\n    $applicationId: ID!\n    $input: CreateCoverLetterInput!\n  ) {\n    createCoverLetter(applicationId: $applicationId, input: $input) {\n      id\n      ...CoverLetterFields\n    }\n  }\n": types.CreateCoverLetterDocument,
     "\n  mutation UpdateCoverLetter($id: ID!, $input: UpdateCoverLetterInput!) {\n    updateCoverLetter(id: $id, input: $input) {\n      id\n      ...CoverLetterFields\n    }\n  }\n": types.UpdateCoverLetterDocument,
     "\n  mutation DeleteCoverLetter($id: ID!) {\n    deleteCoverLetter(id: $id)\n  }\n": types.DeleteCoverLetterDocument,
@@ -198,6 +208,26 @@ export function graphql(source: "\n  query CalendarSchedules {\n    schedules(fi
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query ApplicationCoverLetterState($applicationId: ID!) {\n    coverLetters(applicationId: $applicationId) {\n      id\n    }\n  }\n"): (typeof documents)["\n  query ApplicationCoverLetterState($applicationId: ID!) {\n    coverLetters(applicationId: $applicationId) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment CertificationFields on Certification {\n    id\n    name\n    issuer\n    scoreOrGrade\n    acquiredAt\n    expiresAt\n    daysUntilExpiry\n    isExpiringSoon\n  }\n"): (typeof documents)["\n  fragment CertificationFields on Certification {\n    id\n    name\n    issuer\n    scoreOrGrade\n    acquiredAt\n    expiresAt\n    daysUntilExpiry\n    isExpiringSoon\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CreateCertification($input: CreateCertificationInput!) {\n    createCertification(input: $input) {\n      ...CertificationFields\n    }\n  }\n"): (typeof documents)["\n  mutation CreateCertification($input: CreateCertificationInput!) {\n    createCertification(input: $input) {\n      ...CertificationFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateCertification($id: ID!, $input: UpdateCertificationInput!) {\n    updateCertification(id: $id, input: $input) {\n      ...CertificationFields\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateCertification($id: ID!, $input: UpdateCertificationInput!) {\n    updateCertification(id: $id, input: $input) {\n      ...CertificationFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteCertification($id: ID!) {\n    deleteCertification(id: $id)\n  }\n"): (typeof documents)["\n  mutation DeleteCertification($id: ID!) {\n    deleteCertification(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Certifications {\n    certifications {\n      ...CertificationFields\n    }\n  }\n"): (typeof documents)["\n  query Certifications {\n    certifications {\n      ...CertificationFields\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
