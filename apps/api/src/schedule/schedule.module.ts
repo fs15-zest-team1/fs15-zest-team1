@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ApplicationModule } from '@/application/application.module.js';
+import { CertificationModule } from '@/certification/certification.module.js';
 import { ScheduleExportController } from './schedule-export.controller.js';
 import { ScheduleRepository } from './schedule.repository.js';
 import {
@@ -9,7 +10,7 @@ import {
 import { ScheduleService } from './schedule.service.js';
 
 @Module({
-  imports: [ApplicationModule],
+  imports: [ApplicationModule, CertificationModule],
   controllers: [ScheduleExportController],
   providers: [
     ScheduleResolver,

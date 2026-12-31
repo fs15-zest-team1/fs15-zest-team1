@@ -16,3 +16,10 @@ export type ApplicationCardData = Omit<
 export type ScheduleData = Omit<CalendarScheduleFragment, ' $fragmentName'> & {
   isClosed: boolean;
 };
+
+/** 만료 임박 자격증·어학 스펙. dateKey는 만료일(YYYY-MM-DD)이다. */
+export type ExpiringCertification = {
+  id: string;
+  name: string;
+  dateKey: string;
+};

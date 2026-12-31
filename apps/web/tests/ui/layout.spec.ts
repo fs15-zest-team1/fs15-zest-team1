@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './test';
+import { corsHeaders, expect, test, type Page } from './test';
 
 test('공개 및 회원 공고에서 동일한 콘텐츠를 Shell로 조합', async ({ page }) => {
   await page.goto('/ui-preview/layouts?variant=public');
@@ -191,6 +191,36 @@ test('메뉴를 연 채 화면을 넓히면 서랍을 닫는다', async ({ page 
 test('저장하지 않은 편집 중 메뉴를 고르면 서랍을 닫고 확인창만 보인다', async ({
   page,
 }) => {
+  // 편집 화면은 실제 API로 경험을 읽으므로 그 조회만 mock한다.
+  await page.route('**/graphql', (route) =>
+    /query Experience\b/.test(route.request().postData() ?? '')
+      ? route.fulfill({
+          headers: corsHeaders,
+          json: {
+            data: {
+              experience: {
+                __typename: 'Experience',
+                id: 'exp-1',
+                title: '공통 폼 접근성 개선',
+                roleTitle: null,
+                periodStart: null,
+                periodEnd: null,
+                isOngoing: false,
+                toolsAndSkills: [],
+                situation: '상황',
+                task: '과제',
+                action: '행동',
+                result: '결과',
+                sourceType: 'MANUAL',
+                sourceUrl: null,
+                citedCoverLetterCount: 0,
+                tags: [],
+              },
+            },
+          },
+        })
+      : route.fallback(),
+  );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/experiences/exp-1/edit');
   const title = page.getByRole('textbox', { name: /제목/ });

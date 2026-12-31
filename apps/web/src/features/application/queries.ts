@@ -43,6 +43,19 @@ export const CalendarSchedulesQuery = graphql(`
   }
 `);
 
+// 만료 30일 이내 스펙(P1). 전형 일정 조회와 따로 불러 실패해도 일정은 남긴다.
+export const CalendarExpiringCertificationsQuery = graphql(`
+  query CalendarExpiringCertifications {
+    dashboardSummary {
+      expiringCertifications {
+        id
+        name
+        expiresAt
+      }
+    }
+  }
+`);
+
 // 지원 건 상세의 자기소개서 카드는 작성한 문항이 있는지만 본다.
 export const ApplicationCoverLetterStateQuery = graphql(`
   query ApplicationCoverLetterState($applicationId: ID!) {

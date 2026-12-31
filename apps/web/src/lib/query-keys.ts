@@ -19,4 +19,6 @@ export const queryKeys = {
   experience: (id: string) => ['experiences', 'detail', id] as const,
   tags: ['tags'] as const,
   certifications: ['certifications'] as const,
+  // 스펙을 고치면 certifications 무효화에 함께 걸리도록 하위 key를 쓴다.
+  expiringCertifications: ['certifications', 'expiring'] as const,
 };

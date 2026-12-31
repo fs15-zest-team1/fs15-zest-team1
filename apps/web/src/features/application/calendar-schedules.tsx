@@ -8,13 +8,24 @@ import { queryKeys } from '@/lib/query-keys';
 import { CalendarError, CalendarLoading } from './calendar-states';
 import { CalendarView } from './calendar-view';
 import { CalendarScheduleFragment } from './fragments';
-import { CalendarSchedulesQuery } from './queries';
+import {
+  CalendarExpiringCertificationsQuery,
+  CalendarSchedulesQuery,
+} from './queries';
 
 export function CalendarSchedules() {
   const { data, isPending, isFetching, refetch } = useQuery({
     queryKey: queryKeys.applicationSchedules,
     queryFn: ({ signal }) =>
       graphqlClient.request({ document: CalendarSchedulesQuery, signal }),
+  });
+  const certifications = useQuery({
+    queryKey: queryKeys.expiringCertifications,
+    queryFn: ({ signal }) =>
+      graphqlClient.request({
+        document: CalendarExpiringCertificationsQuery,
+        signal,
+      }),
   });
 
   if (isPending) return <CalendarLoading />;
@@ -48,7 +59,29 @@ export function CalendarSchedules() {
   );
 
   // 일정을 받은 뒤(브라우저)에만 현재 시각을 읽는다.
+  const expiring =
+    certifications.data?.dashboardSummary.expiringCertifications.flatMap(
+      ({ id, name, expiresAt }) =>
+        expiresAt ? [{ id, name, dateKey: expiresAt as string }] : [],
+    );
+
   return (
-    <CalendarView schedules={schedules} today={new Date().toISOString()} />
+    <CalendarView
+      schedules={schedules}
+      certifications={expiring}
+      certificationsError={
+        certifications.isError && !certifications.data ? (
+          <Button
+            variant="secondary"
+            size="compact"
+            loading={certifications.isFetching}
+            onClick={() => void certifications.refetch()}
+          >
+            스펙 다시 불러오기
+          </Button>
+        ) : undefined
+      }
+      today={new Date().toISOString()}
+    />
   );
 }
