@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
-import { inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
@@ -654,5 +654,59 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it.each([
+    ['미동의', { aiConsentAt: null, aiConsentVersion: null }],
+    ['구버전 동의', { aiConsentAt: new Date(), aiConsentVersion: 'old' }],
+  ])('%s면 EXP AI 호출을 모두 막는다', async (_, consent) => {
+    await db
+      .update(users)
+      .set({ ...consent, githubUsername: 'octocat' })
+      .where(eq(users.id, ownerId));
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 500 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const { title, situation, task, action, result } = createInput();
+      const responses = [
+        await gql(
+          `mutation ($input: StarInterviewChatInput!) {
+            chatStarInterview(input: $input) { isComplete }
+          }`,
+          {
+            input: {
+              messages: [
+                { role: 'ASSISTANT', content: '어떤 경험인가요?' },
+                { role: 'USER', content: '답변' },
+              ],
+            },
+          },
+        ),
+        await gql(
+          `mutation ($input: ExtractGithubExperienceInput!) {
+            extractGithubExperience(input: $input) { extractionToken }
+          }`,
+          {
+            input: { repoUrl: 'https://github.com/zest-demo/workspace-web' },
+          },
+        ),
+        await gql(
+          `mutation ($input: SuggestExperienceTagsInput!) {
+            suggestExperienceTags(input: $input) { remainingAiQuota }
+          }`,
+          { input: { title, situation, task, action, result } },
+        ),
+      ];
+      expect(responses.map(errorCode)).toEqual(
+        responses.map(() => 'AI_CONSENT_REQUIRED'),
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    const [user] = await db.select().from(users).where(eq(users.id, ownerId));
+    expect(user?.dailyAiQuotaUsed).toBe(0);
   });
 });

@@ -271,7 +271,13 @@ function GithubPanelContent({
       setDuplicateOpen(next.draft.githubDuplicate);
     } catch (error) {
       if (error instanceof AiConsentDeclinedError) {
-        if (error.wantsManual) goMethod('manual');
+        if (error.wantsManual)
+          leave(
+            buildNewExperienceHref(searchParams, {
+              method: 'manual',
+              review: null,
+            }),
+          );
         return;
       }
       const code = errorCode(error);

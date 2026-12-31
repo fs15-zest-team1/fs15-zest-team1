@@ -1,3 +1,4 @@
+import { AI_CONSENT_VERSION } from '@zest/shared';
 import { vi } from 'vitest';
 import { AppError } from '@/common/app-error.js';
 import { ExperienceService } from './experience.service.js';
@@ -75,6 +76,8 @@ function createService(overrides?: {
     findActiveById: async () => ({
       id: 'user-1',
       githubUsername: 'google-user',
+      aiConsentAt: new Date(),
+      aiConsentVersion: AI_CONSENT_VERSION,
     }),
     findOAuthAccount: async () => ({
       provider: 'GOOGLE',

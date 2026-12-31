@@ -73,7 +73,12 @@ export function useWithAiConsent() {
       const choice = await askConsent({ signal, returnTo });
       if (choice !== 'agree' || signal.aborted)
         throw new AiConsentDeclinedError(choice === 'manual');
-      return request();
+      try {
+        return await request();
+      } finally {
+        if (!signal.aborted && document.activeElement === document.body)
+          focusWhenEnabled(returnTo);
+      }
     },
     [askConsent],
   );
@@ -129,10 +134,13 @@ export function AiConsentProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!open) return;
-    const cancel = () => finish('close');
+    const cancel = () => {
+      reset();
+      finish('close');
+    };
     window.addEventListener('popstate', cancel);
     return () => window.removeEventListener('popstate', cancel);
-  }, [open, finish]);
+  }, [open, finish, reset]);
 
   function decline(choice: Choice) {
     if (isPending) return;

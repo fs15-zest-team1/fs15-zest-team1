@@ -122,7 +122,7 @@ test('동의 없이 직접 작성하면 답변을 가지고 작성 화면으로 
   expect(calls).not.toContain('GrantAiConsent');
 });
 
-test('Escape로 닫아도 쓰던 입력칸으로 돌아간다', async ({ page }) => {
+test('Escape로 닫아도, 동의해도 쓰던 입력칸으로 돌아간다', async ({ page }) => {
   await mockConsent(page);
   await page.goto('/experiences/new?method=interview');
   const answer = page.getByRole('textbox', { name: '답변 작성' });
@@ -131,6 +131,11 @@ test('Escape로 닫아도 쓰던 입력칸으로 돌아간다', async ({ page })
   await expect(consentDialog(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(consentDialog(page)).toBeHidden();
+  await expect(answer).toBeFocused();
+
+  await answer.press('Enter');
+  await page.getByRole('button', { name: '동의하기' }).click();
+  await expect(page.getByText('어떤 역할을 맡았나요?')).toBeVisible();
   await expect(answer).toBeFocused();
 });
 
@@ -171,10 +176,7 @@ test('뒤로 가면 동의 창을 닫는다', async ({ page }) => {
   expect(calls).not.toContain('GrantAiConsent');
 });
 
-test('GitHub 추출도 닫으면 입력을 두고, 동의하면 이어서 한다', async ({
-  page,
-}) => {
-  const { calls } = await mockConsent(page);
+async function extractFromGithub(page: Page) {
   await page.goto('/experiences/new?method=github');
   await page
     .getByRole('textbox', { name: '공개 저장소 URL' })
@@ -182,6 +184,48 @@ test('GitHub 추출도 닫으면 입력을 두고, 동의하면 이어서 한다
   await page.getByRole('textbox', { name: '본인 GitHub ID' }).fill('octo');
   const extract = page.getByRole('button', { name: '추출하기' });
   await extract.click();
+  await expect(consentDialog(page)).toBeVisible();
+  return extract;
+}
+
+test('GitHub에서 직접 작성을 고르면 이탈 확인 없이 넘어간다', async ({
+  page,
+}) => {
+  const { calls } = await mockConsent(page);
+  await extractFromGithub(page);
+  await page.getByRole('button', { name: '동의 없이 직접 작성' }).click();
+  await expect(page).toHaveURL(/method=manual/);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  expect(calls).not.toContain('GrantAiConsent');
+});
+
+test('뒤로 가면 동의 창을 닫고 이탈 확인만 남긴다', async ({ page }) => {
+  const { state } = await mockConsent(page);
+  const extract = await extractFromGithub(page);
+  state.failNext = true;
+  await page.getByRole('button', { name: '동의하기' }).click();
+  await expect(page.getByText('동의를 저장하지 못했어요')).toBeVisible();
+
+  await page.goBack();
+  const leaveDialog = page.getByRole('alertdialog');
+  await expect(leaveDialog).toBeVisible();
+  await expect(consentDialog(page)).toHaveCount(0);
+  await leaveDialog.getByRole('button', { name: '취소' }).click();
+  await expect(leaveDialog).toBeHidden();
+  await expect(
+    page.getByRole('textbox', { name: '공개 저장소 URL' }),
+  ).toHaveValue('https://github.com/octo/app');
+
+  await extract.click();
+  await expect(consentDialog(page)).toBeVisible();
+  await expect(page.getByText('동의를 저장하지 못했어요')).toHaveCount(0);
+});
+
+test('GitHub 추출도 닫으면 입력을 두고, 동의하면 이어서 한다', async ({
+  page,
+}) => {
+  const { calls } = await mockConsent(page);
+  const extract = await extractFromGithub(page);
   await consentDialog(page).getByRole('button', { name: '닫기' }).click();
   await expect(extract).toBeFocused();
   expect(requests(calls, 'ExtractGithubExperience')).toBe(1);
@@ -190,6 +234,7 @@ test('GitHub 추출도 닫으면 입력을 두고, 동의하면 이어서 한다
   await page.getByRole('button', { name: '동의하기' }).click();
   await expect.poll(() => requests(calls, 'ExtractGithubExperience')).toBe(3);
   await expect(consentDialog(page)).toBeHidden();
+  await expect(page.getByRole('button', { name: '다시 추출' })).toBeFocused();
 });
 
 test('태그 추천도 동의하면 이어서 하고, 닫으면 실패로 보지 않는다', async ({
