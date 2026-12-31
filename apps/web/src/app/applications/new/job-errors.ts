@@ -27,8 +27,11 @@ export function jobError(error: unknown, fallback: string) {
   const fieldErrors = reason?.extensions?.fieldErrors as
     Record<string, string> | undefined;
   const id = reason?.extensions?.existingId;
+  const resetAt = reason?.extensions?.quotaResetAt;
+  const resetTime = typeof resetAt === 'string' ? Date.parse(resetAt) : NaN;
   return {
     code,
+    quotaResetAt: Number.isFinite(resetTime) ? resetTime : undefined,
     existingId: typeof id === 'string' ? id : undefined,
     fieldErrors,
     message:

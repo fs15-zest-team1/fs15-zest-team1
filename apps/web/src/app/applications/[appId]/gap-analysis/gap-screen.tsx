@@ -3,7 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { Spinner } from '@/components/ui/spinner';
@@ -47,9 +52,15 @@ export function GapScreen({
   const router = useRouter();
   const withAiConsent = useWithAiConsent();
   const cache = useQueryClient();
-  const busy = useRef(false);
+  const requestStartedAt = useRef(0);
   const [selected, setSelected] = useState<string[]>([]);
+  const selectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (selected.length) selectionRef.current?.focus();
+  }, [selected]);
   const key = queryKeys.jobGapAnalysis(appId);
+  const mutation = { mutationKey: key, exact: true };
+  const pending = useIsMutating(mutation) > 0;
   const query = useQuery({
     queryKey: key,
     queryFn: ({ signal }) =>
@@ -62,10 +73,18 @@ export function GapScreen({
     staleTime: 0,
   });
   const result = useFragment(GapFields, query.data?.jobGapAnalysis);
+  // The application prefix includes GetJobGap and its current experience list.
+  const refreshApplication = () =>
+    cache.invalidateQueries({ queryKey: queryKeys.application(appId) });
   const run = useMutation({
+    mutationKey: key,
     retry: false,
     mutationFn: () =>
-      withAiConsent(() => graphqlClient.request(RunJobGap, { appId })),
+      withAiConsent(() => {
+        // Consent can resume the request on the next KST day.
+        requestStartedAt.current = Date.now();
+        return graphqlClient.request(RunJobGap, { appId });
+      }),
     onSuccess: async ({ runJobGapAnalysis }) => {
       await cache.cancelQueries({ queryKey: key });
       cache.setQueryData<GetJobGapQuery>(
@@ -77,8 +96,7 @@ export function GapScreen({
           },
       );
       setSelected([]);
-      // Refresh the owner, status and experience list if they changed during analysis.
-      await cache.invalidateQueries({ queryKey: queryKeys.application(appId) });
+      await refreshApplication();
     },
     onError: async (error) => {
       const { code } = jobError(error, '');
@@ -88,13 +106,8 @@ export function GapScreen({
         code === 'APPLICATION_CLOSED' ||
         code === 'VALIDATION_ERROR'
       ) {
-        await cache.invalidateQueries({
-          queryKey: queryKeys.application(appId),
-        });
+        await refreshApplication();
       }
-    },
-    onSettled: () => {
-      busy.current = false;
     },
   });
 
@@ -108,16 +121,19 @@ export function GapScreen({
     failure.code === 'AI_QUOTA_EXCEEDED'
       ? 0
       : run.data?.runJobGapAnalysis.remainingAiQuota;
-  const { reset, submittedAt } = run;
+  const { reset } = run;
+  const quotaResetAt = failure.quotaResetAt;
   useEffect(() => {
     if (quota === undefined) return;
     // Discard yesterday's balance at midnight in Korea. Only the server
     // may decide how many calls remain on a new day.
     const day = 86_400_000;
-    const resetAt = submittedAt + day - ((submittedAt + 9 * 3_600_000) % day);
+    const startedAt = requestStartedAt.current;
+    const resetAt =
+      quotaResetAt ?? startedAt + day - ((startedAt + 9 * 3_600_000) % day);
     const timer = window.setTimeout(reset, Math.max(0, resetAt - Date.now()));
     return () => window.clearTimeout(timer);
-  }, [quota, reset, submittedAt]);
+  }, [quota, reset, quotaResetAt]);
 
   const readError = jobError(query.error, '');
   if (
@@ -186,9 +202,10 @@ export function GapScreen({
       {selection && (
         <Selection
           key={selection.href}
+          ref={selectionRef}
           titles={selection.titles}
           href={
-            pendingCoverLetters || query.isRefetchError || run.isPending
+            pendingCoverLetters || query.isRefetchError || pending
               ? undefined
               : selection.href
           }
@@ -214,7 +231,7 @@ export function GapScreen({
         }
         experienceTitles={titles}
         remainingAiQuota={quota}
-        pending={run.isPending}
+        pending={pending}
         manual={declined?.wantsManual}
         error={
           // The latest application status supersedes a previous closure error.
@@ -226,11 +243,21 @@ export function GapScreen({
             : undefined
         }
         onRun={() => {
-          if (busy.current || closed || !titles.size || quota === 0) return;
-          busy.current = true;
+          if (
+            cache.isMutating(mutation) ||
+            closed ||
+            !titles.size ||
+            quota === 0
+          )
+            return;
           run.mutate();
         }}
-        onAddExperience={() => router.push('/experiences/new')}
+        onAddExperience={() =>
+          router.push(
+            '/experiences/new?' +
+              new URLSearchParams({ returnTo: base + '/gap-analysis' }),
+          )
+        }
         onEditPosting={() => router.push(base + '/job')}
         onChoose={setSelected}
       />
@@ -239,19 +266,17 @@ export function GapScreen({
 }
 
 function Selection({
+  ref,
   titles,
   href,
   clear,
 }: {
+  ref: React.Ref<HTMLElement>;
   titles: string[];
   href?: string;
   clear: () => void;
 }) {
   const [notice, setNotice] = useState('');
-  const section = useRef<HTMLElement>(null);
-  useEffect(() => {
-    section.current?.focus();
-  }, []);
   async function copy() {
     try {
       await navigator.clipboard.writeText(titles.join('\n'));
@@ -263,7 +288,7 @@ function Selection({
   return (
     <section
       tabIndex={-1}
-      ref={section}
+      ref={ref}
       aria-label="선택한 경험"
       className="rounded-panel border border-line bg-surface-default p-5"
     >

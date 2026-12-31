@@ -2,7 +2,7 @@
 
 import type { JobGapFieldsFragment } from '@/gql/graphql';
 import { ChevronDown, CircleCheck, Lightbulb } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -127,6 +127,7 @@ export function ExperiencePicker({
   onChoose: (ids: string[]) => void;
 }) {
   const [selected, setSelected] = useState<string[]>([]);
+  const confirmed = useRef<string[] | null>(null);
   const chosen = selected.filter((id) => titles.has(id));
   return (
     <Drawer
@@ -136,13 +137,24 @@ export function ExperiencePicker({
       onOpenChange={(open) => {
         if (!open) setSelected([]);
       }}
+      onCloseAutoFocus={(event) => {
+        if (!confirmed.current) return;
+        event.preventDefault();
+        onChoose(confirmed.current);
+        confirmed.current = null;
+      }}
       actions={
         <>
           <DrawerClose asChild>
             <Button variant="secondary">취소</Button>
           </DrawerClose>
           <DrawerClose asChild>
-            <Button disabled={!chosen.length} onClick={() => onChoose(chosen)}>
+            <Button
+              disabled={!chosen.length}
+              onClick={() => {
+                confirmed.current = chosen;
+              }}
+            >
               {chosen.length
                 ? `경험 ${chosen.length}개 확인`
                 : '경험을 선택하세요'}

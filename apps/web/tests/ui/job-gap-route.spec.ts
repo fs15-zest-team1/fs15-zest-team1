@@ -53,6 +53,9 @@ async function setup(page: Page) {
     result: null as JobGapFieldsFragment | null,
     readError: '',
     runError: '',
+    quotaResetAt: undefined as string | undefined,
+    validationField: 'jobPosting',
+    waitForRun: Promise.resolve(),
   };
   await page.route('**/graphql', async (route) => {
     if (isMeRequest(route)) return route.fallback();
@@ -72,8 +75,9 @@ async function setup(page: Page) {
             {
               extensions: {
                 code,
+                quotaResetAt: state.quotaResetAt,
                 ...(code === 'VALIDATION_ERROR'
-                  ? { fieldErrors: { jobPosting: '공고 보완 필요' } }
+                  ? { fieldErrors: { [state.validationField]: '보완 필요' } }
                   : {}),
               },
               message: '분석 요청을 확인해 주세요.',
@@ -88,6 +92,8 @@ async function setup(page: Page) {
       state.runError = '';
       return reply({ grantAiConsent: { id: 'u1' } });
     }
+    if (query.includes('query Applications('))
+      return reply({ applications: [] });
     if (variables?.appId !== appId) return route.fallback();
     if (query.includes('query GetJobGap')) {
       state.queries++;
@@ -111,6 +117,7 @@ async function setup(page: Page) {
     }
     if (query.includes('mutation RunJobGap')) {
       state.runs++;
+      await state.waitForRun;
       if (state.runError) return fail(state.runError);
       state.result = saved;
       return reply({
@@ -158,6 +165,7 @@ test('직접 고른 경험은 확인 후 해제할 수 있고 자소서 열기 �
   await drawer.getByRole('checkbox', { name: exp.title }).check();
   await drawer.getByRole('button', { name: '경험 2개 확인' }).press('Enter');
   const selection = page.getByRole('region', { name: '선택한 경험' });
+  await expect(selection).toBeFocused();
   await expect(selection.getByRole('listitem')).toHaveText([
     '고객 인터뷰',
     exp.title,
@@ -193,7 +201,77 @@ test('실제 경로에서 요청할 때만 실행하고 새로고침하면 저�
   await expect(page.getByRole('region', { name: '선택한 경험' })).toContainText(
     exp.title,
   );
+  await page.getByRole('button', { name: '선택한 경험 1개 확인' }).click();
+  await expect(page.getByRole('region', { name: '선택한 경험' })).toBeFocused();
   await expect(page).toHaveURL(path);
+});
+
+test('분석 중 지원함을 다녀와도 같은 지원 건은 다시 실행할 수 없다', async ({
+  page,
+}) => {
+  const state = await setup(page);
+  const pending = Promise.withResolvers<void>();
+  state.waitForRun = pending.promise;
+  await page.goto(path);
+  await page.getByRole('button', { name: '역량 분석 시작' }).click();
+  try {
+    await expect.poll(() => state.runs).toBe(1);
+    await page
+      .getByRole('link', { name: '지원함', exact: true })
+      .first()
+      .click();
+    await expect(page).toHaveURL('/applications');
+    await page.goBack();
+    await expect(page).toHaveURL(path);
+    await expect(page.getByRole('button', { name: '분석 중…' })).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: '역량 분석 시작' }),
+    ).toHaveCount(0);
+  } finally {
+    pending.resolve();
+  }
+  await expect(page.getByRole('button', { name: '다시 분석' })).toBeEnabled();
+  await expect(page.getByRole('table')).toBeVisible();
+  expect(state.runs).toBe(1);
+});
+
+test('분석 후 변경된 경험 제목을 근거와 직접 선택 목록에 반영한다', async ({
+  page,
+}) => {
+  const state = await setup(page);
+  await page.goto(path);
+  const start = page.getByRole('button', { name: '역량 분석 시작' });
+  await expect(start).toBeVisible();
+  const title = '수정한 검색 경험';
+  state.experiences = [{ ...exp, title }];
+  const previous = state.queries;
+  await start.click();
+  await expect(page.getByText('근거 경험 · ' + title)).toBeVisible();
+  await page.getByRole('button', { name: '경험 직접 선택' }).click();
+  await expect(
+    page.getByRole('dialog').getByRole('checkbox', { name: title }),
+  ).toBeVisible();
+  expect(state.queries).toBe(previous + 1);
+});
+
+test('마지막 경험이 삭제되면 다시 조회하고 경험 등록 후 돌아올 경로를 전달한다', async ({
+  page,
+}) => {
+  const state = await setup(page);
+  await page.goto(path);
+  const start = page.getByRole('button', { name: '역량 분석 시작' });
+  await expect(start).toBeVisible();
+  state.runError = 'VALIDATION_ERROR';
+  state.validationField = 'experiences';
+  state.experiences = [];
+  await start.click();
+  await page.getByRole('button', { name: '경험 등록' }).click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === '/experiences/new' &&
+      url.searchParams.get('returnTo') === path,
+  );
+  expect(state.runs).toBe(1);
 });
 
 test('구조화된 정보가 없는 기존 공고도 분석 전에 공고 보완을 안내한다', async ({
@@ -354,6 +432,59 @@ test('경험이 없으면 등록을 안내하고 관리자는 사용자 데이�
     page.getByRole('button', { name: '역량 분석 시작' }),
   ).toHaveCount(0);
   expect(state.runs).toBe(0);
+});
+
+test('KST 자정을 넘겨 동의한 분석은 재개한 날의 잔여 횟수를 유지한다', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date('2026-12-29T14:58:00.000Z') });
+  const state = await setup(page);
+  state.runError = 'AI_CONSENT_REQUIRED';
+  await page.goto(path);
+  await page.getByRole('button', { name: '역량 분석 시작' }).click();
+  const agree = page.getByRole('button', { name: '동의하기' });
+  await expect(agree).toBeVisible();
+  await page.clock.fastForward('03:00');
+  await agree.click();
+  const quota = page.getByText('오늘 남은 AI 사용 횟수 29회');
+  await expect(quota).toBeVisible();
+  await page.clock.fastForward('01:00');
+  await expect(quota).toBeVisible();
+  expect(state.runs).toBe(2);
+});
+
+test('자정 전에 전송한 요청은 응답이 늦어도 전날 잔여 횟수를 표시하지 않는다', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date('2026-12-29T14:58:00.000Z') });
+  const state = await setup(page);
+  const pending = Promise.withResolvers<void>();
+  state.waitForRun = pending.promise;
+  await page.goto(path);
+  await page.getByRole('button', { name: '역량 분석 시작' }).click();
+  try {
+    await expect.poll(() => state.runs).toBe(1);
+    await page.clock.fastForward('03:00');
+  } finally {
+    pending.resolve();
+  }
+  await expect(page.getByRole('button', { name: '다시 분석' })).toBeEnabled();
+  await expect(page.getByText(/오늘 남은 AI 사용 횟수/)).toHaveCount(0);
+  expect(state.runs).toBe(1);
+});
+
+test('한도 초과는 서버가 반환한 초기화 시각을 우선한다', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-29T14:58:00.000Z') });
+  const state = await setup(page);
+  state.runError = 'AI_QUOTA_EXCEEDED';
+  state.quotaResetAt = '2026-12-30T15:00:00.000Z';
+  await page.goto(path);
+  await page.getByRole('button', { name: '역량 분석 시작' }).click();
+  const limit = page.getByText('오늘의 AI 사용 한도를 모두 사용했습니다.');
+  await expect(limit).toBeVisible();
+  await page.clock.fastForward('03:00');
+  await expect(limit).toBeVisible();
+  expect(state.runs).toBe(1);
 });
 
 test('동의가 필요한 분석은 동의 저장 후 한 번만 재개한다', async ({ page }) => {
