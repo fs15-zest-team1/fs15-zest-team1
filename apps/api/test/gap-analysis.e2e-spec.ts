@@ -642,6 +642,23 @@ describe.skipIf(!connectionString)('JOB-03 GraphQL contract', () => {
     ).toBe(exp);
   });
 
+  it('연결되지 않은 표준 태그를 추가해도 기존 분석의 최신성을 유지한다', async () => {
+    const unrelated = randomUUID();
+    const before = (await gql(run)).data.runJobGapAnalysis.gapAnalysis;
+    try {
+      await db
+        .insert(schema.tags)
+        .values({ id: unrelated, name: unrelated, axis: 'DATA_IMPACT' });
+      expect((await gql(read)).data.jobGapAnalysis).toMatchObject({
+        analysisInputHash: before.analysisInputHash,
+        isStale: false,
+      });
+      expect(await usage()).toBe(1);
+    } finally {
+      await db.delete(schema.tags).where(eq(schema.tags.id, unrelated));
+    }
+  });
+
   it('비활성화해도 기존 연결 태그와 축을 유지하고 축 변경은 감지한다', async () => {
     await gql(run);
     await db
@@ -700,6 +717,25 @@ describe.skipIf(!connectionString)('JOB-03 GraphQL contract', () => {
       .where(eq(schema.experienceTags.experienceId, shared));
     expect((await gql(read)).data.jobGapAnalysis.isStale).toBe(true);
     expect(await usage()).toBe(1);
+  });
+
+  it('KST 자정이 지나면 프롬프트의 기준일만 바뀌고 입력 해시는 유지된다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-12-31T14:59:59Z'));
+      const before = (await gql(run)).data.runJobGapAnalysis.gapAnalysis;
+      vi.setSystemTime(new Date('2026-12-31T15:00:00Z'));
+      expect((await gql(read)).data.jobGapAnalysis.isStale).toBe(false);
+      const after = (await gql(run)).data.runJobGapAnalysis.gapAnalysis;
+      expect(after.analysisInputHash).toBe(before.analysisInputHash);
+      const [first, second] = output.mock.calls.map(([, system]) => system);
+      expect(first).toContain('2026-12-31');
+      expect(second).toContain('2027-01-01');
+      expect(second).toContain('진행 중인 경험');
+      expect(second).toContain('요건 충족의 근거로 사용하지 마세요');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('AI 입력에 내 경험과 연결 태그만 포함하고 계정과 원본 URL은 보내지 않는다', async () => {
@@ -808,9 +844,10 @@ describe.skipIf(!connectionString)('JOB-03 GraphQL contract', () => {
     expect(row.radarScores[2]).toMatchObject({ requiredScore: 0, myScore: 0 });
   });
 
-  it('요구 점수 합이 0이면 공고 보완을 안내하고 직전 결과를 유지한다', async () => {
+  it('정상 응답에서 요구 점수 합이 0이면 1회 차감하고 직전 결과를 유지한다', async () => {
     await gql(run);
     const prior = await saved();
+    const usageBefore = await usage();
     output.mockReturnValueOnce({
       ...sample,
       radarScores: sample.radarScores.map((s) => ({ ...s, requiredScore: 0 })),
@@ -822,6 +859,7 @@ describe.skipIf(!connectionString)('JOB-03 GraphQL contract', () => {
     });
     expect(response.data?.runJobGapAnalysis).toBeFalsy();
     expect(await saved()).toEqual(prior);
+    expect(await usage()).toBe(usageBefore + 1);
     expect(output).toHaveBeenCalledTimes(2);
   });
 
@@ -848,6 +886,26 @@ describe.skipIf(!connectionString)('JOB-03 GraphQL contract', () => {
       .delete(schema.experienceTags)
       .where(eq(schema.experienceTags.experienceId, exp));
     expect((await gql(read)).data.jobGapAnalysis.isStale).toBe(true);
+    expect(await usage()).toBe(2);
+  });
+
+  it('같은 mutation에서 재분석 전후에 조회한 지원 건은 각각 해당 시점의 결과를 반환한다', async () => {
+    await gql(run);
+    output.mockReturnValueOnce({
+      ...sample,
+      radarScores: sample.radarScores.map((s) => ({ ...s, myScore: 40 })),
+    });
+    const response = await gql(`mutation ($id: ID!) {
+      before: updateApplicationNotes(id: $id, notes: "before") { gapAnalysis { overallFitScore } }
+      runJobGapAnalysis(applicationId: $id) { gapAnalysis { overallFitScore } }
+      after: updateApplicationNotes(id: $id, notes: "after") { gapAnalysis { overallFitScore } }
+    }`);
+    expect(response.errors).toBeUndefined();
+    expect(response.data.before.gapAnalysis.overallFitScore).toBe(80);
+    expect(response.data.runJobGapAnalysis.gapAnalysis.overallFitScore).toBe(
+      50,
+    );
+    expect(response.data.after.gapAnalysis.overallFitScore).toBe(50);
     expect(await usage()).toBe(2);
   });
 

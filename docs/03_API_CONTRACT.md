@@ -1443,6 +1443,8 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
    - **문항 순서 변경 (`updateCoverLetter.questionOrder`)**: `UNIQUE(application_id, question_order)` 충돌을 피하기 위해 한 트랜잭션에서 대상 문항들을 임시값으로 1차 `UPDATE`한 뒤 최종값으로 2차 `UPDATE`합니다. 임시값은 `CHECK (question_order >= 1)`을 지키도록 양수 오프셋(예: 현재 최대값 + 1000)을 사용합니다.
 5. **갭 분석 Stale 해시 (`analysis_input_hash`)**:
    - 공고와 본인 경험·태그를 같은 시점의 데이터로 읽습니다. JOB은 공고 조회에 사용한 읽기 전용 트랜잭션(`REPEATABLE READ`)을 `ExperienceService.getOwnedExperiencesWithTags(userId, tx)`에 전달하고 AI 호출 전에 종료합니다. 태그가 없는 경험과 기존에 연결된 비활성 태그도 포함합니다. 지원 목록에서는 저장된 분석이 있는 경우에만 회원별로 한 번 조회합니다.
+   - 스펙은 위 트랜잭션 종료 후 `CertificationService.getCertifications(userId)`로 별도 조회합니다. 분석에 사용한 스펙과 같은 목록으로 해시를 계산하고, 저장 직후와 이후 조회 시 현재 입력과 비교합니다. 두 조회 사이에 변경된 경험이나 태그도 이때 감지합니다.
+   - 분석 시 한국 시간 기준 오늘 날짜를 모델에 전달합니다. 진행 중인 경험의 기간은 오늘까지 계산하며, 만료일이 오늘보다 이른 스펙은 요건 충족 근거로 사용하지 않습니다. 기준일은 해시에 포함하지 않으며 날짜 변경만으로 재분석을 요청하지 않습니다.
    - 분석 요청과 최신성 조회에 같은 해시 함수를 사용합니다. 입력은 `JSON.stringify({ experiences, expTags, certifications, jobPostingUpdatedAt })`의 UTF-8 바이트이며 SHA-256 결과를 소문자 16진수로 표현합니다.
    - `experiences`는 본인의 미삭제 경험, `certifications`는 본인의 스펙을 각각 `[id, updated_at]` 배열로 만들고 ID 오름차순으로 정렬합니다. `expTags`는 위 경험에 연결된 `experience_tags JOIN tags`의 매핑당 `[tag_id, axis]` 한 쌍을 담고 태그 ID, 축 순으로 정렬합니다. 연결되지 않은 태그는 제외하고 빈 목록은 `[]`로 둡니다.
    - `jobPostingUpdatedAt`은 해당 지원 건에 연결된 개인 공고의 `updated_at`입니다. 모든 시각은 같은 UTC 형식과 정밀도로 직렬화합니다. AI에 전달할 데이터와 해시를 같은 입력에서 만들고, 결과 저장 시점의 값으로 해시를 다시 만들지 않습니다. 조회 시 현재 입력과 저장된 해시가 다르면 `isStale = true`입니다.

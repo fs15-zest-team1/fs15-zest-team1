@@ -4,10 +4,12 @@ import {
   ResolveField,
   Args,
   ID,
+  Info,
   Mutation,
   Query,
   Resolver,
 } from '@nestjs/graphql';
+import type { GraphQLResolveInfo } from 'graphql';
 import { Application } from '@/application/application.model.js';
 import type { GqlContext } from '@/common/gql-context.js';
 import {
@@ -51,10 +53,12 @@ export class ApplicationGapResolver {
     @CurrentUser() user: AuthUser,
     @Parent() parent: Application,
     @Context() context: GqlContext,
+    @Info() info: GraphQLResolveInfo,
   ) {
-    return context.loaders.gapByApplication.load({
-      userId: user.id,
-      applicationId: parent.id,
-    });
+    const loader = context.loaders.gapByApplication;
+    const key = { userId: user.id, applicationId: parent.id };
+    // A preceding mutation field may have changed the result or its inputs.
+    if (info.operation.operation === 'mutation') loader.clear(key);
+    return loader.load(key);
   }
 }
