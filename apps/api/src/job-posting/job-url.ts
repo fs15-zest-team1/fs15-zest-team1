@@ -109,6 +109,8 @@ export async function fetchJobPage(
           lookup: (_host, _options, callback) =>
             callback(null, address, isIP(address)),
           headers: {
+            // User-Agent가 없으면 500으로 거절하는 채용 사이트가 있다.
+            'User-Agent': 'Mozilla/5.0 (compatible; Zest/1.0)',
             Accept: 'text/html, text/plain',
             'Accept-Encoding': 'gzip, deflate, br',
           },
