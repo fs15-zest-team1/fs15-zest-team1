@@ -423,9 +423,9 @@ erDiagram
 | `char_limit` | `integer` | N | `700`, `CHECK (char_limit > 0)` | 목표 글자수 |
 | `include_spaces` | `boolean` | N | `true` | 공백 포함 여부 |
 | `content` | `text` | N | `''` | 자소서 답변 본문 (`[출처: 경험N]` 마커를 단일 소스로 파싱) |
-| `next_citation_number` | `integer` | N | `1`, `CHECK (next_citation_number >= 1)` | 출처 번호 단조 증가 카운터 (`UPDATE ... RETURNING`으로 원자적 발급해 끝번호 삭제 후 재사용·동시성 충돌 방지, AI 초안 전면 재생성 시 `N + 1`로 재설정) |
-| `is_ai_draft` | `boolean` | N | `false` | `AI 초안` 배지 플래그 (AI 초안 생성(SSE / `generateCoverLetterDraft`) 시 `true`로 설정) |
-| `generation_count` | `integer` | N | `0` | 생성/재생성 횟수 |
+| `next_citation_number` | `integer` | N | `1`, `CHECK (next_citation_number >= 1)` | 출처 번호 단조 증가 카운터 (`UPDATE ... RETURNING`으로 원자적 발급해 끝번호 삭제 후 재사용·동시성 충돌 방지, AI 초안을 적용하면 현재 값과 가장 큰 출처 번호 + 1 중 큰 값으로 저장하며 전면 재생성 후에도 줄이지 않음) |
+| `is_ai_draft` | `boolean` | N | `false` | `AI 초안` 배지 플래그 (AI 초안을 적용할 때 `true`로 설정, 생성만으로는 바뀌지 않음) |
+| `generation_count` | `integer` | N | `0` | AI 초안 적용 횟수 (초안을 적용할 때 1 증가) |
 | `created_at` / `updated_at` | `timestamptz` | N | `now()` | 생성 / 수정 시각 |
 
 #### `cover_letter_experiences`
@@ -433,7 +433,8 @@ erDiagram
 | :--- | :--- | :---: | :--- | :--- |
 | `cover_letter_id` | `uuid` | N | `PK`, `FK -> cover_letters.id ON DELETE CASCADE` | 자소서 문항 ID |
 | `experience_id` | `uuid` | N | `PK`, `FK -> experiences.id ON DELETE RESTRICT` | 근거 경험 ID |
-| `citation_number` | `integer` | N | `UNIQUE(cover_letter_id, citation_number)`, `CHECK (citation_number >= 1)` | **번호 불변 규칙**: `cover_letters.next_citation_number`에서 단조 증가 발급하여 편집 중 끝번호를 포함한 어떤 경험을 삭제·추가해도 기존 번호를 절대 재사용·재배열하지 않음 (AI 초안 전면 재생성 시에만 `1..N` 재번호) |
+| `citation_number` | `integer` | N | `UNIQUE(cover_letter_id, citation_number)`, `CHECK (citation_number >= 1)` | **번호 불변 규칙**: `cover_letters.next_citation_number`에서 단조 증가 발급하여 편집 중 끝번호를 포함한 어떤 경험을 삭제·추가해도 기존 번호를 절대 재사용·재배열하지 않음 (AI 초안 전면 재생성 결과를 적용할 때에만 `1..N` 재번호) |
+| `experience_snapshot` | `jsonb` | N | `CoverLetterExperienceSnapshotSchema` 일치 | 작성 당시 경험의 제목·역할·기간·기술·STAR 본문. 경험을 연결하거나 AI 초안을 적용할 때 저장하며, 이후 원본 경험을 수정해도 바뀌지 않음 |
 
 #### `cover_letter_fact_checks` (`P1`)
 | 컬럼명 | 타입 | Null | 기본값 / 제약 | 설명 |
@@ -453,12 +454,12 @@ erDiagram
 | 컬럼명 | 타입 | Null | 기본값 / 제약 | 설명 |
 | :--- | :--- | :---: | :--- | :--- |
 | `id` | `uuid` | N | `PK` | 면접 세션 ID |
-| `application_id` | `uuid` | N | `FK -> applications.id ON DELETE CASCADE`, `INDEX` | 연결 지원 건 (조회 시 `applications.deleted_at IS NULL` 조인 강제) |
+| `application_id` | `uuid` | N | `FK -> applications.id ON DELETE CASCADE`, `INDEX`, **Partial Unique** (`uq_in_progress_mock_interview`): `UNIQUE(application_id) WHERE status = 'IN_PROGRESS'` | 연결 지원 건 (조회 시 `applications.deleted_at IS NULL` 조인 강제). 진행 중인 면접은 지원 건당 최대 1개 |
 | `interviewer_persona` | `job_role_category` | N | - | 6직군 면접관 페르소나 (`DEV`/`PM`/`DESIGN`/`DATA`/`QA`/`ETC`) |
 | `status` | `mock_interview_status` | N | `'IN_PROGRESS'` | `IN_PROGRESS` / `COMPLETED` / `ABANDONED` |
 | `current_turn` | `integer` | N | `0`, `CHECK (current_turn >= 0 AND current_turn <= max_turns)` | 완료된 질문-답변 사이클 수 *(리포트 생성 가능 여부는 `CANDIDATE` 메시지 개수로 판정)* |
 | `max_turns` | `integer` | N | `7`, `CHECK (max_turns BETWEEN 1 AND 7)` | 최대 턴 하드 리밋 |
-| `context_snapshot` | `jsonb` | N | `InterviewContextSnapshotSchema` 일치 | 세션 시작 시점 공고·갭·선택 자소서·선택 경험 고정 스냅샷 (자소서·갭 분석 미보유 시 빈 배열·`null` 허용) |
+| `context_snapshot` | `jsonb` | N | `InterviewContextSnapshotSchema` 일치 | 세션 시작 시점 공고·갭·선택 자소서·선택 경험 고정 스냅샷 (자소서·갭 분석이 없거나 갭 분석을 사용하지 않기로 선택하면 빈 배열·`null` 허용) |
 | `feedback_report` | `jsonb` | Y | `MockInterviewFeedbackReportSchema` 일치 | 종료 후 종합 리포트 JSON (리포트가 저장되기 전에는 `NULL`, `COMPLETED` 상태에서 생성 중·실패 구분 및 복구 판정은 `03_API_CONTRACT.md` 6장 11번 참조, 생성 상태 저장 구조는 `OPEN-20`에서 결정) |
 | `started_at` / `completed_at` | `timestamptz` | N / Y | `now()` / - | 시작 / 종료 시각 |
 

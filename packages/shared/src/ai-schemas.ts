@@ -166,17 +166,15 @@ export const CitedContextSchema = z.object({
 });
 
 // 6. mock_interview_sessions.feedback_report
+const InterviewFeedbackPointSchema = z.object({
+  title: z.string().min(1),
+  detail: z.string().min(1),
+  evidenceTurnNumber: z.number().int().min(1),
+});
+
 export const MockInterviewFeedbackReportSchema = z.object({
-  overallComment: z.string().min(1),
-  starScores: z.object({
-    situation: z.number().int().min(1).max(5),
-    task: z.number().int().min(1).max(5),
-    action: z.number().int().min(1).max(5),
-    result: z.number().int().min(1).max(5),
-    overall: z.number().min(1).max(5),
-  }),
-  strengths: z.array(z.string()),
-  improvements: z.array(z.string()),
+  strengths: z.array(InterviewFeedbackPointSchema),
+  improvements: z.array(InterviewFeedbackPointSchema),
   turnFeedbacks: z.array(
     z.object({
       turnNumber: z.number().int().min(1),

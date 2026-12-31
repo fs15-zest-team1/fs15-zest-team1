@@ -34,9 +34,9 @@
 | **지원/공고** | `/applications/[appId]/job` | `USER` | `SCR-JOB-002` | 개인 공고 상세 조회·수정 및 연동 삭제 (확인 창에서 지원 건 동시 삭제와 하위 기록 접근 불가를 안내하고, 삭제 성공 시 지원함으로 이동) |
 | **지원/공고** | `/applications/[appId]/gap-analysis` | `USER` | `SCR-JOB-003` | 역량 갭 분석 (6대 역량 레이더, 요건별 충족 근거·방어 가이드, 활용 경험 선택 연결) |
 | **지원/공고** | `/applications/[appId]/schedules` | `USER` | `SCR-APP-003` | 지원 건별 전형 일정 (`다가오는 일정` / `일시 미정` / `지난 일정`) |
-| **자소서** | `/applications/[appId]/cover-letters`<br>`/applications/[appId]/cover-letters/[clId]` | `USER` | `SCR-CL-001`<br>`SCR-CL-003`<br>`SCR-CL-004`*(P1)* | 문항별 자기소개서 작성(문항 탭 전환·추가, SSE 초안, 문단 근거·원본 STAR 대조, *P1* 불일치·과장 점검; `[clId]`는 `deepLinkPath` 타겟) |
+| **자소서** | `/applications/[appId]/cover-letters`<br>`/applications/[appId]/cover-letters/[clId]` | `USER` | `SCR-CL-001`<br>`SCR-CL-003`<br>`SCR-CL-004`*(P1)* | 문항별 자기소개서 작성(문항 탭 전환·추가, SSE 초안 미리보기·적용, 문단 근거·작성 당시 경험 대조, *P1* 불일치·과장 점검; `[clId]`는 `deepLinkPath` 타겟) |
 | **내 일정** | `/calendar` | `USER` | `SCR-APP-005` | 통합 내 일정 (월간 캘린더 확정 일정 + 임박 일정 D-day + 일시 미정 분리 패널 + *P1* 스펙 만료일) |
-| **모의면접** | `/interviews` | `USER` | `SCR-INT-001` | 모의 면접 준비 (공고·경험·자소서·갭 자료 선택, `?applicationId=` 프리필 지원) |
+| **모의면접** | `/interviews` | `USER` | `SCR-INT-001` | 모의 면접 준비 (공고·경험·자소서·갭 자료 선택, 최신이 아닌 갭 분석은 재분석 안내 후 사용 여부 선택, 진행 중인 면접 이어하기, `?applicationId=` 프리필 지원) |
 | **모의면접** | `/interviews/[sessionId]` | `USER` | `SCR-INT-002~003`<br>`SCR-INT-004`*(P1)* | 실시간 AI 모의 면접 진행(SSE, *P1* 음성 입력 보조) 및 종료 후 종합 피드백·보완 리포트 |
 | **커뮤니티 (P2)** | `/community` | 전체 | `SCR-COM-001` | 익명 커뮤니티 3종 게시판(`FREE`/`QNA`/`REVIEW`) 목록 |
 | **커뮤니티 (P2)** | `/community/new` · `/community/[postId]/edit` | `USER` | `SCR-COM-003` | 익명 게시글 작성 및 작성자 본인 수정 |
@@ -65,7 +65,7 @@
 | `/experiences/new` · `/experiences/[id]/edit` | 표준 역량 태그 선택(`SCR-EXP-002·003`) · 경험 삭제 확인(`SCR-EXP-002`) · GitHub 중복 저장소 확인(`SCR-EXP-005`) | 현재 URL을 유지하는 **Modal**로 처리 (AI 태그 추천 실패 시에도 동일 태그 선택 Modal 연결, 자소서 연결 경험 삭제 시 `[삭제된 경험]` 보존 안내 포함, GitHub 중복 확인 후 계속 검수 시 결과 상단 안내 유지) |
 | `/applications/[appId]/schedules` *(및 상세)* | 전형 일정 등록·편집 (`SCR-APP-004`) | 현재 화면 위 **Modal**에서 생성·수정·삭제 후 목록 및 `/calendar` 즉시 반영 |
 | `/calendar` · `/applications/[appId]/schedules` *(P2)* | 외부 캘린더 `.ics` 내보내기 (`SCR-APP-006`) | 현재 화면 위 **Modal**에서 확정 일정(`scheduled_at IS NOT NULL`) 파일 다운로드 |
-| `/applications/[appId]/cover-letters/[clId]` | 경험 선택(`SCR-CL-002`) · 재생성 확인 · 근거 대조(`SCR-CL-003`) · *P1* 점검(`SCR-CL-004`) | 경험 선택은 우측 **Drawer**, 전면 재생성은 **확인 Modal**, 문단 근거·원본 STAR 대조 및 *P1* 점검은 에디터 내 뷰 전환으로 처리하며 기존 본문을 보존 *(신규 경험 추가 `E2E-04`는 `/experiences/new?connectCoverLetterId=<clId>&returnTo=...` 경유 후 현재 문항으로 복귀)* |
+| `/applications/[appId]/cover-letters/[clId]` | 경험 선택(`SCR-CL-002`) · 재생성 확인 · 근거 대조(`SCR-CL-003`) · *P1* 점검(`SCR-CL-004`) | 경험 선택은 우측 **Drawer**, 전면 재생성은 **확인 Modal**, 문단 근거·작성 당시 경험 대조 및 *P1* 점검은 에디터 내 뷰 전환으로 처리하며 기존 본문을 보존. 새 초안은 미리보기로 표시하고 `이 초안 적용`을 눌러야 본문에 반영하며, 근거 대조의 `경험 상세 보기`는 최신 경험으로 연결 *(신규 경험 추가 `E2E-04`는 `/experiences/new?connectCoverLetterId=<clId>&returnTo=...` 경유 후 현재 문항으로 복귀)* |
 | `/interviews/[sessionId]` | 면접 진행 → 피드백 리포트 (`SCR-INT-002` → `003`) | 별도 `/report` 하위 경로 없이 동일 세션 URL에서 `status`에 따라 리포트 뷰로 전환 |
 | `/community/[postId]` *(P2)* | 댓글 수정·삭제 확인 · 콘텐츠 신고 (`SCR-COM-004`) | 댓글 작성·수정은 상세 내 인라인, 삭제 확인 및 타인 게시글·댓글 신고는 **Modal**로 처리 |
 | `/admin/tags` · `/admin/reports` *(P2)* | 태그 추가·수정(`SCR-ADM-002`) · 신고 검토·처리(`SCR-ADM-006`) | 태그 추가·수정은 **Modal**, 신고 원문 검토 및 숨김/기각 처리는 우측 **Drawer**(숨김 전 확인 Modal 포함)로 처리 |
@@ -79,5 +79,5 @@
 | **초기 조회 로딩** | 페이지/패널 단위 스켈레톤 표시 (`Next.js 16` `<Suspense>` 경계 준수) |
 | **단건 변경 / 비스트리밍 AI 요청** | 트리거 버튼 로딩 스피너 + 중복 클릭 방지(`disabled`), 기존 폼 입력값 유지 |
 | **SSE 실시간 스트리밍 (`DRAFT`, `MOCK_INTERVIEW_TURN`)** | 1. 스트리밍 중 에디터 직접 입력 및 중복 전송 잠금(`중단` 버튼 활성화)<br>2. 사용자 중단 또는 `event: error` 시 **수신된 `chunk` 텍스트 버퍼를 유지**하고 수동 편집·재시도 제공<br>3. 스트리밍 중 페이지 이탈 시 확인 경고 노출 |
-| **미저장 편집 이탈 경고** | 자소서 에디터, 경험 작성·검수 폼, 공고 검수 폼, 커뮤니티 글 작성 폼에서 `isDirty === true` 상태로 이동/닫기 시 확인 모달 표시 |
+| **미저장 편집 이탈 경고** | 자소서 에디터, 경험 작성·검수 폼, 공고 검수 폼, 커뮤니티 글 작성 폼에서 `isDirty === true` 상태이거나 적용하지 않은 AI 초안이 있을 때 이동/닫기 시 확인 모달 표시 |
 | **빈 상태 (Empty State)** | 데이터 0건과 검색·필터 결과 0건을 구분하여 다음 핵심 행동 CTA 제공 (예: 빈 지원함에서 `공고 탐색`·`개인 공고 등록`·`경험 등록`, 빈 경험 보관함에서 `경험 등록`·3종 진입 경로, 검색·필터 결과 0건에서 `검색 조건 초기화`, 경험 0건 갭 분석 진입 시 `경험 등록` CTA) |

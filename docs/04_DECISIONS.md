@@ -11,7 +11,6 @@
 | ID | 결정 시점 | 항목 | 결정할 세부 내용 (후보 기준) | 반영 대상 SSOT |
 | :--- | :---: | :--- | :--- | :--- |
 | `OPEN-02` | 태그 시드 전 | 초기 표준 역량 태그 시드 & 추천 수 | 6대 역량 축별 초기 태그 목록(후보: 축당 3~4개, 총 18~24개) 및 경험당 AI 최대 추천 개수(후보: `4개`) | `docs/01_SPEC.md` (4.2)<br>`apps/api/src/db/seed` |
-| `OPEN-05` | INT 구현 전 | 면접 STAR 채점 프롬프트 | 면접 피드백 STAR `1~5점` 세부 루브릭 | `docs/01_SPEC.md` (4.6)<br>`docs/03_API_CONTRACT.md` (3.6) |
 | `OPEN-06` | 배포·CI 구성 전 | AWS 세부 배포·CI 인프라 및 공공 API 최종 공급처 | **확정**: AWS, 중간발표(2027-01-06)까지 EC2 + Docker Compose, DB는 RDS PostgreSQL 18.3, CI는 GitHub Actions / **미정**: 중간발표 이후 ECS Fargate 이전 여부, ECR 사용 여부, 공공 채용 API 최종 공급처 | `AGENTS.md` (1장)<br>배포/인프라 설정 |
 
 ## 추가 정책 미결 항목 (JOB–APP 및 APP–CL·INT 연동)
@@ -21,7 +20,6 @@
 | `OPEN-11` | CL 환각 점검(P1) 구현 전 | 종료 상태의 신규 환각·과장 점검 | `runCoverLetterFactCheck` 신규 AI 실행 허용 범위 | CL | `docs/01_SPEC.md` (4.4)<br>`docs/03_API_CONTRACT.md` (6장) |
 | `OPEN-12` | 연관 데이터 보존·파기 구현 전 | 갭 분석·CL·INT 종속 데이터 보존 및 파기 | 지원 건 삭제 후 물리 보존·파기 방식 및 보존 기간 | JOB·CL·INT·공통 기술 | `docs/02_ERD.md` (핵심 설계 원칙 3) |
 | `OPEN-13` | AI/SSE 연동 구현 전 | 자소서·면접·피드백 진행 중 지원 종료·삭제 | 스트림 중단/완료, 후속 저장·응답·쿼터 정산 및 재시도 기준 | APP·CL·INT·공용 AI | `docs/03_API_CONTRACT.md` (4·6장) |
-| `OPEN-14` | CL·EXP 연동 구현 전 | CL 출처 보존·편집 및 새 초안 적용 시점 | 원본 경험 버전·스냅샷 및 사용자 초안 적용 시점의 기존 CL–EXP 정책과 API/Figma 정합성 확인 | CL·EXP | `docs/01_SPEC.md` (4.2·4.4)<br>`docs/03_API_CONTRACT.md` (4·6장) |
 
 ## 구현 시 결정할 기술 세부 사항
 
