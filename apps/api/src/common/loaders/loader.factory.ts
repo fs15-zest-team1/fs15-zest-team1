@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import type { GapAnalysisService } from '@/gap-analysis/gap-analysis.service.js';
+import type { JobGapAnalysis } from '@/gap-analysis/gap-analysis.model.js';
 import DataLoader from 'dataloader';
 import {
   ApplicationRepository,
@@ -28,8 +30,38 @@ export class LoaderFactory {
     private experiences: ExperienceRepository,
   ) {}
 
-  create() {
+  create(gaps: GapAnalysisService) {
     return {
+      gapByApplication: new DataLoader<
+        { userId: string; applicationId: string },
+        JobGapAnalysis | null,
+        string
+      >(
+        async (keys) => {
+          const users = new Set(keys.map((key) => key.userId));
+          const results = new Map(
+            await Promise.all(
+              Array.from(
+                users,
+                async (userId) =>
+                  [
+                    userId,
+                    await gaps.getMany(
+                      userId,
+                      keys
+                        .filter((key) => key.userId === userId)
+                        .map((key) => key.applicationId),
+                    ),
+                  ] as const,
+              ),
+            ),
+          );
+          return keys.map(
+            (key) => results.get(key.userId)?.get(key.applicationId) ?? null,
+          );
+        },
+        { cacheKeyFn: (key) => `${key.userId}:${key.applicationId}` },
+      ),
       statusHistoriesByApplication: new DataLoader<
         { userId: string; applicationId: string },
         ApplicationStatusHistoryRow[],

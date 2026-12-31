@@ -7,6 +7,7 @@ type Application {
   closedAt: DateTime
   createdAt: DateTime!
   currentStatus: ApplicationStatus!
+  gapAnalysis: JobGapAnalysis
   id: ID!
   isClosed: Boolean!
   jobPosting: JobPosting!
@@ -256,6 +257,19 @@ type ExtractJobPostingUrlPayload {
   url: String!
 }
 
+type JobGapAnalysis {
+  analysisInputHash: String!
+  analyzedAt: DateTime!
+  applicationId: ID!
+  id: ID!
+  isStale: Boolean!
+  overallFitScore: Int!
+  radarScores: [RadarAxisScore!]!
+  recommendedExperiences: [RecommendedExperience!]!
+  requirementChecks: [RequirementCheck!]!
+  updatedAt: DateTime!
+}
+
 type JobPosting {
   companyName: String!
   createdAt: DateTime!
@@ -312,6 +326,7 @@ type Mutation {
   importPublicJobPosting(externalJobId: ID!): Application!
   parseJobPosting(rawContent: String!, sourceUrl: String): ParseJobPostingPayload!
   revokeAiConsent: User!
+  runJobGapAnalysis(applicationId: ID!): RunJobGapAnalysisPayload!
   suggestExperienceTags(input: SuggestExperienceTagsInput!): SuggestExperienceTagsPayload!
   transitionApplicationStatus(id: ID!, memo: String, toStatus: ApplicationStatus!): Application!
   updateApplicationNotes(id: ID!, notes: String): Application!
@@ -384,11 +399,44 @@ type Query {
   experience(id: ID!): Experience!
   experiences(filter: ExperienceFilterInput): [Experience!]!
   health: String!
+  jobGapAnalysis(applicationId: ID!): JobGapAnalysis
   me: User!
   publicJobPosting(id: ID!): PublicJobPosting!
   publicJobPostings(filter: PublicJobPostingFilterInput): PublicJobPostingConnection!
   schedules(filter: ScheduleFilterInput): [ApplicationSchedule!]!
   tags(axis: CompetencyAxis, onlyActive: Boolean = true, targetCategory: JobRoleCategory): [Tag!]!
+}
+
+type RadarAxisScore {
+  axis: CompetencyAxis!
+  myScore: Int!
+  requiredScore: Int!
+}
+
+type RecommendedExperience {
+  experience: Experience!
+  experienceId: ID!
+  matchScore: Int!
+  reason: String!
+}
+
+type RequirementCheck {
+  defenseGuide: String
+  evidenceSummary: String!
+  isMet: Boolean!
+  relatedExperienceId: ID
+  requirementText: String!
+  requirementType: RequirementType!
+}
+
+enum RequirementType {
+  PREFERRED
+  REQUIRED
+}
+
+type RunJobGapAnalysisPayload {
+  gapAnalysis: JobGapAnalysis!
+  remainingAiQuota: Int!
 }
 
 input ScheduleFilterInput {
