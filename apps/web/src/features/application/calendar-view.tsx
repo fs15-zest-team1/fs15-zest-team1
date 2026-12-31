@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { formatKstMonthDay, shiftMonth, toKstDateKey } from './date';
 import { MonthGrid } from './month-grid';
 import {
   DaySchedules,
+  ExpiringCertifications,
   UndecidedSchedules,
   UpcomingSchedules,
 } from './schedule-panels';
@@ -15,16 +16,27 @@ import {
   selectUpcoming,
   toDatedSchedules,
 } from './schedule-selectors';
-import type { ScheduleData } from './types';
+import type { ExpiringCertification, ScheduleData } from './types';
 
 export type CalendarViewProps = {
   schedules: readonly ScheduleData[];
+  /** 만료 30일 이내 스펙. 조회 전이거나 없으면 생략한다. */
+  certifications?: readonly ExpiringCertification[];
+  /** 스펙 조회에 실패했을 때 보여 줄 다시 시도 행동. */
+  certificationsError?: ReactNode;
   /** 기준 시각 (ISO 8601). */
   today: string;
 };
 
-export function CalendarView({ schedules, today }: CalendarViewProps) {
+export function CalendarView({
+  schedules,
+  certifications = [],
+  certificationsError,
+  today,
+}: CalendarViewProps) {
   const todayKey = toKstDateKey(today);
+  // 캐시가 자정을 넘기면 어제 만료분이 남을 수 있어 화면의 오늘로 다시 거른다.
+  const expiring = certifications.filter((item) => item.dateKey >= todayKey);
   const dated = toDatedSchedules(schedules);
   const upcoming = selectUpcoming(dated, todayKey);
   const past = selectRecentPast(dated, todayKey);
@@ -39,6 +51,9 @@ export function CalendarView({ schedules, today }: CalendarViewProps) {
     (pickedKey ? undefined : upcoming[0]);
   const selectedKey = pickedKey ?? selected?.dateKey;
   const pickedDay = dated.filter((schedule) => schedule.dateKey === pickedKey);
+  const pickedCertifications = expiring.filter(
+    (item) => item.dateKey === pickedKey,
+  );
   const [year, month] = monthKey.split('-').map(Number);
 
   const moveMonth = (offset: number) => {
@@ -76,7 +91,16 @@ export function CalendarView({ schedules, today }: CalendarViewProps) {
           monthKey={monthKey}
           todayKey={todayKey}
           selectedKey={selectedKey}
-          schedules={dated}
+          schedules={[
+            ...dated,
+            ...expiring.map((item) => ({
+              id: item.id,
+              dateKey: item.dateKey,
+              title: item.name,
+              suffix: '만료',
+              isCompleted: false,
+            })),
+          ]}
           onSelect={(dateKey) => {
             setPickedKey(dateKey);
             setPickedId(
@@ -98,8 +122,12 @@ export function CalendarView({ schedules, today }: CalendarViewProps) {
           )}
           <span>기준일 {formatKstMonthDay(today)}</span>
         </p>
-        {pickedKey && pickedDay.length > 0 && (
-          <DaySchedules dateKey={pickedKey} schedules={pickedDay} />
+        {pickedKey && pickedDay.length + pickedCertifications.length > 0 && (
+          <DaySchedules
+            dateKey={pickedKey}
+            schedules={pickedDay}
+            certifications={pickedCertifications}
+          />
         )}
       </div>
       <div className="min-w-0 space-y-3">
@@ -112,6 +140,11 @@ export function CalendarView({ schedules, today }: CalendarViewProps) {
             setPickedKey(undefined);
             setMonthKey(schedule.dateKey.slice(0, 7));
           }}
+        />
+        <ExpiringCertifications
+          certifications={expiring}
+          todayKey={todayKey}
+          errorAction={certificationsError}
         />
         <UndecidedSchedules schedules={selectUndecided(schedules)} />
       </div>
