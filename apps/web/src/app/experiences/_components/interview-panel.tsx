@@ -11,7 +11,7 @@ import { InlineFeedback } from '@/components/ui/inline-feedback';
 import {
   AiConsentDeclinedError,
   useWithAiConsent,
-} from '@/features/account/ai-consent';
+} from '@/components/ai-consent';
 import { useMe } from '@/features/account/use-me';
 import { ChatStarInterviewMutation } from '@/features/experience/mutations';
 import { errorCode } from '@/lib/graphql-error';

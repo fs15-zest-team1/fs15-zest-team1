@@ -8,7 +8,7 @@ import { SuggestExperienceTagsMutation } from '@/features/experience/mutations';
 import {
   AiConsentDeclinedError,
   useWithAiConsent,
-} from '@/features/account/ai-consent';
+} from '@/components/ai-consent';
 import { graphqlClient } from '@/lib/graphql-client';
 import { hasFormErrors, validateExperienceDraft } from './validation';
 import { draftToSuggestInput } from './map';

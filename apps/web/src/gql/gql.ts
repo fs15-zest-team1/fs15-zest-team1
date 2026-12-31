@@ -21,9 +21,9 @@ type Documents = {
     "\n  query GetJob($appId: ID!) {\n    application(id: $appId) {\n      id\n      isClosed\n      jobPosting {\n        id\n        companyName\n        positionTitle\n        roleCategory\n        sourceUrl\n        rawContent\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n        deadlineAt\n      }\n    }\n  }\n": typeof types.GetJobDocument,
     "\n  mutation DeleteJob($id: ID!) {\n    deleteJobPosting(id: $id)\n  }\n": typeof types.DeleteJobDocument,
     "\n  mutation UpdateJob($id: ID!, $input: UpdateJobPostingInput!) {\n    updateJobPosting(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateJobDocument,
+    "\n  mutation GrantAiConsent($version: String!) {\n    grantAiConsent(version: $version) {\n      id\n    }\n  }\n": typeof types.GrantAiConsentDocument,
     "\n  query Me {\n    me {\n      id\n      email\n      nickname\n      preferredCategory\n      githubUsername\n      aiConsentAt\n      hasValidAiConsent\n      oauthAccount {\n        provider\n        providerUsername\n      }\n    }\n  }\n": typeof types.MeDocument,
     "\n  mutation UpdateProfile($input: UpdateProfileInput!) {\n    updateProfile(input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateProfileDocument,
-    "\n  mutation GrantAiConsent($version: String!) {\n    grantAiConsent(version: $version) {\n      id\n    }\n  }\n": typeof types.GrantAiConsentDocument,
     "\n  mutation RevokeAiConsent {\n    revokeAiConsent {\n      id\n    }\n  }\n": typeof types.RevokeAiConsentDocument,
     "\n  fragment ApplicationCard on Application {\n    id\n    currentStatus\n    appliedAt\n    closedAt\n    schedules {\n      id\n      title\n      scheduledAt\n      isCompleted\n    }\n  }\n": typeof types.ApplicationCardFragmentDoc,
     "\n  fragment CalendarSchedule on ApplicationSchedule {\n    id\n    applicationId\n    companyName\n    title\n    scheduledAt\n    locationOrLink\n    isCompleted\n  }\n": typeof types.CalendarScheduleFragmentDoc,
@@ -63,9 +63,9 @@ const documents: Documents = {
     "\n  query GetJob($appId: ID!) {\n    application(id: $appId) {\n      id\n      isClosed\n      jobPosting {\n        id\n        companyName\n        positionTitle\n        roleCategory\n        sourceUrl\n        rawContent\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n        deadlineAt\n      }\n    }\n  }\n": types.GetJobDocument,
     "\n  mutation DeleteJob($id: ID!) {\n    deleteJobPosting(id: $id)\n  }\n": types.DeleteJobDocument,
     "\n  mutation UpdateJob($id: ID!, $input: UpdateJobPostingInput!) {\n    updateJobPosting(id: $id, input: $input) {\n      id\n    }\n  }\n": types.UpdateJobDocument,
+    "\n  mutation GrantAiConsent($version: String!) {\n    grantAiConsent(version: $version) {\n      id\n    }\n  }\n": types.GrantAiConsentDocument,
     "\n  query Me {\n    me {\n      id\n      email\n      nickname\n      preferredCategory\n      githubUsername\n      aiConsentAt\n      hasValidAiConsent\n      oauthAccount {\n        provider\n        providerUsername\n      }\n    }\n  }\n": types.MeDocument,
     "\n  mutation UpdateProfile($input: UpdateProfileInput!) {\n    updateProfile(input: $input) {\n      id\n    }\n  }\n": types.UpdateProfileDocument,
-    "\n  mutation GrantAiConsent($version: String!) {\n    grantAiConsent(version: $version) {\n      id\n    }\n  }\n": types.GrantAiConsentDocument,
     "\n  mutation RevokeAiConsent {\n    revokeAiConsent {\n      id\n    }\n  }\n": types.RevokeAiConsentDocument,
     "\n  fragment ApplicationCard on Application {\n    id\n    currentStatus\n    appliedAt\n    closedAt\n    schedules {\n      id\n      title\n      scheduledAt\n      isCompleted\n    }\n  }\n": types.ApplicationCardFragmentDoc,
     "\n  fragment CalendarSchedule on ApplicationSchedule {\n    id\n    applicationId\n    companyName\n    title\n    scheduledAt\n    locationOrLink\n    isCompleted\n  }\n": types.CalendarScheduleFragmentDoc,
@@ -143,15 +143,15 @@ export function graphql(source: "\n  mutation UpdateJob($id: ID!, $input: Update
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
+export function graphql(source: "\n  mutation GrantAiConsent($version: String!) {\n    grantAiConsent(version: $version) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation GrantAiConsent($version: String!) {\n    grantAiConsent(version: $version) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
 export function graphql(source: "\n  query Me {\n    me {\n      id\n      email\n      nickname\n      preferredCategory\n      githubUsername\n      aiConsentAt\n      hasValidAiConsent\n      oauthAccount {\n        provider\n        providerUsername\n      }\n    }\n  }\n"): (typeof documents)["\n  query Me {\n    me {\n      id\n      email\n      nickname\n      preferredCategory\n      githubUsername\n      aiConsentAt\n      hasValidAiConsent\n      oauthAccount {\n        provider\n        providerUsername\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation UpdateProfile($input: UpdateProfileInput!) {\n    updateProfile(input: $input) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateProfile($input: UpdateProfileInput!) {\n    updateProfile(input: $input) {\n      id\n    }\n  }\n"];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(source: "\n  mutation GrantAiConsent($version: String!) {\n    grantAiConsent(version: $version) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation GrantAiConsent($version: String!) {\n    grantAiConsent(version: $version) {\n      id\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

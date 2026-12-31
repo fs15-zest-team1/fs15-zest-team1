@@ -2,7 +2,7 @@ import { corsHeaders, expect, me, test, type Page } from './test';
 
 async function mockConsent(page: Page, agreed = false) {
   const calls: string[] = [];
-  const state = { agreed, failNext: false };
+  const state = { agreed, failNext: false, hold: Promise.resolve() };
   await page.route('**/graphql', async (route) => {
     if (route.request().method() === 'OPTIONS') return route.fallback();
     const { query } = route.request().postDataJSON();
@@ -34,6 +34,7 @@ async function mockConsent(page: Page, agreed = false) {
       });
     }
     if (name === 'ChatStarInterview') {
+      await state.hold;
       if (!state.agreed) return fail('AI_CONSENT_REQUIRED');
       return reply({
         data: {
@@ -105,6 +106,7 @@ test('창을 닫으면 작성하던 답변을 그대로 둔다', async ({ page }
   await expect(consentDialog(page)).toBeHidden();
   await expect(answer).toHaveValue('결제 오류를 줄였어요.');
   await expect(answer).toBeEnabled();
+  await expect(page.getByRole('button', { name: '답변 전송' })).toBeFocused();
   await expect(page.getByText('추가 질문을 만들지 못했어요')).toBeHidden();
   expect(calls).not.toContain('GrantAiConsent');
 });
@@ -118,6 +120,45 @@ test('동의 없이 직접 작성하면 답변을 가지고 작성 화면으로 
   await expect(page).toHaveURL(/method=manual/);
   await expect(page.getByText('결제 오류를 줄였어요.')).toBeVisible();
   expect(calls).not.toContain('GrantAiConsent');
+});
+
+test('Escape로 닫아도 쓰던 입력칸으로 돌아간다', async ({ page }) => {
+  await mockConsent(page);
+  await page.goto('/experiences/new?method=interview');
+  const answer = page.getByRole('textbox', { name: '답변 작성' });
+  await answer.fill('결제 오류를 줄였어요.');
+  await answer.press('Enter');
+  await expect(consentDialog(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(consentDialog(page)).toBeHidden();
+  await expect(answer).toBeFocused();
+});
+
+test('직접 작성으로 넘어간 뒤 온 응답에는 동의 창을 띄우지 않는다', async ({
+  page,
+}) => {
+  const { calls, state } = await mockConsent(page);
+  let release = () => {};
+  state.hold = new Promise((resolve) => (release = resolve));
+  await page.goto('/experiences/new?method=interview');
+  await page
+    .getByRole('textbox', { name: '답변 작성' })
+    .fill('결제 오류를 줄였어요.');
+  await page.getByRole('button', { name: '답변 전송' }).click();
+  await expect.poll(() => requests(calls, 'ChatStarInterview')).toBe(1);
+  await page.getByRole('button', { name: '직접 작성으로 전환' }).click();
+  await expect(page).toHaveURL(/method=manual/);
+  await expect(page.getByText('결제 오류를 줄였어요.')).toBeVisible();
+
+  const late = page.waitForResponse(
+    (response) =>
+      response.request().postData()?.includes('ChatStarInterview') ?? false,
+  );
+  release();
+  await (await late).finished();
+  await page.waitForTimeout(500);
+  await expect(consentDialog(page)).toHaveCount(0);
+  expect(requests(calls, 'ChatStarInterview')).toBe(1);
 });
 
 test('뒤로 가면 동의 창을 닫는다', async ({ page }) => {
@@ -142,7 +183,7 @@ test('GitHub 추출도 닫으면 입력을 두고, 동의하면 이어서 한다
   const extract = page.getByRole('button', { name: '추출하기' });
   await extract.click();
   await consentDialog(page).getByRole('button', { name: '닫기' }).click();
-  await expect(extract).toBeEnabled();
+  await expect(extract).toBeFocused();
   expect(requests(calls, 'ExtractGithubExperience')).toBe(1);
 
   await extract.click();
@@ -165,7 +206,7 @@ test('태그 추천도 동의하면 이어서 하고, 닫으면 실패로 보지
   const recommend = page.getByRole('button', { name: 'AI 태그 추천' });
   await recommend.click();
   await consentDialog(page).getByRole('button', { name: '닫기' }).click();
-  await expect(recommend).toBeEnabled();
+  await expect(recommend).toBeFocused();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await recommend.click();

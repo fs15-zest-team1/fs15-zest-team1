@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import {
   AiConsentDeclinedError,
   useWithAiConsent,
-} from '@/features/account/ai-consent';
+} from '@/components/ai-consent';
 import { useMe } from '@/features/account/use-me';
 import { TagFieldsFragment } from '@/features/experience/fragments';
 import { errorCode, failureMessage, fieldErrors } from '@/lib/graphql-error';

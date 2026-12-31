@@ -26,14 +26,6 @@ export const UpdateProfileMutation = graphql(`
   }
 `);
 
-export const GrantAiConsentMutation = graphql(`
-  mutation GrantAiConsent($version: String!) {
-    grantAiConsent(version: $version) {
-      id
-    }
-  }
-`);
-
 export const RevokeAiConsentMutation = graphql(`
   mutation RevokeAiConsent {
     revokeAiConsent {

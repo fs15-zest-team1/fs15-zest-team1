@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { AccountMenu } from '@/features/account/account-menu';
 import { AccountSettingsProvider } from '@/features/account/account-settings';
-import { AiConsentProvider } from '@/features/account/ai-consent';
+import { AiConsentProvider } from '@/components/ai-consent';
 import { AppShell } from './app-shell';
 import {
   memberNavigationItems,

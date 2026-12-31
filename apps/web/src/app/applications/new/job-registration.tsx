@@ -10,7 +10,7 @@ import { InlineFeedback } from '@/components/ui/inline-feedback';
 import {
   AiConsentDeclinedError,
   useWithAiConsent,
-} from '@/features/account/ai-consent';
+} from '@/components/ai-consent';
 import { graphqlClient } from '@/lib/graphql-client';
 import { queryKeys } from '@/lib/query-keys';
 import { JobContentInput } from './job-content-input';

@@ -11,15 +11,25 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { graphql } from '@/gql';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { graphqlClient } from '@/lib/graphql-client';
 import { errorCode, failureMessage } from '@/lib/graphql-error';
 import { queryKeys } from '@/lib/query-keys';
-import { GrantAiConsentMutation } from './queries';
+
+const GrantAiConsentMutation = graphql(`
+  mutation GrantAiConsent($version: String!) {
+    grantAiConsent(version: $version) {
+      id
+    }
+  }
+`);
 
 type Choice = 'agree' | 'manual' | 'close';
+type Asker = { signal: AbortSignal; returnTo: Element | null };
+type Waiting = Asker & { answer: (choice: Choice) => void };
 
 export class AiConsentDeclinedError extends Error {
   constructor(readonly wantsManual: boolean) {
@@ -28,21 +38,40 @@ export class AiConsentDeclinedError extends Error {
   }
 }
 
-const AskConsentContext = createContext<() => Promise<Choice>>(async () => {
-  throw new Error('AiConsentProvider 안에서 사용해 주세요.');
-});
+const AskConsentContext = createContext<(asker: Asker) => Promise<Choice>>(
+  async () => {
+    throw new Error('AiConsentProvider 안에서 사용해 주세요.');
+  },
+);
+
+function focusWhenEnabled(target: Element | null, tries = 30) {
+  if (!(target instanceof HTMLElement) || !target.isConnected) return;
+  if (!target.matches(':disabled')) return target.focus();
+  if (tries > 0)
+    requestAnimationFrame(() => focusWhenEnabled(target, tries - 1));
+}
 
 export function useWithAiConsent() {
   const askConsent = useContext(AskConsentContext);
+  const screen = useRef(new AbortController());
+
+  useEffect(() => {
+    const controller = new AbortController();
+    screen.current = controller;
+    return () => controller.abort();
+  }, []);
+
   return useCallback(
     async <T,>(request: () => Promise<T>): Promise<T> => {
+      const { signal } = screen.current;
+      const returnTo = document.activeElement;
       try {
         return await request();
       } catch (error) {
         if (errorCode(error) !== 'AI_CONSENT_REQUIRED') throw error;
       }
-      const choice = await askConsent();
-      if (choice !== 'agree')
+      const choice = await askConsent({ signal, returnTo });
+      if (choice !== 'agree' || signal.aborted)
         throw new AiConsentDeclinedError(choice === 'manual');
       return request();
     },
@@ -53,19 +82,38 @@ export function useWithAiConsent() {
 export function AiConsentProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const waiting = useRef<((choice: Choice) => void)[]>([]);
+  const waiting = useRef<Waiting[]>([]);
+  const focusTarget = useRef<Element | null>(null);
 
   const askConsent = useCallback(
-    () =>
+    ({ signal, returnTo }: Asker) =>
       new Promise<Choice>((resolve) => {
-        waiting.current.push(resolve);
+        if (signal.aborted) return resolve('close');
+        const leave = () => {
+          waiting.current = waiting.current.filter((item) => item !== entry);
+          if (!waiting.current.length) setOpen(false);
+          resolve('close');
+        };
+        const entry: Waiting = {
+          signal,
+          returnTo,
+          answer: (choice) => {
+            signal.removeEventListener('abort', leave);
+            resolve(choice);
+          },
+        };
+        waiting.current.push(entry);
+        signal.addEventListener('abort', leave, { once: true });
         setOpen(true);
       }),
     [],
   );
   const finish = useCallback((choice: Choice) => {
     setOpen(false);
-    waiting.current.splice(0).forEach((resolve) => resolve(choice));
+    const asked = waiting.current.splice(0);
+    focusTarget.current =
+      choice === 'close' ? (asked[0]?.returnTo ?? null) : null;
+    asked.forEach(({ answer }) => answer(choice));
   }, []);
 
   const { mutate, reset, error, isPending } = useMutation({
@@ -100,6 +148,11 @@ export function AiConsentProvider({ children }: { children: ReactNode }) {
         open={open}
         onOpenChange={() => decline('close')}
         trigger={<span className="hidden" />}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          focusWhenEnabled(focusTarget.current);
+          focusTarget.current = null;
+        }}
       >
         <div className="space-y-4.5">
           <div className="space-y-2.5 rounded-card bg-surface-page p-3.5">
