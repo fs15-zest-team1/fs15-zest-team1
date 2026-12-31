@@ -448,13 +448,21 @@ test.describe('일광 절약 시간 종료 시각', () => {
   });
 });
 
-test('최신 동의가 확인되면 원문과 URL을 바꾸지 않고 같은 분석을 재시도한다', async ({
+test('동의하면 원문과 URL을 바꾸지 않고 같은 분석을 이어서 한다', async ({
   page,
 }) => {
   const attempts: unknown[] = [];
+  const versions: unknown[] = [];
   await page.route('**/graphql', async (route) => {
-    if (!route.request().postData()?.includes('mutation ParseJob'))
-      return route.fallback();
+    const body = route.request().postData() ?? '';
+    if (body.includes('mutation GrantAiConsent')) {
+      versions.push(route.request().postDataJSON().variables.version);
+      return route.fulfill({
+        headers: corsHeaders,
+        json: { data: { grantAiConsent: { id: 'u1' } } },
+      });
+    }
+    if (!body.includes('mutation ParseJob')) return route.fallback();
     attempts.push(route.request().postDataJSON().variables);
     if (attempts.length > 1) return route.fallback();
     return route.fulfill({
@@ -470,14 +478,14 @@ test('최신 동의가 확인되면 원문과 URL을 바꾸지 않고 같은 분
   await page.getByRole('button', { name: '공고 불러오기' }).click();
   await page.getByRole('checkbox', { name: /외부 AI/ }).check();
   await page.getByRole('button', { name: 'AI 분석하기' }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('최신 AI 이용 동의');
-  await dialog
-    .getByRole('button', { name: '동의 상태 다시 확인하고 분석' })
+  await page
+    .getByRole('dialog', { name: '외부 AI 이용 동의' })
+    .getByRole('button', { name: '동의하기' })
     .click();
   await expect(page.getByRole('textbox', { name: '기업명' })).toHaveValue(
     '오솔지도',
   );
+  expect(versions).toEqual(['v1']);
   expect(attempts).toEqual(
     Array(2).fill({
       rawContent: '오솔지도 프론트엔드 개발',

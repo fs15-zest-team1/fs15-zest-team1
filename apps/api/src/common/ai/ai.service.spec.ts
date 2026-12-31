@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { z } from 'zod';
+import type { UserRepository, UserRow } from '@/user/user.repository.js';
 import { AiQuotaService } from './ai-quota.service.js';
 import { AiService } from './ai.service.js';
 import { AiUsageRepository } from './ai-usage.repository.js';
@@ -21,11 +22,18 @@ function setup() {
   const consume = vi.fn(async () => ({ date: '2026-12-29', remaining: 29 }));
   const restore = vi.fn(async () => {});
   const create = vi.fn(async () => {});
+  const findActiveById = vi.fn(
+    async (_id: string): Promise<Partial<UserRow> | undefined> => ({
+      aiConsentAt: new Date(),
+      aiConsentVersion: 'v1',
+    }),
+  );
   const service = new AiService(
     { consume, restore } as unknown as AiQuotaService,
     { create } as unknown as AiUsageRepository,
+    { findActiveById } as unknown as UserRepository,
   );
-  return { service, consume, restore, create };
+  return { service, findActiveById, consume, restore, create };
 }
 
 describe('AiService', () => {
@@ -139,4 +147,40 @@ describe('AiService.stream', () => {
       expect.objectContaining({ status: 'ERROR', errorMessage: '사용자 중단' }),
     );
   });
+});
+
+describe('AI 이용 동의', () => {
+  const cases: { name: string; user: Partial<UserRow> | null }[] = [
+    {
+      name: '동의한 적이 없으면',
+      user: { aiConsentAt: null, aiConsentVersion: null },
+    },
+    {
+      name: '예전 내용에만 동의했으면',
+      user: { aiConsentAt: new Date(), aiConsentVersion: 'v0' },
+    },
+    { name: '회원을 찾을 수 없으면', user: null },
+  ];
+
+  it.each(cases)(
+    '$name 횟수를 깎지 않고 AI도 부르지 않는다',
+    async ({ user }) => {
+      const { service, findActiveById, consume, create } = setup();
+      findActiveById.mockResolvedValue(user ?? undefined);
+      const callClaude = vi.fn();
+      Object.assign(service, { client: { messages: { create: callClaude } } });
+      const refusal = {
+        extensions: { code: 'AI_CONSENT_REQUIRED', requiredVersion: 'v1' },
+      };
+
+      await expect(
+        service.generate({ ...input, mock: { company: '제스트' } }),
+      ).rejects.toMatchObject(refusal);
+      await expect(service.stream(streamInput)).rejects.toMatchObject(refusal);
+      expect(findActiveById).toHaveBeenCalledWith('test');
+      expect(consume).not.toHaveBeenCalled();
+      expect(callClaude).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+    },
+  );
 });

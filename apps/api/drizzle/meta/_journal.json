@@ -64,6 +64,13 @@
       "when": 1798532900114,
       "tag": "0008_job_client_request",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798605088725,
+      "tag": "0009_fearless_maverick",
+      "breakpoints": true
     }
   ]
 }

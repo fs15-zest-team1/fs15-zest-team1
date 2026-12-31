@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { AccountMenu } from '@/features/account/account-menu';
 import { AccountSettingsProvider } from '@/features/account/account-settings';
+import { AiConsentProvider } from '@/components/ai-consent';
 import { AppShell } from './app-shell';
 import {
   memberNavigationItems,
@@ -38,7 +39,7 @@ export function MemberShell({
         breadcrumb={breadcrumb}
         contentClassName={contentClassName}
       >
-        {children}
+        <AiConsentProvider>{children}</AiConsentProvider>
       </AppShell>
     </AccountSettingsProvider>
   );

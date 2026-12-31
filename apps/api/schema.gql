@@ -71,6 +71,19 @@ type ApplicationStatusHistory {
   toStatus: ApplicationStatus!
 }
 
+type Certification {
+  acquiredAt: Date
+  createdAt: DateTime!
+  daysUntilExpiry: Int
+  expiresAt: Date
+  id: ID!
+  isExpiringSoon: Boolean!
+  issuer: String
+  name: String!
+  scoreOrGrade: String
+  updatedAt: DateTime!
+}
+
 enum CompetencyAxis {
   COLLAB_COMM
   DATA_IMPACT
@@ -95,6 +108,14 @@ type CoverLetter {
   questionOrder: Int!
   questionText: String!
   updatedAt: DateTime!
+}
+
+input CreateCertificationInput {
+  acquiredAt: Date
+  expiresAt: Date
+  issuer: String
+  name: String!
+  scoreOrGrade: String
 }
 
 input CreateCoverLetterInput {
@@ -274,22 +295,27 @@ enum JobRoleCategory {
 
 type Mutation {
   chatStarInterview(input: StarInterviewChatInput!): StarInterviewChatPayload!
+  createCertification(input: CreateCertificationInput!): Certification!
   createCoverLetter(applicationId: ID!, input: CreateCoverLetterInput!): CoverLetter!
   createExperience(extractionToken: String, input: CreateExperienceInput!): Experience!
   createJobPosting(input: CreateJobPostingInput!): Application!
   createSchedule(applicationId: ID!, input: CreateScheduleInput!): ApplicationSchedule!
   deleteApplication(id: ID!): Boolean!
+  deleteCertification(id: ID!): Boolean!
   deleteCoverLetter(id: ID!): Boolean!
   deleteExperience(id: ID!): Boolean!
   deleteJobPosting(id: ID!): Boolean!
   deleteSchedule(id: ID!): Boolean!
   extractGithubExperience(input: ExtractGithubExperienceInput!): ExtractGithubExperiencePayload!
   extractJobPostingUrl(url: String!): ExtractJobPostingUrlPayload!
+  grantAiConsent(version: String!): User!
   importPublicJobPosting(externalJobId: ID!): Application!
   parseJobPosting(rawContent: String!, sourceUrl: String): ParseJobPostingPayload!
+  revokeAiConsent: User!
   suggestExperienceTags(input: SuggestExperienceTagsInput!): SuggestExperienceTagsPayload!
   transitionApplicationStatus(id: ID!, memo: String, toStatus: ApplicationStatus!): Application!
   updateApplicationNotes(id: ID!, notes: String): Application!
+  updateCertification(id: ID!, input: UpdateCertificationInput!): Certification!
   updateCoverLetter(id: ID!, input: UpdateCoverLetterInput!): CoverLetter!
   updateExperience(id: ID!, input: UpdateExperienceInput!): Experience!
   updateJobPosting(id: ID!, input: UpdateJobPostingInput!): JobPosting!
@@ -350,6 +376,7 @@ type Query {
   application(id: ID!): Application!
   applicationStats: ApplicationStats!
   applications(filter: ApplicationFilterInput): [Application!]!
+  certifications: [Certification!]!
   coverLetter(id: ID!): CoverLetter!
   coverLetters(applicationId: ID!): [CoverLetter!]!
   dashboardSummary: DashboardSummary!
@@ -450,6 +477,14 @@ type Tag {
   targetCategory: JobRoleCategory
 }
 
+input UpdateCertificationInput {
+  acquiredAt: Date
+  expiresAt: Date
+  issuer: String
+  name: String
+  scoreOrGrade: String
+}
+
 input UpdateCoverLetterInput {
   charLimit: Int
   content: String
@@ -504,8 +539,11 @@ input UpdateScheduleInput {
 }
 
 type User {
+  aiConsentAt: DateTime
+  aiConsentVersion: String
   email: String!
   githubUsername: String
+  hasValidAiConsent: Boolean!
   id: ID!
   nickname: String!
   oauthAccount: OAuthAccount

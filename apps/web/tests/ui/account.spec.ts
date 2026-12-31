@@ -7,6 +7,8 @@ import {
   type Page,
 } from './test';
 
+const emptyLists = { experiences: [], tags: [] };
+
 /** 저장하면 바뀐 내용으로 다시 응답하고, 보낸 입력을 기록한다. */
 async function mockAccount(
   page: Page,
@@ -21,7 +23,7 @@ async function mockAccount(
     if (!query.includes('updateProfile'))
       return route.fulfill({
         headers: corsHeaders,
-        json: { data: { me: current } },
+        json: { data: { me: current, ...emptyLists } },
       });
     inputs.push(variables.input);
     if (!updateErrors) current = { ...current, ...variables.input };
@@ -149,6 +151,7 @@ test('다른 탭에서 계정이 바뀌었으면 저장하지 않고 새 계정�
               data: {
                 me: isFirst ? me : { ...me, id: 'u2', nickname: '다른 회원' },
                 updateProfile: { id: 'u' },
+                ...emptyLists,
               },
             },
     });
@@ -173,8 +176,8 @@ test('로그아웃하면 로그인 화면으로 가고, 실패하면 알린다',
   );
   await page.goto('/experiences');
   // 화면 안에서 이동해야 뒤로 갔을 때 메모리에 남은 상태를 확인할 수 있다.
-  await page.getByRole('link', { name: '공통 폼 접근성 개선' }).click();
-  await expect(page).toHaveURL('/experiences/exp-1/edit');
+  await page.getByRole('button', { name: '경험 등록' }).first().click();
+  await expect(page).toHaveURL(/\/experiences\/new/);
   await accountButton(page).click();
   const logout = page.getByRole('button', { name: '로그아웃' });
   await logout.click();
@@ -209,7 +212,7 @@ test('로그아웃과 겹친 저장은 그사이 로그인한 다른 계정으�
       json:
         isUpdate && expired
           ? { errors: [{ extensions: { code: 'UNAUTHENTICATED' } }] }
-          : { data: { me, updateProfile: { id: 'u' } } },
+          : { data: { me, updateProfile: { id: 'u' }, ...emptyLists } },
     });
     expired &&= !isUpdate;
   });
