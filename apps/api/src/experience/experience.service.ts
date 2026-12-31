@@ -12,7 +12,7 @@ import { z } from 'zod';
 import { AiService } from '@/common/ai/ai.service.js';
 import { AppError, ErrorCode } from '@/common/app-error.js';
 import { env } from '@/env.js';
-import { UserRepository } from '@/user/user.repository.js';
+import { UserRepository, type UserRow } from '@/user/user.repository.js';
 import { assertAiConsent } from '@/user/user.service.js';
 import type {
   CreateExperienceInput,
@@ -74,6 +74,19 @@ const requiredText = (label: string, max?: number) => {
 function emptyToNull(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
+}
+
+function remainingAiQuota(
+  user: Pick<
+    UserRow,
+    'dailyAiQuotaLimit' | 'dailyAiQuotaUsed' | 'quotaResetDate'
+  >,
+) {
+  const todayKst = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul',
+  }).format(new Date());
+  const used = user.quotaResetDate >= todayKst ? user.dailyAiQuotaUsed : 0;
+  return Math.max(0, user.dailyAiQuotaLimit - used);
 }
 
 function parseDate(value: string | null | undefined, field: string) {
@@ -236,6 +249,14 @@ export class ExperienceService {
   }
 
   async chatStarInterview(userId: string, input: StarInterviewChatInput) {
+    const user = await this.users.findActiveById(userId);
+    assertAiConsent(user);
+    if (!user) {
+      throw new AppError(
+        ErrorCode.AI_CONSENT_REQUIRED,
+        'AI 기능을 사용하려면 이용 동의가 필요합니다.',
+      );
+    }
     const messages = this.parseStarChatMessages(input.messages ?? []);
     if (messages.length === 0) {
       return {
@@ -245,7 +266,7 @@ export class ExperienceService {
         draft: null,
         suggestedTags: [],
         extractionToken: null,
-        remainingAiQuota: 30,
+        remainingAiQuota: remainingAiQuota(user),
       };
     }
 
