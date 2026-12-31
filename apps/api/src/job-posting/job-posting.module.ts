@@ -12,10 +12,16 @@ import { JobPostingResolver } from './job-posting.resolver.js';
 import { JobDeletionService } from './job-deletion.service.js';
 import { JobRegistrationService } from './job-registration.service.js';
 import { JobUrlRepository } from './job-url.repository.js';
+import { PublicJobRepository } from './public-job.repository.js';
+import { PublicJobResolver } from './public-job.resolver.js';
+import { PublicJobService } from './public-job.service.js';
 
 @Module({
   imports: [ApplicationModule, AiModule, UserModule],
   providers: [
+    PublicJobRepository,
+    PublicJobResolver,
+    PublicJobService,
     JobPostingRepository,
     JobPostingResolver,
     JobRegistrationService,

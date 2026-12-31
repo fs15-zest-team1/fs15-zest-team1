@@ -2,6 +2,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { env } from '@/env.js';
 import * as schema from '@/db/schema/index.js';
+import { seedJobs } from './jobs.js';
 
 const pool = new Pool({ connectionString: env.DATABASE_URL });
 const db = drizzle(pool, { schema });
@@ -10,7 +11,7 @@ type Seed = (
   tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
 ) => Promise<void>;
 
-const seeds: Seed[] = [];
+const seeds: Seed[] = [seedJobs];
 
 try {
   await db.transaction(async (tx) => {

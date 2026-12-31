@@ -66,6 +66,10 @@ import { OAuthModule } from './auth/oauth.module.js';
                     quotaResetAt: err.extensions?.quotaResetAt,
                   }
                 : {}),
+              ...(code === 'CONFLICT' &&
+              typeof err.extensions?.existingId === 'string'
+                ? { existingId: err.extensions.existingId }
+                : {}),
             },
           };
         },
