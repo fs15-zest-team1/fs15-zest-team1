@@ -102,9 +102,7 @@ export function GapScreen({
     // A returning screen reads the cache without attaching an observer to
     // the original mutation. Retain it for one quota day, even after unmount.
     gcTime: 24 * 60 * 60 * 1000,
-    onMutate: () => ({
-      jobUpdatedAt: query.data?.application.jobPosting.updatedAt,
-    }),
+    onMutate: (): { confirmedJobVersion?: string } => ({}),
     retry: false,
     mutationFn: () =>
       withAiConsent(async () => {
@@ -126,15 +124,28 @@ export function GapScreen({
       setSelected([]);
       await refreshApplication();
     },
-    onError: async (error) => {
-      const { code } = jobError(error, '');
+    onError: async (error, _variables, attempt) => {
+      const { code, fieldErrors } = jobError(error, '');
       if (
         code === 'NOT_FOUND' ||
         code === 'FORBIDDEN' ||
         code === 'APPLICATION_CLOSED' ||
         code === 'VALIDATION_ERROR'
       ) {
+        const before = cache.getQueryState(key)?.dataUpdateCount ?? 0;
         await refreshApplication();
+        // The error contract has no input version. The pre-run cache can be
+        // stale, so only a successful post-error read establishes a baseline.
+        if (!fieldErrors?.jobPosting || !attempt) return;
+        const fresh = cache.getQueryState<GetJobGapQuery>(key);
+        const version = fresh?.data?.application.jobPosting.updatedAt;
+        if (
+          fresh?.status === 'success' &&
+          fresh.dataUpdateCount > before &&
+          typeof version === 'string'
+        ) {
+          attempt.confirmedJobVersion = version;
+        }
       }
     },
   });
@@ -201,9 +212,12 @@ export function GapScreen({
   const { application, experiences } = query.data;
   const job = application.jobPosting;
   const titles = new Map(experiences.map((row) => [row.id, row.title]));
+  const confirmedVersion = latest?.context?.confirmedJobVersion;
   const unresolvedJobError =
     !!failure.fieldErrors?.jobPosting &&
-    latest?.context?.jobUpdatedAt === job.updatedAt;
+    (!confirmedVersion ||
+      typeof job.updatedAt !== 'string' ||
+      !(Date.parse(job.updatedAt) > Date.parse(confirmedVersion)));
   // The server rejects experiences only when none remain. A successful
   // refresh with at least one experience supersedes that specific error.
   const experienceAdded =

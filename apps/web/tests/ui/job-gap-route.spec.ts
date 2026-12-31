@@ -358,14 +358,18 @@ test('구조화된 정보가 없는 기존 공고도 분석 전에 공고 보완
   expect(state.runs).toBe(0);
 });
 
-test('판단할 요구 사항이 없으면 공고 수정을 안내하고 자동 재실행하지 않는다', async ({
+test('다른 기기에서 바뀐 공고도 분석 실패 후에는 안내를 유지하고 이후 수정 시 해제한다', async ({
   page,
 }) => {
   await page.clock.install({ time: new Date('2026-12-29T08:00:00Z') });
   const state = await setup(page);
   state.runError = 'VALIDATION_ERROR';
   await page.goto(path);
-  await page.getByRole('button', { name: '역량 분석 시작' }).click();
+  const start = page.getByRole('button', { name: '역량 분석 시작' });
+  await expect(start).toBeVisible();
+  // The screen holds v1 while the server already analyzes v2.
+  state.jobUpdatedAt = '2026-12-29T08:00:00Z';
+  await start.click();
   await expect(
     page.getByText('공고의 요구 역량을 판단하기 어려워요.'),
   ).toBeVisible();
@@ -380,6 +384,27 @@ test('판단할 요구 사항이 없으면 공고 수정을 안내하고 자동 
     page.getByRole('button', { name: '역량 분석 시작' }),
   ).toBeEnabled();
   await expect(page.getByText('분석을 완료하지 못했습니다.')).toHaveCount(0);
+  expect(state.runs).toBe(1);
+});
+
+test('공고 검증 실패 직후 재조회에 실패하면 캐시 버전만으로 보완 안내를 숨기지 않는다', async ({
+  page,
+}) => {
+  const state = await setup(page);
+  await page.goto(path);
+  const start = page.getByRole('button', { name: '역량 분석 시작' });
+  await expect(start).toBeVisible();
+  state.runError = 'VALIDATION_ERROR';
+  state.readError = 'INTERNAL_SERVER_ERROR';
+  await start.click();
+  const edit = page.getByRole('button', { name: '공고 수정' });
+  await expect(edit).toBeVisible();
+  state.jobUpdatedAt = '2026-12-29T08:00:00Z';
+  state.readError = '';
+  const retry = page.getByRole('button', { name: '다시 불러오기' });
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await expect(edit).toBeVisible();
   expect(state.runs).toBe(1);
 });
 
