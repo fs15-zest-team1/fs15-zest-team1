@@ -5,6 +5,10 @@ import { useState } from 'react';
 import { useFragment as readFragment } from '@/gql/fragment-masking';
 import { TagFieldsFragment } from '@/features/experience/fragments';
 import { SuggestExperienceTagsMutation } from '@/features/experience/mutations';
+import {
+  AiConsentDeclinedError,
+  useWithAiConsent,
+} from '@/components/ai-consent';
 import { graphqlClient } from '@/lib/graphql-client';
 import { hasFormErrors, validateExperienceDraft } from './validation';
 import { draftToSuggestInput } from './map';
@@ -22,11 +26,14 @@ export function useTagRecommend({
   onInvalid: (errors: ExperienceFormErrors) => void;
 }) {
   const [recommendFailed, setRecommendFailed] = useState(forceFail);
+  const withAiConsent = useWithAiConsent();
   const mutation = useMutation({
     mutationFn: (draft: ExperienceDraft) =>
-      graphqlClient.request(SuggestExperienceTagsMutation, {
-        input: draftToSuggestInput(draft),
-      }),
+      withAiConsent(() =>
+        graphqlClient.request(SuggestExperienceTagsMutation, {
+          input: draftToSuggestInput(draft),
+        }),
+      ),
   });
 
   async function recommend() {
@@ -48,7 +55,8 @@ export function useTagRecommend({
           (tag) => readFragment(TagFieldsFragment, tag).id,
         ),
       );
-    } catch {
+    } catch (error) {
+      if (error instanceof AiConsentDeclinedError) return;
       setRecommendFailed(true);
     }
   }

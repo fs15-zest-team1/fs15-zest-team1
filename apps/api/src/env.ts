@@ -36,8 +36,6 @@ const schema = z
     ADMIN_EMAILS: z.string().default(''),
     ANTHROPIC_API_KEY: z.string().optional(),
     ANTHROPIC_MODEL: z.string().default('claude-haiku-5-5'),
-    // No version is trusted until AUTH publishes the current consent policy.
-    JOB_AI_CONSENT_VERSION: z.string().trim().max(20).optional(),
     JOB_URL_TIMEOUT_MS: z.coerce
       .number()
       .int()

@@ -56,6 +56,9 @@ import { OAuthModule } from './auth/oauth.module.js';
               ...(err.extensions?.fieldErrors
                 ? { fieldErrors: err.extensions.fieldErrors }
                 : {}),
+              ...(code === 'AI_CONSENT_REQUIRED'
+                ? { requiredVersion: err.extensions?.requiredVersion }
+                : {}),
               ...(code === 'AI_QUOTA_EXCEEDED'
                 ? {
                     quotaLimit: err.extensions?.quotaLimit,

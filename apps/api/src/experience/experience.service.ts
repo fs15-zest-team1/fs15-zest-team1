@@ -13,6 +13,7 @@ import { AiService } from '@/common/ai/ai.service.js';
 import { AppError, ErrorCode } from '@/common/app-error.js';
 import { env } from '@/env.js';
 import { UserRepository } from '@/user/user.repository.js';
+import { assertAiConsent } from '@/user/user.service.js';
 import type {
   CreateExperienceInput,
   ExperienceFilterInput,
@@ -313,6 +314,7 @@ export class ExperienceService {
       userId,
       input.githubUsername,
     );
+    assertAiConsent(await this.users.findActiveById(userId));
     const contribution = await this.github.collectPublicContribution({
       owner: repo.owner,
       repo: repo.repo,

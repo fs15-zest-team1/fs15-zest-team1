@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { JobPostingDraftSchema } from '@zest/shared';
 import { AiService } from '@/common/ai/ai.service.js';
-import { AppError, ErrorCode } from '@/common/app-error.js';
 import { UserRepository } from '@/user/user.repository.js';
-import { env } from '@/env.js';
+import { assertAiConsent } from '@/user/user.service.js';
 import { JobInputService } from './job-input.service.js';
 import { sourceSchema, validate } from './job-validation.js';
 
@@ -28,17 +27,7 @@ export class JobParsingService {
     const { existingApplicationId, isDuplicateUrl } =
       await this.input.prepareParse(userId, rawContent, source);
     // ZST-19: checking a UI checkbox alone never authorizes an external call.
-    const user = await this.users.findActiveById(userId);
-    if (
-      !user?.aiConsentAt ||
-      !env.JOB_AI_CONSENT_VERSION ||
-      user.aiConsentVersion !== env.JOB_AI_CONSENT_VERSION
-    ) {
-      throw new AppError(
-        ErrorCode.AI_CONSENT_REQUIRED,
-        '최신 AI 이용 동의가 필요합니다. 원문을 유지한 채 수동으로 등록할 수 있습니다.',
-      );
-    }
+    assertAiConsent(await this.users.findActiveById(userId));
     // The shared service charges once and restores the quota on final failure.
     const { data, remainingAiQuota } = await this.ai.generate({
       userId,
