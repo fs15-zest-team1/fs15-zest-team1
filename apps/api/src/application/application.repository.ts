@@ -11,14 +11,14 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
-import type { JobRoleCategory } from '../common/job-role-category.js';
-import { DB, type Db } from '../db/db.module.js';
+import type { JobRoleCategory } from '@/common/job-role-category.js';
+import { DB, type Db } from '@/db/db.module.js';
 import {
   applications,
   applicationSchedules,
   applicationStatusHistories,
   jobPostings,
-} from '../db/schema/index.js';
+} from '@/db/schema/index.js';
 import type { ApplicationStatus } from './application-status.js';
 
 export type ApplicationRow = typeof applications.$inferSelect;
@@ -127,6 +127,14 @@ export class ApplicationRepository {
     return this.db
       .select({ status: applications.currentStatus, count: count() })
       .from(applications)
+      .innerJoin(
+        jobPostings,
+        and(
+          eq(jobPostings.id, applications.jobPostingId),
+          eq(jobPostings.userId, applications.userId),
+          isNull(jobPostings.deletedAt),
+        ),
+      )
       .where(
         and(eq(applications.userId, userId), isNull(applications.deletedAt)),
       )

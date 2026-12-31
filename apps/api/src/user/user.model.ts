@@ -8,7 +8,7 @@ import {
 import {
   JobRoleCategoryEnum,
   type JobRoleCategory,
-} from '../common/job-role-category.js';
+} from '@/common/job-role-category.js';
 
 export const OAuthProviderEnum = {
   GOOGLE: 'GOOGLE',
@@ -33,6 +33,8 @@ export class User {
   @Field() role!: string;
   @Field(() => JobRoleCategoryEnum) preferredCategory!: JobRoleCategory;
   @Field(() => String, { nullable: true }) githubUsername!: string | null;
+  @Field(() => Date, { nullable: true }) aiConsentAt!: Date | null;
+  @Field(() => String, { nullable: true }) aiConsentVersion!: string | null;
 }
 
 @InputType()

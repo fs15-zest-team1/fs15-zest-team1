@@ -3,20 +3,20 @@ import DataLoader from 'dataloader';
 import {
   ApplicationRepository,
   type ApplicationStatusHistoryRow,
-} from '../../application/application.repository.js';
+} from '@/application/application.repository.js';
 import {
   ExperienceRepository,
   type ExperienceTagMappingRow,
-} from '../../experience/experience.repository.js';
+} from '@/experience/experience.repository.js';
 import {
   JobPostingRepository,
   type JobPostingRow,
-} from '../../job-posting/job-posting.repository.js';
+} from '@/job-posting/job-posting.repository.js';
 import {
   ScheduleRepository,
   type ScheduleWithJob,
-} from '../../schedule/schedule.repository.js';
-import { UserRepository, type UserRow } from '../../user/user.repository.js';
+} from '@/schedule/schedule.repository.js';
+import { UserRepository, type UserRow } from '@/user/user.repository.js';
 
 @Injectable()
 export class LoaderFactory {

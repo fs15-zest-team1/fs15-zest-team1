@@ -24,7 +24,6 @@ import {
   type ScheduleActions,
   ScheduleFormDialog,
 } from './schedule-form-dialog';
-import { PendingLink } from './pending-link';
 import { ScheduleExportDialog } from './schedule-export-dialog';
 import { groupSchedules } from './schedule-groups';
 import { formatDDay } from './schedule-selectors';
@@ -34,8 +33,6 @@ export type ApplicationSchedulesProps = ScheduleActions & {
   job: JobSummary;
   /** 기준 시각 (ISO 8601). */
   today: string;
-  /** 개인 공고 화면이 아직 없는 실제 경로에서 켠다. */
-  pendingLinks?: boolean;
   /** 화면 제목 아래에 붙이는 알림. */
   notice?: ReactNode;
 };
@@ -53,7 +50,6 @@ export function ApplicationSchedules({
   application,
   job,
   today,
-  pendingLinks = false,
   notice,
   ...actions
 }: ApplicationSchedulesProps) {
@@ -181,20 +177,16 @@ export function ApplicationSchedules({
                               개인 공고에서 연동
                             </span>
                             {exportButton}
-                            {pendingLinks ? (
-                              <PendingLink>공고 보기</PendingLink>
-                            ) : (
-                              <Link
-                                href={`/applications/${id}/job`}
-                                className={linkClasses}
-                              >
-                                공고 보기
-                                <ChevronRight
-                                  aria-hidden="true"
-                                  className="size-4"
-                                />
-                              </Link>
-                            )}
+                            <Link
+                              href={`/applications/${id}/job`}
+                              className={linkClasses}
+                            >
+                              공고 보기
+                              <ChevronRight
+                                aria-hidden="true"
+                                className="size-4"
+                              />
+                            </Link>
                           </div>
                         ) : (
                           <div className="ml-auto flex items-center gap-[15px]">

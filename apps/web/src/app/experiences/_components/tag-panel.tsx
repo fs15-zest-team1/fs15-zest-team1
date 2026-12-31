@@ -17,17 +17,19 @@ export function TagPanel({
   onChange,
   recommendFailed = false,
   recommending = false,
+  disabled = false,
   onRecommend,
 }: {
   tagIds: string[];
   onChange: (tagIds: string[]) => void;
   recommendFailed?: boolean;
   recommending?: boolean;
+  disabled?: boolean;
   onRecommend: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [dismissedFail, setDismissedFail] = useState(false);
-  const dialogOpen = open || (recommendFailed && !dismissedFail);
+  const dialogOpen = !disabled && (open || (recommendFailed && !dismissedFail));
   const { data } = useQuery({
     queryKey: [...queryKeys.tags, { onlyActive: false }],
     queryFn: ({ signal }) =>
@@ -69,7 +71,8 @@ export function TagPanel({
           trigger={
             <button
               type="button"
-              className="inline-flex items-center gap-1.5 text-label text-content-primary"
+              disabled={disabled}
+              className="inline-flex items-center gap-1.5 text-label text-content-primary disabled:cursor-not-allowed disabled:text-action-disabled-foreground"
             >
               태그 직접 선택
               <Plus aria-hidden="true" className="size-4" />
@@ -87,8 +90,8 @@ export function TagPanel({
         />
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 text-label text-content-primary"
-          disabled={recommending}
+          className="inline-flex items-center gap-1.5 text-label text-content-primary disabled:cursor-not-allowed disabled:text-action-disabled-foreground"
+          disabled={disabled || recommending}
           onClick={() => {
             setDismissedFail(false);
             onRecommend();

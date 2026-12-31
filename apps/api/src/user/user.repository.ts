@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
-import { DB, type Db } from '../db/db.module.js';
-import { oauthAccounts, users } from '../db/schema/index.js';
+import { DB, type Db } from '@/db/db.module.js';
+import { oauthAccounts, users } from '@/db/schema/index.js';
 
 export type UserRow = typeof users.$inferSelect;
 
@@ -45,6 +45,18 @@ export class UserRepository {
     const [row] = await this.db
       .update(users)
       .set({ ...profile, updatedAt: new Date() })
+      .where(and(eq(users.id, id), isNull(users.deletedAt)))
+      .returning();
+    return row;
+  }
+
+  async updateAiConsent(
+    id: string,
+    consent: Pick<UserRow, 'aiConsentAt' | 'aiConsentVersion'>,
+  ): Promise<UserRow | undefined> {
+    const [row] = await this.db
+      .update(users)
+      .set(consent)
       .where(and(eq(users.id, id), isNull(users.deletedAt)))
       .returning();
     return row;

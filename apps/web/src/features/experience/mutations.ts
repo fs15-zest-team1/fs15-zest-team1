@@ -1,9 +1,66 @@
 import { graphql } from '@/gql';
 
 export const CreateExperienceMutation = graphql(`
-  mutation CreateExperience($input: CreateExperienceInput!) {
-    createExperience(input: $input) {
+  mutation CreateExperience(
+    $input: CreateExperienceInput!
+    $extractionToken: String
+  ) {
+    createExperience(input: $input, extractionToken: $extractionToken) {
       id
+    }
+  }
+`);
+
+export const ExtractGithubExperienceMutation = graphql(`
+  mutation ExtractGithubExperience($input: ExtractGithubExperienceInput!) {
+    extractGithubExperience(input: $input) {
+      extractionToken
+      isDuplicateRepo
+      existingExperienceId
+      remainingAiQuota
+      sourceUrl
+      sourceMetadata {
+        githubAuthor
+        isVerifiedOwner
+        analyzedPrCount
+        analyzedIssueCount
+      }
+      suggestedTags {
+        ...TagFields
+      }
+      draft {
+        title
+        roleTitle
+        toolsAndSkills
+        situation
+        task
+        action
+        result
+      }
+    }
+  }
+`);
+
+export const ChatStarInterviewMutation = graphql(`
+  mutation ChatStarInterview($input: StarInterviewChatInput!) {
+    chatStarInterview(input: $input) {
+      isComplete
+      nextQuestion
+      missingElements
+      extractionToken
+      remainingAiQuota
+      suggestedTags {
+        ...TagFields
+      }
+      draft {
+        title
+        roleTitle
+        toolsAndSkills
+        situation
+        task
+        action
+        result
+      }
     }
   }
 `);

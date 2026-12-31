@@ -9,14 +9,14 @@ import {
   Resolver,
 } from '@nestjs/graphql';
 import { z } from 'zod';
-import { AppError, ErrorCode } from '../common/app-error.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
 import {
   CurrentUser,
   RequireUser,
   type AuthUser,
-} from '../common/auth/auth.decorators.js';
-import type { GqlContext } from '../common/gql-context.js';
-import { JobPosting } from '../job-posting/job-posting.model.js';
+} from '@/common/auth/auth.decorators.js';
+import type { GqlContext } from '@/common/gql-context.js';
+import { JobPosting } from '@/job-posting/job-posting.model.js';
 import { isClosedApplicationStatus } from './application-status.js';
 import type { ApplicationStatus } from './application-status.js';
 import {

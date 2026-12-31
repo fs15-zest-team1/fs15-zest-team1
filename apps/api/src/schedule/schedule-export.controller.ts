@@ -5,9 +5,9 @@ import {
   CurrentUser,
   RequireUser,
   type AuthUser,
-} from '../common/auth/auth.decorators.js';
-import { AppError, ErrorCode } from '../common/app-error.js';
-import { RestErrorFilter } from '../common/rest-error.filter.js';
+} from '@/common/auth/auth.decorators.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
+import { RestErrorFilter } from '@/common/rest-error.filter.js';
 import { toIcsCalendar } from './schedule-ics.js';
 import { ScheduleService } from './schedule.service.js';
 

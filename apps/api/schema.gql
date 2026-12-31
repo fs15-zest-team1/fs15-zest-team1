@@ -71,6 +71,19 @@ type ApplicationStatusHistory {
   toStatus: ApplicationStatus!
 }
 
+type Certification {
+  acquiredAt: Date
+  createdAt: DateTime!
+  daysUntilExpiry: Int
+  expiresAt: Date
+  id: ID!
+  isExpiringSoon: Boolean!
+  issuer: String
+  name: String!
+  scoreOrGrade: String
+  updatedAt: DateTime!
+}
+
 enum CompetencyAxis {
   COLLAB_COMM
   DATA_IMPACT
@@ -78,6 +91,38 @@ enum CompetencyAxis {
   EXECUTION_QUALITY
   OWNERSHIP_GROWTH
   PROBLEM_ANALYSIS
+}
+
+type CoverLetter {
+  applicationId: ID!
+  charCountWithSpaces: Int!
+  charCountWithoutSpaces: Int!
+  charLimit: Int!
+  content: String!
+  createdAt: DateTime!
+  generationCount: Int!
+  id: ID!
+  includeSpaces: Boolean!
+  isAiDraft: Boolean!
+  nextCitationNumber: Int!
+  questionOrder: Int!
+  questionText: String!
+  updatedAt: DateTime!
+}
+
+input CreateCertificationInput {
+  acquiredAt: Date
+  expiresAt: Date
+  issuer: String
+  name: String!
+  scoreOrGrade: String
+}
+
+input CreateCoverLetterInput {
+  charLimit: Int = 700
+  includeSpaces: Boolean = true
+  questionOrder: Int
+  questionText: String!
 }
 
 input CreateExperienceInput {
@@ -94,6 +139,20 @@ input CreateExperienceInput {
   task: String!
   title: String!
   toolsAndSkills: [String!]! = []
+}
+
+input CreateJobPostingInput {
+  clientRequestId: ID!
+  companyName: String!
+  deadlineAt: DateTime
+  mainTasks: [String!]! = []
+  positionTitle: String!
+  preferredQualifications: [String!]! = []
+  qualifications: [String!]! = []
+  rawContent: String!
+  requiredSkills: [String!]! = []
+  roleCategory: JobRoleCategory! = DEV
+  sourceUrl: String
 }
 
 input CreateScheduleInput {
@@ -173,6 +232,30 @@ type ExperienceTagMapping {
   tag: Tag!
 }
 
+input ExtractGithubExperienceInput {
+  githubUsername: String
+  repoUrl: String!
+}
+
+type ExtractGithubExperiencePayload {
+  draft: StarExperienceDraft!
+  existingExperienceId: ID
+  extractionToken: String!
+  isDuplicateRepo: Boolean!
+  remainingAiQuota: Int!
+  sourceMetadata: ExperienceSourceMetadata!
+  sourceUrl: String!
+  suggestedTags: [Tag!]!
+}
+
+type ExtractJobPostingUrlPayload {
+  characterCount: Int!
+  existingApplicationId: ID
+  extractedText: String!
+  isDuplicateUrl: Boolean!
+  url: String!
+}
+
 type JobPosting {
   companyName: String!
   createdAt: DateTime!
@@ -190,6 +273,17 @@ type JobPosting {
   updatedAt: DateTime!
 }
 
+type JobPostingDraft {
+  companyName: String!
+  deadlineAt: DateTime
+  mainTasks: [String!]!
+  positionTitle: String!
+  preferredQualifications: [String!]!
+  qualifications: [String!]!
+  requiredSkills: [String!]!
+  roleCategory: JobRoleCategory!
+}
+
 enum JobRoleCategory {
   DATA
   DESIGN
@@ -200,14 +294,30 @@ enum JobRoleCategory {
 }
 
 type Mutation {
+  chatStarInterview(input: StarInterviewChatInput!): StarInterviewChatPayload!
+  createCertification(input: CreateCertificationInput!): Certification!
+  createCoverLetter(applicationId: ID!, input: CreateCoverLetterInput!): CoverLetter!
   createExperience(extractionToken: String, input: CreateExperienceInput!): Experience!
+  createJobPosting(input: CreateJobPostingInput!): Application!
   createSchedule(applicationId: ID!, input: CreateScheduleInput!): ApplicationSchedule!
+  deleteApplication(id: ID!): Boolean!
+  deleteCertification(id: ID!): Boolean!
+  deleteCoverLetter(id: ID!): Boolean!
   deleteExperience(id: ID!): Boolean!
+  deleteJobPosting(id: ID!): Boolean!
   deleteSchedule(id: ID!): Boolean!
+  extractGithubExperience(input: ExtractGithubExperienceInput!): ExtractGithubExperiencePayload!
+  extractJobPostingUrl(url: String!): ExtractJobPostingUrlPayload!
+  grantAiConsent(version: String!): User!
+  parseJobPosting(rawContent: String!, sourceUrl: String): ParseJobPostingPayload!
+  revokeAiConsent: User!
   suggestExperienceTags(input: SuggestExperienceTagsInput!): SuggestExperienceTagsPayload!
   transitionApplicationStatus(id: ID!, memo: String, toStatus: ApplicationStatus!): Application!
   updateApplicationNotes(id: ID!, notes: String): Application!
+  updateCertification(id: ID!, input: UpdateCertificationInput!): Certification!
+  updateCoverLetter(id: ID!, input: UpdateCoverLetterInput!): CoverLetter!
   updateExperience(id: ID!, input: UpdateExperienceInput!): Experience!
+  updateJobPosting(id: ID!, input: UpdateJobPostingInput!): JobPosting!
   updateProfile(input: UpdateProfileInput!): User!
   updateSchedule(id: ID!, input: UpdateScheduleInput!): ApplicationSchedule!
 }
@@ -223,10 +333,20 @@ enum OAuthProvider {
   GOOGLE
 }
 
+type ParseJobPostingPayload {
+  draft: JobPostingDraft!
+  existingApplicationId: ID
+  isDuplicateUrl: Boolean!
+  remainingAiQuota: Int!
+}
+
 type Query {
   application(id: ID!): Application!
   applicationStats: ApplicationStats!
   applications(filter: ApplicationFilterInput): [Application!]!
+  certifications: [Certification!]!
+  coverLetter(id: ID!): CoverLetter!
+  coverLetters(applicationId: ID!): [CoverLetter!]!
   dashboardSummary: DashboardSummary!
   devToken(role: String!, userId: String!): String!
   experience(id: ID!): Experience!
@@ -256,6 +376,48 @@ enum ScheduleType {
   SECOND_INTERVIEW
 }
 
+enum StarChatActor {
+  ASSISTANT
+  USER
+}
+
+input StarChatMessageInput {
+  content: String!
+  role: StarChatActor!
+}
+
+enum StarElement {
+  ACTION
+  RESULT
+  SITUATION
+  TASK
+}
+
+type StarExperienceDraft {
+  action: String!
+  result: String!
+  roleTitle: String
+  situation: String!
+  task: String!
+  title: String!
+  toolsAndSkills: [String!]!
+}
+
+input StarInterviewChatInput {
+  forceGenerateDraft: Boolean = false
+  messages: [StarChatMessageInput!]!
+}
+
+type StarInterviewChatPayload {
+  draft: StarExperienceDraft
+  extractionToken: String
+  isComplete: Boolean!
+  missingElements: [StarElement!]!
+  nextQuestion: String
+  remainingAiQuota: Int!
+  suggestedTags: [Tag!]!
+}
+
 input SuggestExperienceTagsInput {
   action: String!
   result: String!
@@ -281,6 +443,23 @@ type Tag {
   targetCategory: JobRoleCategory
 }
 
+input UpdateCertificationInput {
+  acquiredAt: Date
+  expiresAt: Date
+  issuer: String
+  name: String
+  scoreOrGrade: String
+}
+
+input UpdateCoverLetterInput {
+  charLimit: Int
+  content: String
+  includeSpaces: Boolean
+  isAiDraft: Boolean
+  questionOrder: Int
+  questionText: String
+}
+
 input UpdateExperienceInput {
   action: String
   isOngoing: Boolean
@@ -294,6 +473,19 @@ input UpdateExperienceInput {
   task: String
   title: String
   toolsAndSkills: [String!]
+}
+
+input UpdateJobPostingInput {
+  companyName: String
+  deadlineAt: DateTime
+  mainTasks: [String!]
+  positionTitle: String
+  preferredQualifications: [String!]
+  qualifications: [String!]
+  rawContent: String
+  requiredSkills: [String!]
+  roleCategory: JobRoleCategory
+  sourceUrl: String
 }
 
 input UpdateProfileInput {
@@ -313,8 +505,11 @@ input UpdateScheduleInput {
 }
 
 type User {
+  aiConsentAt: DateTime
+  aiConsentVersion: String
   email: String!
   githubUsername: String
+  hasValidAiConsent: Boolean!
   id: ID!
   nickname: String!
   oauthAccount: OAuthAccount

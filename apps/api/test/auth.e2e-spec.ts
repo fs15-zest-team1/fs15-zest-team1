@@ -2,8 +2,8 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppModule } from '../src/app.module.js';
-import { env } from '../src/env.js';
+import { AppModule } from '@/app.module.js';
+import { env } from '@/env.js';
 
 const loginError = (returnTo?: string) =>
   `${new URL('/login', env.WEB_URL).href}?error=OAUTH_FAILED${

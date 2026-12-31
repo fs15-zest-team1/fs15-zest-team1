@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 import { Breadcrumb } from '@/components/layout/breadcrumb';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
+import { ButtonLink } from '@/components/ui/button-link';
 import { Button } from '@/components/ui/button';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
 import type { ApplicationStatus } from '@/gql/graphql';
@@ -53,7 +54,7 @@ export type ApplicationDetailProps = ScheduleActions & {
     memo: string | null,
   ) => ActionResult;
   onSaveNotes: (notes: string | null) => ActionResult;
-  /** 삭제 API가 없으면 생략한다. */
+  /** 생략하면 삭제를 준비 중으로 보여준다. */
   onDeleteApplication?: () => void;
   /** 공고·자소서·갭 분석·면접 화면이 아직 없는 실제 경로에서 켠다. */
   pendingLinks?: boolean;
@@ -109,24 +110,24 @@ function PreparationCard({
           {icon}
         </span>
         <h3 className="min-w-0 flex-1 text-emphasis">{title}</h3>
-        <Badge
-          variant={item.inProgress ? 'accent' : 'neutral'}
-          className={item.inProgress ? undefined : 'bg-surface-default'}
-        >
-          {item.badge}
-        </Badge>
+        {item.badge && (
+          <Badge
+            variant={item.inProgress ? 'accent' : 'neutral'}
+            className={item.inProgress ? undefined : 'bg-surface-default'}
+          >
+            {item.badge}
+          </Badge>
+        )}
       </div>
       <p className="text-body-small break-keep whitespace-pre-line text-content-secondary">
         {item.description}
       </p>
       {href ? (
-        <Link
-          href={href}
-          className="inline-flex h-control-compact items-center gap-1.5 rounded-control bg-action-secondary px-2 text-label text-action-secondary-foreground hover:bg-action-secondary-hover"
-        >
-          {item.actionLabel}
-          <ArrowRight aria-hidden="true" className="size-4" />
-        </Link>
+        <div className="-mx-1">
+          <ButtonLink href={href} trailingIcon={<ArrowRight />}>
+            {item.actionLabel}
+          </ButtonLink>
+        </div>
       ) : (
         <PendingLink>{item.actionLabel}</PendingLink>
       )}
@@ -193,16 +194,15 @@ export function ApplicationDetail({
           descriptionSize="small"
           actions={
             <div className="flex items-center gap-5">
-              {/* 종료 건 삭제는 미결(OPEN-07)이라 진행 중인 건에만 둔다. */}
-              {!isClosed &&
-                (onDeleteApplication ? (
-                  <DeleteApplicationDialog
-                    subtitle={subtitle}
-                    onDelete={onDeleteApplication}
-                  />
-                ) : (
-                  <PendingLink>삭제</PendingLink>
-                ))}
+              {/* 종료 건도 삭제할 수 있다(API 계약 2.1). */}
+              {onDeleteApplication ? (
+                <DeleteApplicationDialog
+                  subtitle={subtitle}
+                  onDelete={onDeleteApplication}
+                />
+              ) : (
+                <PendingLink>삭제</PendingLink>
+              )}
               {nextStatuses.length > 0 && (
                 <StatusChangeDialog
                   trigger={
@@ -236,7 +236,7 @@ export function ApplicationDetail({
                   iconClassName="bg-brand-subtle text-brand-subtle-foreground"
                   title="자기소개서"
                   item={preparation.coverLetter}
-                  href={pendingLinks ? undefined : `${base}/cover-letters`}
+                  href={`${base}/cover-letters`}
                 />
                 <PreparationCard
                   icon={<Search />}
@@ -277,14 +277,10 @@ export function ApplicationDetail({
                 id="job-info"
                 title="공고 정보"
                 action={
-                  pendingLinks ? (
-                    <PendingLink>공고 상세 보기</PendingLink>
-                  ) : (
-                    <Link href={`${base}/job`} className={linkClasses}>
-                      공고 상세 보기
-                      <ChevronRight aria-hidden="true" className="size-4" />
-                    </Link>
-                  )
+                  <Link href={`${base}/job`} className={linkClasses}>
+                    공고 상세 보기
+                    <ChevronRight aria-hidden="true" className="size-4" />
+                  </Link>
                 }
               />
               {job.summary && (

@@ -37,6 +37,43 @@ export const TagSuggestionResultSchema = z.object({
   tagIds: z.array(z.string().uuid()),
 });
 
+export const StarElementSchema = z.enum([
+  'SITUATION',
+  'TASK',
+  'ACTION',
+  'RESULT',
+]);
+
+export const StarExperienceDraftSchema = z.object({
+  title: z.string().trim().min(1).max(150),
+  roleTitle: z.string().trim().max(100).nullable(),
+  toolsAndSkills: ToolsAndSkillsSchema,
+  situation: z.string().trim().min(1),
+  task: z.string().trim().min(1),
+  action: z.string().trim().min(1),
+  result: z.string().trim().min(1),
+});
+
+// chatStarInterview LLM output. Incomplete turns ask one follow-up; complete turns return a draft.
+export const StarInterviewResultSchema = z.object({
+  isComplete: z.boolean(),
+  nextQuestion: z.string().trim().min(1).nullable(),
+  missingElements: z.array(StarElementSchema),
+  draft: StarExperienceDraftSchema.nullable(),
+  suggestedTagIds: z.array(z.string().uuid()),
+});
+
+export type StarInterviewResult = z.infer<typeof StarInterviewResultSchema>;
+export type StarExperienceDraft = z.infer<typeof StarExperienceDraftSchema>;
+
+// extractGithubExperience LLM output. Reuses the STAR draft shape.
+export const GithubStarResultSchema = z.object({
+  draft: StarExperienceDraftSchema,
+  suggestedTagIds: z.array(z.string().uuid()),
+});
+
+export type GithubStarResult = z.infer<typeof GithubStarResultSchema>;
+
 // 2. job_gap_analyses (radar_scores, requirement_checks, recommended_experiences)
 export const RadarAxisScoreSchema = z.object({
   axis: CompetencyAxisSchema,
@@ -158,3 +195,10 @@ export const MockInterviewFeedbackReportSchema = z.object({
     }),
   ),
 });
+
+export const JOB_PARSE_MAX_CHARS = 15_000;
+
+export const JobPostingDraftSchema =
+  InterviewContextSnapshotSchema.shape.jobPosting.extend({
+    deadlineAt: z.iso.datetime({ offset: true }).nullable(),
+  });

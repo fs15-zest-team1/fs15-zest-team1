@@ -14,13 +14,17 @@ import {
   Public,
   RequireUser,
   type AuthUser,
-} from '../common/auth/auth.decorators.js';
-import type { GqlContext } from '../common/gql-context.js';
+} from '@/common/auth/auth.decorators.js';
+import type { GqlContext } from '@/common/gql-context.js';
 import {
   CreateExperienceInput,
   Experience,
   ExperienceFilterInput,
   ExperienceTagMapping,
+  ExtractGithubExperienceInput,
+  ExtractGithubExperiencePayload,
+  StarInterviewChatInput,
+  StarInterviewChatPayload,
   SuggestExperienceTagsInput,
   SuggestExperienceTagsPayload,
   Tag,
@@ -32,7 +36,7 @@ import { ExperienceService } from './experience.service.js';
 import {
   JobRoleCategoryEnum,
   type JobRoleCategory,
-} from '../common/job-role-category.js';
+} from '@/common/job-role-category.js';
 import { CompetencyAxisEnum } from './experience.model.js';
 
 @Resolver(() => Experience)
@@ -86,6 +90,24 @@ export class ExperienceResolver {
     @Args('id', { type: () => ID }) id: string,
   ) {
     return this.service.deleteExperience(user.id, id);
+  }
+
+  @RequireUser()
+  @Mutation(() => StarInterviewChatPayload)
+  chatStarInterview(
+    @CurrentUser() user: AuthUser,
+    @Args('input') input: StarInterviewChatInput,
+  ) {
+    return this.service.chatStarInterview(user.id, input);
+  }
+
+  @RequireUser()
+  @Mutation(() => ExtractGithubExperiencePayload)
+  extractGithubExperience(
+    @CurrentUser() user: AuthUser,
+    @Args('input') input: ExtractGithubExperienceInput,
+  ) {
+    return this.service.extractGithubExperience(user.id, input);
   }
 
   @RequireUser()

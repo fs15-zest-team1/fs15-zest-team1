@@ -43,6 +43,15 @@ export function ExperiencesBreadcrumb() {
     );
   }
 
+  if (pathname === '/experiences' && searchParams.get('tab') === 'specs') {
+    return (
+      <Breadcrumb
+        ancestors={[{ label: '내 경험', href: '/experiences' }]}
+        current="내 스펙"
+      />
+    );
+  }
+
   if (pathname.endsWith('/edit')) {
     const title = experienceQuery.data
       ? readExperience(experienceQuery.data.experience).title

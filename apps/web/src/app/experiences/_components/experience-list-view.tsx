@@ -17,26 +17,31 @@ import { TagFieldsFragment } from '@/features/experience/fragments';
 import { ExperiencesQuery, TagsQuery } from '@/features/experience/queries';
 import { graphqlClient } from '@/lib/graphql-client';
 import { queryKeys } from '@/lib/query-keys';
-import { sourceSummary, starSummary } from '../_lib/format';
+import {
+  createNewExperienceHref,
+  sourceSummary,
+  starSummary,
+} from '../_lib/format';
 import { readExperience } from '../_lib/map';
+import { EXPERIENCE_TABS, ExperiencesTabs } from './experiences-tabs';
 
 const SEARCH_DELAY_MS = 300;
 
 const METHOD_CARDS = [
   {
-    href: '/experiences/new?method=manual',
+    method: 'manual',
     title: '직접 작성',
     description: '경험을 STAR로 작성',
     icon: FileText,
   },
   {
-    href: '/experiences/new?method=interview',
+    method: 'interview',
     title: 'AI STAR 인터뷰',
     description: '대화로 부족한 내용 보완',
     icon: MessageCircle,
   },
   {
-    href: '/experiences/new?method=github',
+    method: 'github',
     title: 'GitHub 추출',
     description: '공개 저장소의 개인 활동 활용',
     icon: Folder,
@@ -131,151 +136,162 @@ export function ExperienceListView() {
         title="내 경험"
         description="프로젝트와 활동을 STAR로 정리하면 지원할 때 근거로 다시 활용할 수 있어요."
         actions={
-          <Button onClick={() => router.push('/experiences/new')}>
+          <Button onClick={() => router.push(createNewExperienceHref())}>
             경험 등록
           </Button>
         }
       />
-      <div className="h-px bg-line" />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="w-[335px] max-w-full">
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="경험 검색"
-              aria-label="경험 검색"
-              size="compact"
-            />
-          </div>
-          <div className="w-[140px]">
-            <Select
-              aria-label="역량 태그"
-              size="compact"
-              value={tagId}
-              onValueChange={setTagId}
-              options={[
-                { value: 'all', label: '역량 태그' },
-                ...tags.map((tag) => ({
-                  value: tag.id,
-                  label: tag.name,
-                })),
-              ]}
-            />
-          </div>
-        </div>
-        <p className="text-label text-content-secondary">
-          경험 {filtered.length}개
-        </p>
-      </div>
-
-      {loading && (
-        <p role="status" className="text-body-small text-content-secondary">
-          경험 목록을 불러오는 중
-        </p>
-      )}
-
-      {!loading && failed && (
-        <ErrorState
-          title="경험 목록을 불러오지 못했어요"
-          description="잠시 후 다시 시도해 주세요."
-          actions={retry}
-        />
-      )}
-
-      {!loading && !failed && !hasExperiences && (
-        <EmptyState
-          title="첫 STAR 경험을 등록해 보세요"
-          description="프로젝트의 활동을 STAR로 정리하면 자기소개서와 면접 준비에서 다시 활용할 수 있어요."
-          actions={
-            <Button onClick={() => router.push('/experiences/new')}>
-              경험 등록
-            </Button>
-          }
-        />
-      )}
-
-      {!loading && !failed && !hasExperiences && (
-        <div className="grid gap-3 md:grid-cols-3">
-          {METHOD_CARDS.map((card) => (
-            <Link
-              key={card.href}
-              href={card.href}
-              className="flex items-center gap-2.5 rounded-control border border-line bg-surface-default px-3 py-3"
-            >
-              <card.icon
-                aria-hidden="true"
-                className="size-5 shrink-0 text-content-secondary"
+      <ExperiencesTabs current="experiences" />
+      <div
+        role="tabpanel"
+        id={EXPERIENCE_TABS[0].panelId}
+        aria-labelledby={EXPERIENCE_TABS[0].tabId}
+        className="space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="w-[335px] max-w-full">
+              <Input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="경험 검색"
+                aria-label="경험 검색"
+                size="compact"
               />
-              <span>
-                <span className="block text-emphasis">{card.title}</span>
-                <span className="block text-caption text-content-secondary">
-                  {card.description}
-                </span>
-              </span>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      {!loading && !failed && showSearchEmpty && (
-        <EmptyState
-          title="조건에 맞는 경험이 없어요"
-          description="검색어를 바꾸거나 역량 태그 필터를 초기화해 주세요."
-          actions={
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setQuery('');
-                setSearch('');
-                setTagId('all');
-              }}
-            >
-              검색 조건 초기화
-            </Button>
-          }
-        />
-      )}
-
-      {!loading && !failed && filtered.length > 0 && (
-        <div className="grid gap-6 md:grid-cols-2">
-          {filtered.map((experience) => (
-            <Link
-              key={experience.id}
-              href={`/experiences/${experience.id}/edit`}
-              className="flex min-h-[192px] flex-col gap-2.5 rounded-card border border-line bg-surface-default px-[18px] py-4"
-            >
-              <span className="flex items-center justify-between gap-2">
-                <span className="text-heading-3">{experience.title}</span>
-                <ChevronRight
-                  aria-hidden="true"
-                  className="size-[18px] shrink-0 text-content-secondary"
-                />
-              </span>
-              <span className="text-body-small text-content-secondary">
-                {sourceSummary(experience)}
-              </span>
-              <span className="line-clamp-2 whitespace-pre-line text-body">
-                {starSummary(experience)}
-              </span>
-              <span className="mt-auto flex flex-wrap gap-2">
-                {experience.tags.slice(0, 2).map((tag) => (
-                  <Badge key={tag.id}>{tag.name}</Badge>
-                ))}
-              </span>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      {!loading && !failed && hasExperiences && !showSearchEmpty && (
-        <div className="flex flex-wrap items-center gap-3 rounded-control bg-surface-page px-4 py-4">
-          <p className="text-label">경험 등록 방식</p>
-          <p className="text-body-small text-content-secondary">
-            직접 작성 · AI STAR 인터뷰 · GitHub 추출
+            </div>
+            <div className="w-[140px]">
+              <Select
+                aria-label="역량 태그"
+                size="compact"
+                value={tagId}
+                onValueChange={setTagId}
+                options={[
+                  { value: 'all', label: '역량 태그' },
+                  ...tags.map((tag) => ({
+                    value: tag.id,
+                    label: tag.name,
+                  })),
+                ]}
+              />
+            </div>
+          </div>
+          <p className="text-label text-content-secondary">
+            경험 {filtered.length}개
           </p>
         </div>
-      )}
+
+        {loading && (
+          <p role="status" className="text-body-small text-content-secondary">
+            경험 목록을 불러오는 중
+          </p>
+        )}
+
+        {!loading && failed && (
+          <ErrorState
+            title="경험 목록을 불러오지 못했어요"
+            description="잠시 후 다시 시도해 주세요."
+            actions={retry}
+          />
+        )}
+
+        {!loading && !failed && !hasExperiences && (
+          <EmptyState
+            title="첫 STAR 경험을 등록해 보세요"
+            description="프로젝트의 활동을 STAR로 정리하면 자기소개서와 면접 준비에서 다시 활용할 수 있어요."
+            actions={
+              <Button onClick={() => router.push(createNewExperienceHref())}>
+                경험 등록
+              </Button>
+            }
+          />
+        )}
+
+        {!loading && !failed && !hasExperiences && (
+          <div className="grid gap-3 md:grid-cols-3">
+            {METHOD_CARDS.map((card) => (
+              <Link
+                key={card.method}
+                href={`/experiences/new?method=${card.method}`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  router.push(createNewExperienceHref({ method: card.method }));
+                }}
+                className="flex items-center gap-2.5 rounded-control border border-line bg-surface-default px-3 py-3"
+              >
+                <card.icon
+                  aria-hidden="true"
+                  className="size-5 shrink-0 text-content-secondary"
+                />
+                <span>
+                  <span className="block text-emphasis">{card.title}</span>
+                  <span className="block text-caption text-content-secondary">
+                    {card.description}
+                  </span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {!loading && !failed && showSearchEmpty && (
+          <EmptyState
+            title="조건에 맞는 경험이 없어요"
+            description="검색어를 바꾸거나 역량 태그 필터를 초기화해 주세요."
+            actions={
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setQuery('');
+                  setSearch('');
+                  setTagId('all');
+                }}
+              >
+                검색 조건 초기화
+              </Button>
+            }
+          />
+        )}
+
+        {!loading && !failed && filtered.length > 0 && (
+          <div className="grid gap-6 md:grid-cols-2">
+            {filtered.map((experience) => (
+              <Link
+                key={experience.id}
+                href={`/experiences/${experience.id}/edit`}
+                className="flex min-h-[192px] flex-col gap-2.5 rounded-card border border-line bg-surface-default px-[18px] py-4"
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-heading-3">{experience.title}</span>
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="size-[18px] shrink-0 text-content-secondary"
+                  />
+                </span>
+                <span className="text-body-small text-content-secondary">
+                  {sourceSummary(experience)}
+                </span>
+                <span className="line-clamp-2 whitespace-pre-line text-body">
+                  {starSummary(experience)}
+                </span>
+                <span className="mt-auto flex flex-wrap gap-2">
+                  {experience.tags.slice(0, 2).map((tag) => (
+                    <Badge key={tag.id}>{tag.name}</Badge>
+                  ))}
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {!loading && !failed && hasExperiences && !showSearchEmpty && (
+          <div className="flex flex-wrap items-center gap-3 rounded-control bg-surface-page px-4 py-4">
+            <p className="text-label">경험 등록 방식</p>
+            <p className="text-body-small text-content-secondary">
+              직접 작성 · AI STAR 인터뷰 · GitHub 추출
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

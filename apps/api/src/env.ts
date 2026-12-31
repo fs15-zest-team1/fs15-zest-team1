@@ -17,9 +17,33 @@ const schema = z
     GOOGLE_CLIENT_SECRET: z.string().default(''),
     GITHUB_CLIENT_ID: z.string().default(''),
     GITHUB_CLIENT_SECRET: z.string().default(''),
+    // Optional PAT for public GitHub API rate limits. Unauthenticated calls still work.
+    GITHUB_API_TOKEN: z.preprocess(
+      (value) =>
+        typeof value === 'string' && value.trim() === '' ? undefined : value,
+      z.string().optional(),
+    ),
+    GITHUB_PR_FETCH_LIMIT: z.preprocess(
+      (value) =>
+        typeof value === 'string' && value.trim() === '' ? undefined : value,
+      z.coerce.number().int().positive().default(50),
+    ),
+    GITHUB_ISSUE_FETCH_LIMIT: z.preprocess(
+      (value) =>
+        typeof value === 'string' && value.trim() === '' ? undefined : value,
+      z.coerce.number().int().positive().default(50),
+    ),
     ADMIN_EMAILS: z.string().default(''),
     ANTHROPIC_API_KEY: z.string().optional(),
     ANTHROPIC_MODEL: z.string().default('claude-haiku-5-5'),
+    JOB_URL_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(2_147_483_647)
+      .default(5000),
+    JOB_URL_MAX_REDIRECTS: z.coerce.number().int().min(0).max(3).default(3),
+    JOB_URL_MAX_BYTES: z.coerce.number().int().positive().default(2_097_152),
     AI_TIMEOUT_MS: z.coerce.number().int().positive().default(60000),
     // OPEN-02: unset until the team confirms the per-experience suggestion cap.
     TAG_SUGGEST_LIMIT: z.preprocess(
@@ -27,6 +51,11 @@ const schema = z
         typeof value === 'string' && value.trim() === '' ? undefined : value,
       z.coerce.number().int().positive().optional(),
     ),
+    STAR_INTERVIEW_MAX_FOLLOW_UPS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(6),
   })
   .refine((v) => v.NODE_ENV !== 'production' || v.ANTHROPIC_API_KEY, {
     path: ['ANTHROPIC_API_KEY'],

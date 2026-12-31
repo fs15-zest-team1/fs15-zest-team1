@@ -19,10 +19,10 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { ApplicationStatus } from '../src/application/application-status.js';
-import { startOfSeoulDay } from '../src/application/application-schedule-date.js';
-import type { Db } from '../src/db/db.module.js';
-import * as schema from '../src/db/schema/index.js';
+import type { ApplicationStatus } from '@/application/application-status.js';
+import { startOfSeoulDay } from '@/application/application-schedule-date.js';
+import type { Db } from '@/db/db.module.js';
+import * as schema from '@/db/schema/index.js';
 import { testEnv } from './test-env.js';
 
 const connectionString = testEnv.TEST_DATABASE_URL;
@@ -68,7 +68,7 @@ describe.skipIf(!connectionString)('Schedule list and dashboard API', () => {
       migrationsFolder: fileURLToPath(new URL('../drizzle/', import.meta.url)),
     });
 
-    const { AppModule } = await import('../src/app.module.js');
+    const { AppModule } = await import('@/app.module.js');
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();

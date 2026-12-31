@@ -19,12 +19,12 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { ApplicationStatus } from '../src/application/application-status.js';
-import type { ApplicationRepository } from '../src/application/application.repository.js';
-import type { JobRoleCategory } from '../src/common/job-role-category.js';
-import type { JobPostingRepository } from '../src/job-posting/job-posting.repository.js';
-import type { Db } from '../src/db/db.module.js';
-import * as schema from '../src/db/schema/index.js';
+import type { ApplicationStatus } from '@/application/application-status.js';
+import type { ApplicationRepository } from '@/application/application.repository.js';
+import type { JobRoleCategory } from '@/common/job-role-category.js';
+import type { JobPostingRepository } from '@/job-posting/job-posting.repository.js';
+import type { Db } from '@/db/db.module.js';
+import * as schema from '@/db/schema/index.js';
 import { testEnv } from './test-env.js';
 
 const connectionString = testEnv.TEST_DATABASE_URL;
@@ -85,7 +85,7 @@ describe.skipIf(!connectionString)('Application list and stats API', () => {
       migrationsFolder: fileURLToPath(new URL('../drizzle/', import.meta.url)),
     });
 
-    const { AppModule } = await import('../src/app.module.js');
+    const { AppModule } = await import('@/app.module.js');
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -93,10 +93,10 @@ describe.skipIf(!connectionString)('Application list and stats API', () => {
     await app.init();
     // Imported after the env stubs, for the same reason as AppModule.
     const { ApplicationRepository } =
-      await import('../src/application/application.repository.js');
+      await import('@/application/application.repository.js');
     repository = app.get(ApplicationRepository, { strict: false });
     const { JobPostingRepository } =
-      await import('../src/job-posting/job-posting.repository.js');
+      await import('@/job-posting/job-posting.repository.js');
     jobPostingRepository = app.get(JobPostingRepository, { strict: false });
   }, 30000);
 
@@ -377,6 +377,7 @@ describe.skipIf(!connectionString)('Application list and stats API', () => {
       .where(eq(jobPostings.id, row.jobPostingId));
 
     expect(await listIds()).toEqual([kept]);
+    expect((await gql(STATS)).data.applicationStats.totalCount).toBe(1);
   });
 
   it('rejects anonymous and admin access', async () => {

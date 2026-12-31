@@ -2,8 +2,8 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { DrizzleQueryError } from 'drizzle-orm';
-import { env } from '../env.js';
-import type { UserRow } from '../user/user.repository.js';
+import { env } from '@/env.js';
+import type { UserRow } from '@/user/user.repository.js';
 import {
   AuthRepository,
   type AuthTransaction,

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AppError, ErrorCode } from '../common/app-error.js';
-import { DB, type Db } from '../db/db.module.js';
+import { AppError, ErrorCode } from '@/common/app-error.js';
+import { DB, type Db } from '@/db/db.module.js';
 import { canTransitionApplicationStatus } from './application-state-machine.js';
 import {
   APPLICATION_STATUSES,

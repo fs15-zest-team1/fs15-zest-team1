@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
-import { inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
@@ -19,8 +19,8 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { Db } from '../src/db/db.module.js';
-import * as schema from '../src/db/schema/index.js';
+import type { Db } from '@/db/db.module.js';
+import * as schema from '@/db/schema/index.js';
 import { testEnv } from './test-env.js';
 
 const connectionString = testEnv.TEST_DATABASE_URL;
@@ -49,6 +49,8 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
     vi.stubEnv('NODE_ENV', 'test');
     vi.stubEnv('WEB_URL', 'http://127.0.0.1:3000');
     vi.stubEnv('JWT_ACCESS_SECRET', 'zst58-api-test-only-secret-value-000');
+    vi.stubEnv('GITHUB_PR_FETCH_LIMIT', '50');
+    vi.stubEnv('GITHUB_ISSUE_FETCH_LIMIT', '50');
 
     pool = new Pool({ connectionString, connectionTimeoutMillis: 5000 });
     db = drizzle(pool, { schema });
@@ -56,7 +58,7 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
       migrationsFolder: fileURLToPath(new URL('../drizzle/', import.meta.url)),
     });
 
-    const { AppModule } = await import('../src/app.module.js');
+    const { AppModule } = await import('@/app.module.js');
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -78,6 +80,8 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
         id,
         email: `${id}@example.invalid`,
         nickname: 'Fixture',
+        aiConsentAt: new Date(),
+        aiConsentVersion: 'v1',
       })),
     );
     const inserted = await db
@@ -316,5 +320,393 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
         (tag: { isActive: boolean }) => tag.isActive,
       ),
     ).toBe(true);
+  });
+
+  it('runs a star interview, saves with the token, and rejects forged tokens', async () => {
+    const opening = await gql(
+      `mutation ($input: StarInterviewChatInput!) {
+        chatStarInterview(input: $input) {
+          isComplete nextQuestion extractionToken
+        }
+      }`,
+      { input: { messages: [] } },
+    );
+    expect(opening.errors).toBeUndefined();
+    expect(opening.data.chatStarInterview.isComplete).toBe(false);
+    expect(opening.data.chatStarInterview.nextQuestion).toBeTruthy();
+
+    const first = await gql(
+      `mutation ($input: StarInterviewChatInput!) {
+        chatStarInterview(input: $input) {
+          isComplete nextQuestion draft { title situation task action result }
+          extractionToken suggestedTags { id }
+        }
+      }`,
+      {
+        input: {
+          messages: [
+            {
+              role: 'ASSISTANT',
+              content: opening.data.chatStarInterview.nextQuestion,
+            },
+            { role: 'USER', content: '리뷰 기준이 빠져 누락이 생겼어요.' },
+          ],
+        },
+      },
+    );
+    expect(first.errors).toBeUndefined();
+    expect(first.data.chatStarInterview.isComplete).toBe(false);
+
+    const second = await gql(
+      `mutation ($input: StarInterviewChatInput!) {
+        chatStarInterview(input: $input) {
+          isComplete nextQuestion
+        }
+      }`,
+      {
+        input: {
+          messages: [
+            {
+              role: 'ASSISTANT',
+              content: opening.data.chatStarInterview.nextQuestion,
+            },
+            { role: 'USER', content: '리뷰 기준이 빠져 누락이 생겼어요.' },
+            {
+              role: 'ASSISTANT',
+              content: first.data.chatStarInterview.nextQuestion,
+            },
+            {
+              role: 'USER',
+              content: '팀과 체크 기준을 문서로 정리해 누락을 줄였어요.',
+            },
+          ],
+        },
+      },
+    );
+    expect(second.errors).toBeUndefined();
+    expect(second.data.chatStarInterview.isComplete).toBe(false);
+
+    const completed = await gql(
+      `mutation ($input: StarInterviewChatInput!) {
+        chatStarInterview(input: $input) {
+          isComplete
+          draft { title roleTitle toolsAndSkills situation task action result }
+          extractionToken
+        }
+      }`,
+      {
+        input: {
+          forceGenerateDraft: true,
+          messages: [
+            {
+              role: 'ASSISTANT',
+              content: opening.data.chatStarInterview.nextQuestion,
+            },
+            { role: 'USER', content: '리뷰 기준이 빠져 누락이 생겼어요.' },
+            {
+              role: 'ASSISTANT',
+              content: first.data.chatStarInterview.nextQuestion,
+            },
+            {
+              role: 'USER',
+              content: '팀과 체크 기준을 문서로 정리해 누락을 줄였어요.',
+            },
+          ],
+        },
+      },
+    );
+    expect(completed.errors).toBeUndefined();
+    expect(completed.data.chatStarInterview.isComplete).toBe(true);
+    const extractionToken = completed.data.chatStarInterview
+      .extractionToken as string;
+    const draft = completed.data.chatStarInterview.draft as {
+      title: string;
+      roleTitle: string | null;
+      toolsAndSkills: string[];
+      situation: string;
+      task: string;
+      action: string;
+      result: string;
+    };
+
+    const saved = await gql(
+      `mutation ($input: CreateExperienceInput!, $extractionToken: String) {
+        createExperience(input: $input, extractionToken: $extractionToken) {
+          sourceType title
+        }
+      }`,
+      {
+        extractionToken,
+        input: {
+          ...createInput(),
+          title: draft.title,
+          roleTitle: draft.roleTitle,
+          toolsAndSkills: draft.toolsAndSkills,
+          situation: draft.situation,
+          task: draft.task,
+          action: draft.action,
+          result: draft.result,
+        },
+      },
+    );
+    expect(saved.errors).toBeUndefined();
+    expect(saved.data.createExperience).toMatchObject({
+      sourceType: 'INTERVIEW_CHAT',
+      title: draft.title,
+    });
+
+    const forged = await gql(
+      `mutation ($input: CreateExperienceInput!, $extractionToken: String) {
+        createExperience(input: $input, extractionToken: $extractionToken) { id }
+      }`,
+      { input: createInput(), extractionToken: 'forged-token' },
+    );
+    expect(errorCode(forged)).toBe('VALIDATION_ERROR');
+
+    const stolen = await gql(
+      `mutation ($input: CreateExperienceInput!, $extractionToken: String) {
+        createExperience(input: $input, extractionToken: $extractionToken) { id }
+      }`,
+      { input: createInput(), extractionToken },
+      strangerToken,
+    );
+    expect(errorCode(stolen)).toBe('VALIDATION_ERROR');
+
+    const meWithExtraction = await gql(
+      `query { me { id } }`,
+      {},
+      extractionToken,
+    );
+    expect(errorCode(meWithExtraction)).toBe('UNAUTHENTICATED');
+
+    const linked = await gql(
+      `mutation ($input: CreateExperienceInput!) {
+        createExperience(input: $input) { id }
+      }`,
+      {
+        input: {
+          ...createInput(),
+          connectCoverLetterId: '11111111-1111-4111-8111-111111111111',
+        },
+      },
+    );
+    expect(errorCode(linked)).toBe('VALIDATION_ERROR');
+  });
+
+  it('extracts a public GitHub repo, flags duplicates, and saves with the token', async () => {
+    await db
+      .update(users)
+      .set({ githubUsername: 'octocat' })
+      .where(inArray(users.id, [ownerId]));
+
+    const fetchMock = vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      if (url.includes('/repos/zest-demo/workspace-web/readme')) {
+        return new Response('# Demo', { status: 200 });
+      }
+      if (url.includes('/repos/zest-demo/workspace-web')) {
+        return new Response(
+          JSON.stringify({
+            private: false,
+            description: 'demo',
+            language: 'TypeScript',
+            topics: [],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.includes('/search/issues') && url.includes('type%3Apr')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                number: 24,
+                title: '오류 처리',
+                body: '통합',
+                pull_request: {},
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.includes('/search/issues')) {
+        return new Response(JSON.stringify({ items: [] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.includes('/repos/zest-demo/missing')) {
+        return new Response(JSON.stringify({ message: 'Not Found' }), {
+          status: 404,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 500 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const extracted = await gql(
+        `mutation ($input: ExtractGithubExperienceInput!) {
+          extractGithubExperience(input: $input) {
+            extractionToken
+            isDuplicateRepo
+            existingExperienceId
+            remainingAiQuota
+            sourceMetadata { githubAuthor isVerifiedOwner analyzedPrCount analyzedIssueCount }
+            draft { title situation task action result }
+            suggestedTags { id }
+          }
+        }`,
+        {
+          input: {
+            repoUrl: 'https://github.com/zest-demo/workspace-web',
+          },
+        },
+      );
+      expect(extracted.errors).toBeUndefined();
+      expect(extracted.data.extractGithubExperience).toMatchObject({
+        isDuplicateRepo: false,
+        existingExperienceId: null,
+        sourceMetadata: {
+          githubAuthor: 'octocat',
+          isVerifiedOwner: false,
+          analyzedPrCount: 1,
+          analyzedIssueCount: 0,
+        },
+      });
+
+      const extractionToken = extracted.data.extractGithubExperience
+        .extractionToken as string;
+      const draft = extracted.data.extractGithubExperience.draft as {
+        title: string;
+        situation: string;
+        task: string;
+        action: string;
+        result: string;
+      };
+
+      const saved = await gql(
+        `mutation ($input: CreateExperienceInput!, $extractionToken: String) {
+          createExperience(input: $input, extractionToken: $extractionToken) {
+            id sourceType sourceUrl
+            sourceMetadata { githubAuthor analyzedPrCount }
+          }
+        }`,
+        {
+          extractionToken,
+          input: {
+            ...createInput(),
+            title: draft.title,
+            situation: draft.situation,
+            task: draft.task,
+            action: draft.action,
+            result: draft.result,
+            sourceUrl: 'https://github.com/other/repo',
+          },
+        },
+      );
+      expect(saved.errors).toBeUndefined();
+      expect(saved.data.createExperience).toMatchObject({
+        sourceType: 'GITHUB',
+        sourceUrl: 'https://github.com/zest-demo/workspace-web',
+        sourceMetadata: { githubAuthor: 'octocat', analyzedPrCount: 1 },
+      });
+
+      const duplicate = await gql(
+        `mutation ($input: ExtractGithubExperienceInput!) {
+          extractGithubExperience(input: $input) {
+            isDuplicateRepo
+            existingExperienceId
+            extractionToken
+          }
+        }`,
+        {
+          input: {
+            repoUrl: 'https://github.com/zest-demo/workspace-web',
+          },
+        },
+      );
+      expect(duplicate.errors).toBeUndefined();
+      expect(duplicate.data.extractGithubExperience).toMatchObject({
+        isDuplicateRepo: true,
+        existingExperienceId: saved.data.createExperience.id,
+      });
+
+      const missing = await gql(
+        `mutation ($input: ExtractGithubExperienceInput!) {
+          extractGithubExperience(input: $input) { extractionToken }
+        }`,
+        {
+          input: { repoUrl: 'https://github.com/zest-demo/missing' },
+        },
+      );
+      expect(errorCode(missing)).toBe('GITHUB_ACCESS_DENIED');
+
+      const forged = await gql(
+        `mutation ($input: CreateExperienceInput!, $extractionToken: String) {
+          createExperience(input: $input, extractionToken: $extractionToken) { id }
+        }`,
+        { input: createInput(), extractionToken: 'forged-github-token' },
+      );
+      expect(errorCode(forged)).toBe('VALIDATION_ERROR');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    ['미동의', { aiConsentAt: null, aiConsentVersion: null }],
+    ['구버전 동의', { aiConsentAt: new Date(), aiConsentVersion: 'old' }],
+  ])('%s면 EXP AI 호출을 모두 막는다', async (_, consent) => {
+    await db
+      .update(users)
+      .set({ ...consent, githubUsername: 'octocat' })
+      .where(eq(users.id, ownerId));
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 500 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const { title, situation, task, action, result } = createInput();
+      const responses = [
+        await gql(
+          `mutation ($input: StarInterviewChatInput!) {
+            chatStarInterview(input: $input) { isComplete }
+          }`,
+          {
+            input: {
+              messages: [
+                { role: 'ASSISTANT', content: '어떤 경험인가요?' },
+                { role: 'USER', content: '답변' },
+              ],
+            },
+          },
+        ),
+        await gql(
+          `mutation ($input: ExtractGithubExperienceInput!) {
+            extractGithubExperience(input: $input) { extractionToken }
+          }`,
+          {
+            input: { repoUrl: 'https://github.com/zest-demo/workspace-web' },
+          },
+        ),
+        await gql(
+          `mutation ($input: SuggestExperienceTagsInput!) {
+            suggestExperienceTags(input: $input) { remainingAiQuota }
+          }`,
+          { input: { title, situation, task, action, result } },
+        ),
+      ];
+      expect(responses.map(errorCode)).toEqual(
+        responses.map(() => 'AI_CONSENT_REQUIRED'),
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    const [user] = await db.select().from(users).where(eq(users.id, ownerId));
+    expect(user?.dailyAiQuotaUsed).toBe(0);
   });
 });

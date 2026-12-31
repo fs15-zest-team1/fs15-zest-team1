@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { JobInputService, validateJobText } from './job-input.service.js';
+import { jobPageText } from './job-page-text.js';
 import { resolveJobHost, type JobPage } from './job-url.js';
 
 const lookup = vi.hoisted(() => vi.fn());
@@ -47,8 +48,56 @@ describe('공고 URL 검사', () => {
   });
 });
 describe('본문 추출 및 입력', () => {
+  it('HTML 변환과 공백 정리 후 15,000자까지 허용하며 초과 본문도 자르지 않는다', async () => {
+    const prefix = '가'.repeat(limits.maxCharacters - 3);
+    const html = '<p>' + prefix + '&nbsp;&nbsp; &ldquo;&rdquo;</p>';
+    const fetch = vi
+      .fn<() => Promise<JobPage>>()
+      .mockResolvedValueOnce({ content: html, html: true })
+      .mockResolvedValueOnce({
+        content: html.replace('</p>', '끝</p>'),
+        html: true,
+      });
+    const service = new JobInputService(limits, jobPageText, urls, fetch);
+    const full = await service.extract('owner', source);
+    expect(full.extractedText).toBe(prefix + ' “”');
+    expect(full.characterCount).toBe(15000);
+    await expect(
+      service.prepareParse('owner', full.extractedText, source),
+    ).resolves.toMatchObject({ rawContent: full.extractedText });
+
+    const over = await service.extract('owner', source);
+    expect(over.extractedText).toBe(full.extractedText + '끝');
+    expect(over.characterCount).toBe(15001);
+    await expect(
+      service.prepareParse('owner', over.extractedText, source),
+    ).rejects.toMatchObject({
+      extensions: {
+        code: 'VALIDATION_ERROR',
+        fieldErrors: { rawContent: expect.stringContaining('15,000') },
+      },
+    });
+  });
+
+  it('직접 입력과 일반 텍스트 응답은 HTML로 변환하지 않는다', async () => {
+    const content = '&ldquo;React&rdquo; &AMP; Node.js';
+    const service = new JobInputService(
+      limits,
+      jobPageText,
+      urls,
+      async () => ({ content, html: false }),
+    );
+    expect(await service.extract('owner', source)).toMatchObject({
+      extractedText: content,
+      characterCount: 33,
+    });
+    expect(await service.prepareParse('owner', content)).toMatchObject({
+      rawContent: content,
+    });
+  });
+
   it('긴 본문은 그대로 반환하고 파싱 직전에만 길이 오류를 낸다', async () => {
-    const text = '🍋'.repeat(15000);
+    const text = '🍋'.repeat(7500);
     const content = text + '끝';
     const hints = {
       findLatestApplicationId: vi.fn().mockResolvedValue('existing'),
@@ -132,7 +181,7 @@ describe('본문 추출 및 입력', () => {
     expect(await service.extract('owner', source)).toEqual({
       url: source,
       extractedText: '공고🍋',
-      characterCount: 3,
+      characterCount: 4,
       existingApplicationId: null,
       isDuplicateUrl: false,
     });
@@ -185,7 +234,7 @@ describe('본문 추출 및 입력', () => {
     }
   });
   it('직접 입력한 줄바꿈을 유지하고 공백 및 길이 초과를 거부한다', () => {
-    expect(validateJobText('가\n🍋', 3).extractedText).toBe('가\n🍋');
+    expect(validateJobText('가\n🍋', 4).extractedText).toBe('가\n🍋');
     expect(() => validateJobText('   ', 3)).toThrow();
     expect(() => validateJobText('가나다라', 3)).toThrow();
   });

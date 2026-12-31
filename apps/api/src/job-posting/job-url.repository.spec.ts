@@ -6,7 +6,7 @@ import { Client } from 'pg';
 import { expect, it } from 'vitest';
 import { beginJobPostingTest } from '../../test/job-posting-db.js';
 import { testEnv } from '../../test/test-env.js';
-import * as schema from '../db/schema/index.js';
+import * as schema from '@/db/schema/index.js';
 import { comparisonUrl, JobUrlRepository } from './job-url.repository.js';
 
 const base = 'https://jobs.example/Dev?id=42#apply';
