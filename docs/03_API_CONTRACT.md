@@ -1307,6 +1307,7 @@ type Mutation {
 ### 4.2 자소서 초안 SSE 스트리밍 (`POST /api/stream/cover-letters/:id/draft`)
 - **가드 / 연결 관리**: `@requireAiConsent` + 2.1의 일반 변경·AI 실행용 검증(대상 자소서 및 상위 지원 건). 삭제된 지원 건(`404 NOT_FOUND`), 종료 지원 건(`403 APPLICATION_CLOSED`)의 신규 초안 생성·재생성은 스트림 개시·AI 호출·쿼터 차감 전에 차단합니다(4.5). 허용된 요청은 AI 쿼터 래퍼(`AiFeatureType = DRAFT`)를 통과합니다. NestJS Express 어댑터에서 클라이언트 연결 종료(`res.on('close')`, 응답 완료 전) 감지 시 업스트림 LLM 스트림을 중단(`AbortController`)합니다.
 - **저장 시점**: 첫 생성을 포함해 서버는 완성된 초안도 저장하지 않습니다. 사용자가 적용하면 `updateCoverLetter`에 `content`와 `citations`를 함께 보내 저장합니다(6장 4번).
+ 사용자가 중단하거나 오류로 끊긴 초안도 그때까지 받은 본문을 `event: meta`의 `citations`와 함께 보내 같은 방식으로 적용합니다.
 - **Request JSON**:
   ```json
   { "experienceIds": ["uuid-1", "uuid-2"], "isFullRegeneration": false }
@@ -1486,7 +1487,7 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
 11. **CL·INT 지원 상태별 접근 및 종료 상태 예외**:
     - `coverLetters` / `coverLetter`는 2.1 조회용 검증을 적용합니다. `createCoverLetter` / `updateCoverLetter` / `updateCoverLetterExperiences` / `deleteCoverLetter` / `generateCoverLetterDraft`(비스트리밍)와 4.2 SSE에는 2.1 일반 변경·AI 실행용 검증을 적용합니다. `runCoverLetterFactCheck`(P1)는 삭제된 지원 건을 차단하고 종료 상태 신규 실행 여부는 `OPEN-11`에서 결정합니다. 저장된 점검 결과는 자소서 조회 규칙을 적용합니다.
     - `mockInterviewSessions` / `mockInterviewSession`은 2.1 조회용 검증을 적용합니다. `startMockInterview` / `submitInterviewAnswer` / `retryInterviewQuestion` 및 4.3 SSE는 2.1 일반 변경·AI 실행용 검증을 적용하며, 기존 세션 진행·재시도에는 `IN_PROGRESS` 조건도 충족해야 합니다.
-    - **면접 시작 및 이어하기**: `startMockInterview`는 해당 지원 건에 `IN_PROGRESS` 세션이 있으면 쿼터 차감 전에 `CONFLICT`와 `existingId`(기존 세션 ID)를 반환합니다. 동시 요청은 DB 부분 UNIQUE(`uq_in_progress_mock_interview`)로 최종 차단하고 같은 오류를 반환합니다. 세션은 첫 질문 생성에 성공했을 때만 저장합니다. `IN_PROGRESS` 세션은 `mockInterviewSession` 조회 결과로 화면을 복원해 기한 없이 이어서 진행합니다.
+    - **면접 시작 및 이어하기**: `startMockInterview`는 해당 지원 건에 `IN_PROGRESS` 세션이 있으면 쿼터 차감 전에 `CONFLICT`와 `existingId`(기존 세션 ID)를 반환합니다. 동시 요청은 DB 부분 UNIQUE(`uq_in_progress_mock_interview`)로 최종 차단하고 같은 오류를 반환합니다.  이때 `CONFLICT`를 받은 요청이 차감한 AI 쿼터는 복구합니다. 세션은 첫 질문 생성에 성공했을 때만 저장합니다. `IN_PROGRESS` 세션은 `mockInterviewSession` 조회 결과로 화면을 복원해 기한 없이 이어서 진행합니다.
     - **갭 분석 사용 여부**: `includeGapAnalysis: false`이면 갭 분석을 `context_snapshot`과 AI 입력에 넣지 않습니다. `true`인데 결과가 없으면 오류 없이 `null`로 저장합니다.
     - `finishMockInterview`는 종료 상태에서도 기존 `IN_PROGRESS` 세션에 `CANDIDATE` 답변이 1건 이상 존재할 때 허용하며 세션 `COMPLETED` 상태를 커밋한 뒤 쿼터를 확인하고 리포트를 생성합니다. 쿼터가 없으면 오류 대신 `reportGenerated: false`와 `needsReportRecovery: true`로 응답합니다. 리포트 생성 실패 시에도 세션 완료 상태를 유지합니다. `abandonMockInterview`는 활성·종료 지원 건의 기존 `IN_PROGRESS` 세션을 `ABANDONED`로 변경하며 AI 쿼터를 차감하지 않습니다. `finishMockInterview` / `regenerateMockInterviewReport` / `abandonMockInterview`는 모두 2.1의 종료 상태 예외 검증을 적용하고 삭제된 지원 건에는 허용하지 않습니다.
     - **피드백 근거 답변**: `strengths`·`improvements`의 `evidenceTurnNumber`는 같은 세션에서 사용자가 실제로 답변한 턴이어야 합니다. 아니면 AI 응답 검증 실패로 보고 쿼터 복구와 리포트 재생성 규칙을 적용합니다.
