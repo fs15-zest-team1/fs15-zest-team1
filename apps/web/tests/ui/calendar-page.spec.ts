@@ -163,7 +163,13 @@ test('이름이 긴 스펙도 날짜 칸에서 만료 글자가 잘리지 않는
 test('스펙 조회만 실패하면 일정은 남기고 다시 불러온다', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2027-01-05T09:00:00+09:00'));
   let fail = true;
-  await respond(page, noSchedules, () =>
+  const oneSchedule = {
+    data: {
+      schedules: [schedule('1', '직무 면접', '2027-01-09T14:00:00+09:00')],
+      applications: [{ __typename: 'Application', id: '1', isClosed: false }],
+    },
+  };
+  await respond(page, oneSchedule, () =>
     fail
       ? {
           errors: [
@@ -178,12 +184,15 @@ test('스펙 조회만 실패하면 일정은 남기고 다시 불러온다', as
   await page.goto('/calendar');
 
   const expiring = page.getByRole('region', { name: '만료 예정 스펙' });
+  const upcoming = page.getByRole('region', { name: '다가오는 일정' });
   await expect(expiring).toContainText('만료 예정 스펙을 불러오지 못했어요.');
   await expect(page.getByRole('heading', { name: '2027년 1월' })).toBeVisible();
+  await expect(upcoming.getByRole('listitem')).toContainText('직무 면접');
 
   fail = false;
   await expiring.getByRole('button', { name: '스펙 다시 불러오기' }).click();
   await expect(expiring.getByRole('listitem')).toContainText('SQLD');
+  await expect(upcoming.getByRole('listitem')).toContainText('직무 면접');
 });
 
 test('조회 오류면 다시 시도', async ({ page }) => {
