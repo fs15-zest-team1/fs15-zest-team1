@@ -129,6 +129,70 @@ async function setup(page: Page) {
   return state;
 }
 
+// Replace the entire GapScreen subtree, keeping the app's QueryClient alive.
+// A short router back/forward alone can reuse the same component in Next.js.
+async function remountGap(
+  page: Page,
+  state: Awaited<ReturnType<typeof setup>>,
+) {
+  const refresh = async () => {
+    // The member query remains fresh for the first minute.
+    await page.clock.fastForward('01:05');
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('visibilitychange')),
+    );
+  };
+  state.role = 'ADMIN';
+  await refresh();
+  await expect(
+    page.getByText('개인 회원만 공고를 관리할 수 있어요.'),
+  ).toBeVisible();
+  state.role = 'USER';
+  await refresh();
+  await expect(
+    page.getByRole('link', { name: '지원 상세로 돌아가기' }),
+  ).toBeVisible();
+}
+
+for (const outcome of ['success', 'AI_UPSTREAM_ERROR', 'AI_QUOTA_EXCEEDED']) {
+  test(`분석 화면이 새로 만들어져도 진행 중이던 분석의 완료 상태를 표시한다 - ${outcome}`, async ({
+    page,
+  }) => {
+    await page.clock.install({ time: new Date('2026-12-29T08:00:00Z') });
+    const state = await setup(page);
+    const pending = Promise.withResolvers<void>();
+    state.waitForRun = pending.promise;
+    state.runError = outcome === 'success' ? '' : outcome;
+    await page.goto(path);
+    await page.getByRole('button', { name: '역량 분석 시작' }).click();
+    try {
+      await expect.poll(() => state.runs).toBe(1);
+      await remountGap(page, state);
+      await expect(
+        page.getByRole('button', { name: '분석 중…' }),
+      ).toBeDisabled();
+    } finally {
+      pending.resolve();
+    }
+    if (outcome === 'success') {
+      await expect(page.getByRole('table')).toBeVisible();
+      await expect(page.getByText('오늘 남은 AI 사용 횟수 29회')).toBeVisible();
+    } else {
+      await expect(
+        page.getByText(
+          outcome === 'AI_QUOTA_EXCEEDED'
+            ? '오늘의 AI 사용 한도를 모두 사용했습니다.'
+            : '분석을 완료하지 못했습니다.',
+        ),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: '경험 직접 선택' }),
+      ).toBeEnabled();
+    }
+    expect(state.runs).toBe(1);
+  });
+}
+
 test('자소서 주소에는 현재 지원 건과 본인 경험의 ID만 선택 순서로 담는다', () => {
   const other = '16ebcd7c-a9f6-4695-87c0-000000000014';
   const removed = '16ebcd7c-a9f6-4695-87c0-000000000018';
@@ -358,6 +422,9 @@ test('한국 시간 자정에 한도 안내를 해제하되 자동으로 재실�
   ).toBeVisible();
   await page.clock.fastForward('03:00');
   await expect(start).toBeVisible();
+  await remountGap(page, state);
+  await expect(start).toBeVisible();
+  await expect(page.getByText('분석을 완료하지 못했습니다.')).toHaveCount(0);
   expect(state.runs).toBe(1);
 });
 

@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  useIsMutating,
+  type MutationState,
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -26,6 +27,28 @@ import { JobForbidden } from '../../new/job-access';
 import { GapFields, GetJobGap, RunJobGap } from './gap-operations';
 import { GapResult } from './gap-result';
 import { coverLetterSelection } from './cover-letter-selection';
+
+function nextKstMidnight(startedAt: number) {
+  const day = 86_400_000;
+  return startedAt + day - ((startedAt + 9 * 3_600_000) % day);
+}
+
+// Expire the displayed balance even when the mutation outlives its screen.
+function useCurrentQuota(
+  balance: number | undefined,
+  resetAt: number | undefined,
+) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (resetAt === undefined || resetAt <= now) return;
+    const timer = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, resetAt - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [now, resetAt]);
+  return resetAt !== undefined && resetAt > now ? balance : undefined;
+}
 
 function analysisTime(value: unknown) {
   if (typeof value !== 'string') return undefined;
@@ -52,7 +75,6 @@ export function GapScreen({
   const router = useRouter();
   const withAiConsent = useWithAiConsent();
   const cache = useQueryClient();
-  const requestStartedAt = useRef(0);
   const [selected, setSelected] = useState<string[]>([]);
   const selectionRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -60,7 +82,6 @@ export function GapScreen({
   }, [selected]);
   const key = queryKeys.jobGapAnalysis(appId);
   const mutation = { mutationKey: key, exact: true };
-  const pending = useIsMutating(mutation) > 0;
   const query = useQuery({
     queryKey: key,
     queryFn: ({ signal }) =>
@@ -80,10 +101,11 @@ export function GapScreen({
     mutationKey: key,
     retry: false,
     mutationFn: () =>
-      withAiConsent(() => {
+      withAiConsent(async () => {
         // Consent can resume the request on the next KST day.
-        requestStartedAt.current = Date.now();
-        return graphqlClient.request(RunJobGap, { appId });
+        const startedAt = Date.now();
+        const response = await graphqlClient.request(RunJobGap, { appId });
+        return { ...response, startedAt };
       }),
     onSuccess: async ({ runJobGapAnalysis }) => {
       await cache.cancelQueries({ queryKey: key });
@@ -111,29 +133,26 @@ export function GapScreen({
     },
   });
 
+  // A new mutation observer has no history after navigating back. Read the
+  // latest attempt for this application, including its eventual result/error.
+  const latest = useMutationState<MutationState<typeof run.data>>({
+    filters: mutation,
+  }).at(-1);
+  const pending = latest?.status === 'pending';
   const declined =
-    run.error instanceof AiConsentDeclinedError ? run.error : null;
+    latest?.error instanceof AiConsentDeclinedError ? latest.error : null;
   const failure = jobError(
-    run.error,
+    latest?.error,
     '분석 요청을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.',
   );
-  const quota =
-    failure.code === 'AI_QUOTA_EXCEEDED'
-      ? 0
-      : run.data?.runJobGapAnalysis.remainingAiQuota;
-  const { reset } = run;
-  const quotaResetAt = failure.quotaResetAt;
-  useEffect(() => {
-    if (quota === undefined) return;
-    // Discard yesterday's balance at midnight in Korea. Only the server
-    // may decide how many calls remain on a new day.
-    const day = 86_400_000;
-    const startedAt = requestStartedAt.current;
-    const resetAt =
-      quotaResetAt ?? startedAt + day - ((startedAt + 9 * 3_600_000) % day);
-    const timer = window.setTimeout(reset, Math.max(0, resetAt - Date.now()));
-    return () => window.clearTimeout(timer);
-  }, [quota, reset, quotaResetAt]);
+  const exceeded = failure.code === 'AI_QUOTA_EXCEEDED';
+  const startedAt =
+    latest?.data?.startedAt ?? (exceeded ? latest?.submittedAt : undefined);
+  const quota = useCurrentQuota(
+    exceeded ? 0 : latest?.data?.runJobGapAnalysis.remainingAiQuota,
+    failure.quotaResetAt ??
+      (startedAt === undefined ? undefined : nextKstMidnight(startedAt)),
+  );
 
   const readError = jobError(query.error, '');
   if (
@@ -235,7 +254,8 @@ export function GapScreen({
         manual={declined?.wantsManual}
         error={
           // The latest application status supersedes a previous closure error.
-          run.isError &&
+          latest?.status === 'error' &&
+          !exceeded &&
           !declined &&
           failure.code !== 'APPLICATION_CLOSED' &&
           !failure.fieldErrors?.jobPosting
