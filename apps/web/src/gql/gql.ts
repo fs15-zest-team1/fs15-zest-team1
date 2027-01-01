@@ -14,6 +14,9 @@ import { TypedDocumentNode as DocumentNode } from '@graphql-typed-document-node/
  * Learn more about it here: https://the-guild.dev/graphql/codegen/plugins/presets/preset-client#reducing-bundle-size
  */
 type Documents = {
+    "\n  fragment JobGapFields on JobGapAnalysis {\n    id\n    applicationId\n    analyzedAt\n    overallFitScore\n    isStale\n    radarScores {\n      axis\n      requiredScore\n      myScore\n    }\n    requirementChecks {\n      requirementType\n      requirementText\n      isMet\n      evidenceSummary\n      relatedExperienceId\n      defenseGuide\n    }\n    recommendedExperiences {\n      experienceId\n      matchScore\n      reason\n    }\n  }\n": typeof types.JobGapFieldsFragmentDoc,
+    "\n  query GetJobGap($appId: ID!) {\n    application(id: $appId) {\n      id\n      isClosed\n      jobPosting {\n        updatedAt\n        companyName\n        positionTitle\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n      }\n    }\n    experiences {\n      id\n      title\n    }\n    jobGapAnalysis(applicationId: $appId) {\n      ...JobGapFields\n    }\n  }\n": typeof types.GetJobGapDocument,
+    "\n  mutation RunJobGap($appId: ID!) {\n    runJobGapAnalysis(applicationId: $appId) {\n      remainingAiQuota\n      gapAnalysis {\n        ...JobGapFields\n      }\n    }\n  }\n": typeof types.RunJobGapDocument,
     "\n  query JobViewer {\n    me {\n      role\n    }\n  }\n": typeof types.JobViewerDocument,
     "\n  mutation ExtractJobUrl($url: String!) {\n    extractJobPostingUrl(url: $url) {\n      url\n      extractedText\n      characterCount\n      isDuplicateUrl\n      existingApplicationId\n    }\n  }\n": typeof types.ExtractJobUrlDocument,
     "\n  mutation ParseJob($rawContent: String!, $sourceUrl: String) {\n    parseJobPosting(rawContent: $rawContent, sourceUrl: $sourceUrl) {\n      draft {\n        companyName\n        positionTitle\n        roleCategory\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n        deadlineAt\n      }\n      isDuplicateUrl\n      existingApplicationId\n      remainingAiQuota\n    }\n  }\n": typeof types.ParseJobDocument,
@@ -67,6 +70,9 @@ type Documents = {
     "\n  query Health {\n    health\n  }\n": typeof types.HealthDocument,
 };
 const documents: Documents = {
+    "\n  fragment JobGapFields on JobGapAnalysis {\n    id\n    applicationId\n    analyzedAt\n    overallFitScore\n    isStale\n    radarScores {\n      axis\n      requiredScore\n      myScore\n    }\n    requirementChecks {\n      requirementType\n      requirementText\n      isMet\n      evidenceSummary\n      relatedExperienceId\n      defenseGuide\n    }\n    recommendedExperiences {\n      experienceId\n      matchScore\n      reason\n    }\n  }\n": types.JobGapFieldsFragmentDoc,
+    "\n  query GetJobGap($appId: ID!) {\n    application(id: $appId) {\n      id\n      isClosed\n      jobPosting {\n        updatedAt\n        companyName\n        positionTitle\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n      }\n    }\n    experiences {\n      id\n      title\n    }\n    jobGapAnalysis(applicationId: $appId) {\n      ...JobGapFields\n    }\n  }\n": types.GetJobGapDocument,
+    "\n  mutation RunJobGap($appId: ID!) {\n    runJobGapAnalysis(applicationId: $appId) {\n      remainingAiQuota\n      gapAnalysis {\n        ...JobGapFields\n      }\n    }\n  }\n": types.RunJobGapDocument,
     "\n  query JobViewer {\n    me {\n      role\n    }\n  }\n": types.JobViewerDocument,
     "\n  mutation ExtractJobUrl($url: String!) {\n    extractJobPostingUrl(url: $url) {\n      url\n      extractedText\n      characterCount\n      isDuplicateUrl\n      existingApplicationId\n    }\n  }\n": types.ExtractJobUrlDocument,
     "\n  mutation ParseJob($rawContent: String!, $sourceUrl: String) {\n    parseJobPosting(rawContent: $rawContent, sourceUrl: $sourceUrl) {\n      draft {\n        companyName\n        positionTitle\n        roleCategory\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n        deadlineAt\n      }\n      isDuplicateUrl\n      existingApplicationId\n      remainingAiQuota\n    }\n  }\n": types.ParseJobDocument,
@@ -134,6 +140,18 @@ const documents: Documents = {
  */
 export function graphql(source: string): unknown;
 
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment JobGapFields on JobGapAnalysis {\n    id\n    applicationId\n    analyzedAt\n    overallFitScore\n    isStale\n    radarScores {\n      axis\n      requiredScore\n      myScore\n    }\n    requirementChecks {\n      requirementType\n      requirementText\n      isMet\n      evidenceSummary\n      relatedExperienceId\n      defenseGuide\n    }\n    recommendedExperiences {\n      experienceId\n      matchScore\n      reason\n    }\n  }\n"): (typeof documents)["\n  fragment JobGapFields on JobGapAnalysis {\n    id\n    applicationId\n    analyzedAt\n    overallFitScore\n    isStale\n    radarScores {\n      axis\n      requiredScore\n      myScore\n    }\n    requirementChecks {\n      requirementType\n      requirementText\n      isMet\n      evidenceSummary\n      relatedExperienceId\n      defenseGuide\n    }\n    recommendedExperiences {\n      experienceId\n      matchScore\n      reason\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query GetJobGap($appId: ID!) {\n    application(id: $appId) {\n      id\n      isClosed\n      jobPosting {\n        updatedAt\n        companyName\n        positionTitle\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n      }\n    }\n    experiences {\n      id\n      title\n    }\n    jobGapAnalysis(applicationId: $appId) {\n      ...JobGapFields\n    }\n  }\n"): (typeof documents)["\n  query GetJobGap($appId: ID!) {\n    application(id: $appId) {\n      id\n      isClosed\n      jobPosting {\n        updatedAt\n        companyName\n        positionTitle\n        requiredSkills\n        mainTasks\n        qualifications\n        preferredQualifications\n      }\n    }\n    experiences {\n      id\n      title\n    }\n    jobGapAnalysis(applicationId: $appId) {\n      ...JobGapFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RunJobGap($appId: ID!) {\n    runJobGapAnalysis(applicationId: $appId) {\n      remainingAiQuota\n      gapAnalysis {\n        ...JobGapFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation RunJobGap($appId: ID!) {\n    runJobGapAnalysis(applicationId: $appId) {\n      remainingAiQuota\n      gapAnalysis {\n        ...JobGapFields\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

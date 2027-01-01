@@ -863,7 +863,7 @@ type SnapshotJobPosting {
 
 type SnapshotGapSummary {
   overallFitScore: Int!
-  weakRequirements: [String!]!
+  weakRequirements: [String!]!     # 갭 분석의 requirementChecks 중 isMet이 false인 항목의 requirementText
 }
 
 type SnapshotCoverLetter {
@@ -1402,7 +1402,7 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
 ## 6. 리졸버 핵심 불변 규칙 (Resolver Invariants)
 
 1. **공통 AI 호출 파이프라인 (모든 `@requireAiConsent` 오퍼레이션 & SSE)**:
-   - 인증·역할 및 지원 건 연관 요청의 2.1 접근 검증과 기능별 선행 조건을 확인한 뒤, 기존 AI 동의 검증을 충족하고 AI 호출이 필요한 요청에만 쿼터 차감·LLM 호출을 수행합니다. 종료 상태에서 차단된 요청(`APPLICATION_CLOSED`) 또는 삭제 상태에서 차단된 요청(`NOT_FOUND`)은 쿼터 차감·LLM 호출 없이 반환합니다. 허용된 기존 면접 피드백 생성·실패 재시도에는 기존 AI 동의·쿼터 규칙을 적용합니다. 이미 진행 중인 AI/SSE 요청에서 지원 종료·삭제가 발생하는 경우의 후속 처리 및 쿼터 정산은 `OPEN-13`에서 관리합니다.
+   - 인증·역할 및 지원 건 연관 요청의 2.1 접근 검증과 기능별 선행 조건을 확인한 뒤, 기존 AI 동의 검증을 충족하고 AI 호출이 필요한 요청에만 쿼터 차감·LLM 호출을 수행합니다. AI 호출 전에 종료 상태에서 차단된 요청(`APPLICATION_CLOSED`) 또는 삭제 상태에서 차단된 요청(`NOT_FOUND`)은 쿼터 차감·LLM 호출 없이 반환합니다. 허용된 기존 면접 피드백 생성·실패 재시도에는 기존 AI 동의·쿼터 규칙을 적용합니다. 갭 분석은 AI 정상 응답 후 지원 종료·삭제로 저장이 차단돼도 1회 차감을 유지합니다. 진행 중인 자소서·면접·피드백 요청의 지원 종료·삭제 처리 및 쿼터 정산은 `OPEN-13`에서 관리합니다.
    - `todayKst = (now() AT TIME ZONE 'Asia/Seoul')::date` 기준 단일 원자적 UPDATE로 Lazy Reset 및 쿼터 차감:
      ```sql
      UPDATE users
@@ -1442,11 +1442,15 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
    - **글자 수**: `[출처: 경험N]` 표시는 세지 않습니다. 줄바꿈은 공백으로 보아 공백 포함이면 1자로 세고, 공백 제외면 세지 않습니다. 복사한 본문과 AI에 전달하는 목표 글자 수에도 같은 기준을 적용하며, 웹과 서버는 `packages/shared`의 같은 함수를 사용합니다.
    - **문항 순서 변경 (`updateCoverLetter.questionOrder`)**: `UNIQUE(application_id, question_order)` 충돌을 피하기 위해 한 트랜잭션에서 대상 문항들을 임시값으로 1차 `UPDATE`한 뒤 최종값으로 2차 `UPDATE`합니다. 임시값은 `CHECK (question_order >= 1)`을 지키도록 양수 오프셋(예: 현재 최대값 + 1000)을 사용합니다.
 5. **갭 분석 Stale 해시 (`analysis_input_hash`)**:
+   - 공고와 본인 경험·태그를 같은 시점의 데이터로 읽습니다. JOB은 공고 조회에 사용한 읽기 전용 트랜잭션(`REPEATABLE READ`)을 `ExperienceService.getOwnedExperiencesWithTags(userId, tx)`에 전달하고 AI 호출 전에 종료합니다. 태그가 없는 경험과 기존에 연결된 비활성 태그도 포함합니다. 지원 목록에서는 저장된 분석이 있는 경우에만 회원별로 한 번 조회합니다.
+   - 스펙은 위 트랜잭션 종료 후 `CertificationService.getCertifications(userId)`로 별도 조회합니다. 분석에 사용한 스펙과 같은 목록으로 해시를 계산하고, 저장 직후와 이후 조회 시 현재 입력과 비교합니다. 두 조회 사이에 변경된 경험이나 태그도 이때 감지합니다.
+   - 분석 시 한국 시간 기준 오늘 날짜를 모델에 전달합니다. 진행 중인 경험의 기간은 오늘까지 계산하며, 만료일이 오늘보다 이른 스펙은 요건 충족 근거로 사용하지 않습니다. 기준일은 해시에 포함하지 않으며 날짜 변경만으로 재분석을 요청하지 않습니다.
    - 분석 요청과 최신성 조회에 같은 해시 함수를 사용합니다. 입력은 `JSON.stringify({ experiences, expTags, certifications, jobPostingUpdatedAt })`의 UTF-8 바이트이며 SHA-256 결과를 소문자 16진수로 표현합니다.
    - `experiences`는 본인의 미삭제 경험, `certifications`는 본인의 스펙을 각각 `[id, updated_at]` 배열로 만들고 ID 오름차순으로 정렬합니다. `expTags`는 위 경험에 연결된 `experience_tags JOIN tags`의 매핑당 `[tag_id, axis]` 한 쌍을 담고 태그 ID, 축 순으로 정렬합니다. 연결되지 않은 태그는 제외하고 빈 목록은 `[]`로 둡니다.
-   - `jobPostingUpdatedAt`은 해당 지원 건에 연결된 개인 공고의 `updated_at`입니다. 모든 시각은 같은 UTC 형식과 정밀도로 직렬화합니다. AI에 전달할 데이터와 해시를 같은 입력에서 만들고, 결과 저장 시점의 값으로 해시를 다시 만들지 않습니다. 조회 시 현재 입력과 저장된 해시가 다르면 `isStale = true`입니다. 분석 도중 지원 종료·삭제 시 처리는 `OPEN-13`을 따릅니다.
+   - `jobPostingUpdatedAt`은 해당 지원 건에 연결된 개인 공고의 `updated_at`입니다. 모든 시각은 같은 UTC 형식과 정밀도로 직렬화합니다. AI에 전달할 데이터와 해시를 같은 입력에서 만들고, 결과 저장 시점의 값으로 해시를 다시 만들지 않습니다. 조회 시 현재 입력과 저장된 해시가 다르면 `isStale = true`입니다.
    - 태그만 변경할 때의 경험 수정 시각 갱신은 `02_ERD.md` 3.2를 따릅니다. 조회 시 `recommendedExperiences`는 본인의 미삭제 경험과 연결되는 항목만 반환합니다. 연결이 끊긴 항목은 목록에서 제외해 `experience: Experience!`에 null이 전달되지 않도록 합니다.
-   - `jobGapAnalysis`는 2.1 조회용 검증을 적용하며 종료 상태의 기존 분석 결과도 조회할 수 있습니다. 유효한 지원 건의 미실행 결과는 `null`을 반환합니다. `runJobGapAnalysis`의 신규 분석·재분석에는 2.1 일반 변경·AI 실행용 검증을 적용하고 활성 경험 0건은 `VALIDATION_ERROR`로 처리합니다. 금지된 요청과 선행 조건 불충족은 AI 호출·쿼터 차감 전에 차단하며 성공 결과는 지원 건당 1건을 Upsert합니다.
+   - `jobGapAnalysis`는 2.1 조회용 검증을 적용하며 종료 상태의 기존 분석 결과도 조회할 수 있습니다. 유효한 지원 건의 미실행 결과는 `null`을 반환합니다. `runJobGapAnalysis`의 신규 분석·재분석에는 2.1 일반 변경·AI 실행용 검증을 적용하고 활성 경험 0건은 `VALIDATION_ERROR`로 처리합니다. 금지된 요청과 선행 조건 불충족은 AI 호출·쿼터 차감 전에 차단하며 성공 결과는 지원 건당 1건을 Upsert합니다. 서버가 검증된 6축을 바탕으로 `01_SPEC.md` 4.3에 따라 `overallFitScore`를 계산합니다. 요구 점수 합이 0이면 `VALIDATION_ERROR`의 `fieldErrors.jobPosting`으로 보완을 안내하고 기존 결과를 유지합니다.
+   - `runJobGapAnalysis`는 AI 응답을 기다리는 동안 지원 건을 잠그지 않습니다. 정상 응답 후 저장 트랜잭션에서 APP이 지원 건을 먼저 잠그고 상태를 다시 확인합니다. 지원 건이 종료됐으면 `APPLICATION_CLOSED`, 삭제됐으면 `NOT_FOUND`를 반환합니다. 두 경우 모두 1회 차감을 유지하고 새 결과를 저장·반환하거나 자동 재시도하지 않습니다. 기존 결과는 보존하되 삭제된 지원 건은 조회할 수 없습니다. 호출 전 차단과 AI 호출 실패·시간 초과의 처리 기준은 [기능 명세 4.3](./01_SPEC.md)을 따릅니다.
    - 직전 활성 상태로 정정한 뒤 기존 결과가 있으면 기존 해시와 현재 입력 해시를 비교해 `isStale`을 재검증합니다. 이 조회·판정에는 AI 호출이나 쿼터 차감이 발생하지 않습니다.
 6. **Soft Delete 유령 데이터 차단 & 커뮤니티 서버 마스킹**:
    - `applications`, `applicationStats` 및 `dashboardSummary`의 지원 건 집계는 `applications.deleted_at IS NULL`을 적용합니다. `application` 상세는 2.1 조회용 검증을 적용합니다.

@@ -6,3 +6,4 @@ export * from './experiences.js';
 export * from './certifications.js';
 export * from './cover-letters.js';
 export * from './ai-usage.js';
+export * from './job-gap-analyses.js';

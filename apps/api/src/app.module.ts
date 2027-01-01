@@ -6,6 +6,8 @@ import { ApplicationDeletionModule } from './application-deletion/application-de
 import { CertificationModule } from './certification/certification.module.js';
 import { CoverLetterModule } from './cover-letter/cover-letter.module.js';
 import { ExperienceModule } from './experience/experience.module.js';
+import { GapAnalysisModule } from '@/gap-analysis/gap-analysis.module.js';
+import { GapAnalysisService } from '@/gap-analysis/gap-analysis.service.js';
 import { HealthResolver } from './health.resolver.js';
 import { AuthModule } from './common/auth/auth.module.js';
 import type { Request, Response } from 'express';
@@ -33,9 +35,9 @@ import { OAuthModule } from './auth/oauth.module.js';
     LoadersModule,
     GraphQLModule.forRootAsync<ApolloDriverConfig>({
       driver: ApolloDriver,
-      imports: [LoadersModule],
-      inject: [LoaderFactory],
-      useFactory: (factory: LoaderFactory) => ({
+      imports: [LoadersModule, GapAnalysisModule],
+      inject: [LoaderFactory, GapAnalysisService],
+      useFactory: (factory: LoaderFactory, gaps: GapAnalysisService) => ({
         autoSchemaFile: env.NODE_ENV === 'production' ? true : 'schema.gql',
         sortSchema: true,
         context: ({
@@ -44,7 +46,7 @@ import { OAuthModule } from './auth/oauth.module.js';
         }: {
           req: Request;
           res: Response;
-        }): GqlContext => ({ req, res, loaders: factory.create() }),
+        }): GqlContext => ({ req, res, loaders: factory.create(gaps) }),
         formatError: (err) => {
           const code = err.extensions?.code as string | undefined;
           const known = code && code !== 'INTERNAL_SERVER_ERROR';
