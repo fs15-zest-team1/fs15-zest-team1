@@ -326,7 +326,7 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
     const opening = await gql(
       `mutation ($input: StarInterviewChatInput!) {
         chatStarInterview(input: $input) {
-          isComplete nextQuestion extractionToken
+          isComplete nextQuestion extractionToken remainingAiQuota
         }
       }`,
       { input: { messages: [] } },
@@ -334,11 +334,13 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
     expect(opening.errors).toBeUndefined();
     expect(opening.data.chatStarInterview.isComplete).toBe(false);
     expect(opening.data.chatStarInterview.nextQuestion).toBeTruthy();
+    expect(opening.data.chatStarInterview.remainingAiQuota).toBe(30);
 
     const first = await gql(
       `mutation ($input: StarInterviewChatInput!) {
         chatStarInterview(input: $input) {
-          isComplete nextQuestion draft { title situation task action result }
+          isComplete nextQuestion remainingAiQuota
+          draft { title situation task action result }
           extractionToken suggestedTags { id }
         }
       }`,
@@ -356,6 +358,7 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
     );
     expect(first.errors).toBeUndefined();
     expect(first.data.chatStarInterview.isComplete).toBe(false);
+    expect(first.data.chatStarInterview.remainingAiQuota).toBe(29);
 
     const second = await gql(
       `mutation ($input: StarInterviewChatInput!) {
@@ -569,6 +572,7 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
       expect(extracted.data.extractGithubExperience).toMatchObject({
         isDuplicateRepo: false,
         existingExperienceId: null,
+        remainingAiQuota: 29,
         sourceMetadata: {
           githubAuthor: 'octocat',
           isVerifiedOwner: false,
@@ -674,6 +678,12 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
           `mutation ($input: StarInterviewChatInput!) {
             chatStarInterview(input: $input) { isComplete }
           }`,
+          { input: { messages: [] } },
+        ),
+        await gql(
+          `mutation ($input: StarInterviewChatInput!) {
+            chatStarInterview(input: $input) { isComplete }
+          }`,
           {
             input: {
               messages: [
@@ -708,5 +718,162 @@ describe.skipIf(!connectionString)('Experience GraphQL API', () => {
 
     const [user] = await db.select().from(users).where(eq(users.id, ownerId));
     expect(user?.dailyAiQuotaUsed).toBe(0);
+  });
+
+  it('인터뷰와 GitHub 추출은 쿼터를 실제로 차감하고 한도 초과를 반환한다', async () => {
+    await db
+      .update(users)
+      .set({ githubUsername: 'octocat' })
+      .where(eq(users.id, ownerId));
+
+    const interview = await gql(
+      `mutation ($input: StarInterviewChatInput!) {
+        chatStarInterview(input: $input) { remainingAiQuota }
+      }`,
+      {
+        input: {
+          messages: [
+            { role: 'ASSISTANT', content: '어떤 경험인가요?' },
+            { role: 'USER', content: '답변' },
+          ],
+        },
+      },
+    );
+    expect(interview.errors).toBeUndefined();
+    expect(interview.data.chatStarInterview.remainingAiQuota).toBe(29);
+
+    const fetchMock = vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      if (url.includes('/repos/zest-demo/workspace-web/readme')) {
+        return new Response('# Demo', { status: 200 });
+      }
+      if (url.includes('/repos/zest-demo/workspace-web')) {
+        return new Response(
+          JSON.stringify({
+            private: false,
+            description: 'demo',
+            language: 'TypeScript',
+            topics: [],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.includes('/search/issues') && url.includes('type%3Apr')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                number: 24,
+                title: '오류 처리',
+                body: '통합',
+                pull_request: {},
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.includes('/search/issues')) {
+        return new Response(JSON.stringify({ items: [] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 500 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { StarInterviewResultSchema, GithubStarResultSchema } =
+      await import('@zest/shared');
+    const interviewParse = vi.spyOn(StarInterviewResultSchema, 'parse');
+    const githubParse = vi.spyOn(GithubStarResultSchema, 'parse');
+
+    try {
+      const extracted = await gql(
+        `mutation ($input: ExtractGithubExperienceInput!) {
+          extractGithubExperience(input: $input) { remainingAiQuota }
+        }`,
+        {
+          input: { repoUrl: 'https://github.com/zest-demo/workspace-web' },
+        },
+      );
+      expect(extracted.errors).toBeUndefined();
+      expect(extracted.data.extractGithubExperience.remainingAiQuota).toBe(28);
+
+      await db
+        .update(users)
+        .set({ dailyAiQuotaLimit: 1, dailyAiQuotaUsed: 0 })
+        .where(eq(users.id, ownerId));
+
+      const lastInterview = await gql(
+        `mutation ($input: StarInterviewChatInput!) {
+          chatStarInterview(input: $input) { remainingAiQuota }
+        }`,
+        {
+          input: {
+            messages: [
+              { role: 'ASSISTANT', content: '어떤 경험인가요?' },
+              { role: 'USER', content: '마지막 답변' },
+            ],
+          },
+        },
+      );
+      expect(lastInterview.errors).toBeUndefined();
+      expect(lastInterview.data.chatStarInterview.remainingAiQuota).toBe(0);
+
+      const openingAfterLimit = await gql(
+        `mutation ($input: StarInterviewChatInput!) {
+          chatStarInterview(input: $input) { remainingAiQuota }
+        }`,
+        { input: { messages: [] } },
+      );
+      expect(openingAfterLimit.errors).toBeUndefined();
+      expect(openingAfterLimit.data.chatStarInterview.remainingAiQuota).toBe(0);
+      interviewParse.mockClear();
+      githubParse.mockClear();
+
+      const exceededInterview = await gql(
+        `mutation ($input: StarInterviewChatInput!) {
+          chatStarInterview(input: $input) { remainingAiQuota }
+        }`,
+        {
+          input: {
+            messages: [
+              { role: 'ASSISTANT', content: '어떤 경험인가요?' },
+              { role: 'USER', content: '한도 이후 답변' },
+            ],
+          },
+        },
+      );
+      expect(exceededInterview.errors[0].extensions).toMatchObject({
+        code: 'AI_QUOTA_EXCEEDED',
+        quotaLimit: 1,
+        quotaUsed: 1,
+        quotaResetAt: expect.any(String),
+      });
+
+      const exceededGithub = await gql(
+        `mutation ($input: ExtractGithubExperienceInput!) {
+          extractGithubExperience(input: $input) { remainingAiQuota }
+        }`,
+        {
+          input: { repoUrl: 'https://github.com/zest-demo/workspace-web' },
+        },
+      );
+      expect(exceededGithub.errors[0].extensions).toMatchObject({
+        code: 'AI_QUOTA_EXCEEDED',
+        quotaLimit: 1,
+        quotaUsed: 1,
+        quotaResetAt: expect.any(String),
+      });
+      expect(interviewParse).not.toHaveBeenCalled();
+      expect(githubParse).not.toHaveBeenCalled();
+    } finally {
+      interviewParse.mockRestore();
+      githubParse.mockRestore();
+      vi.unstubAllGlobals();
+    }
+
+    const [user] = await db.select().from(users).where(eq(users.id, ownerId));
+    expect(user?.dailyAiQuotaUsed).toBe(1);
   });
 });

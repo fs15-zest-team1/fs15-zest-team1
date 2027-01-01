@@ -78,6 +78,11 @@ function createService(overrides?: {
       githubUsername: 'google-user',
       aiConsentAt: new Date(),
       aiConsentVersion: AI_CONSENT_VERSION,
+      dailyAiQuotaLimit: 30,
+      dailyAiQuotaUsed: 0,
+      quotaResetDate: new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Seoul',
+      }).format(new Date()),
     }),
     findOAuthAccount: async () => ({
       provider: 'GOOGLE',
@@ -427,6 +432,84 @@ describe('ExperienceService', () => {
     ).resolves.toMatchObject({
       isComplete: false,
       extractionToken: null,
+      remainingAiQuota: 30,
+    });
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it('인터뷰 오프닝은 오늘 남은 쿼터를 반환한다', async () => {
+    const generate = vi.fn();
+    const todayKst = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Seoul',
+    }).format(new Date());
+    const service = createService({
+      ai: { generate },
+      users: {
+        findActiveById: (async () => ({
+          id: 'user-1',
+          githubUsername: 'google-user',
+          aiConsentAt: new Date(),
+          aiConsentVersion: AI_CONSENT_VERSION,
+          dailyAiQuotaLimit: 30,
+          dailyAiQuotaUsed: 5,
+          quotaResetDate: todayKst,
+        })) as unknown as UserRepository['findActiveById'],
+      },
+    });
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages: [],
+        forceGenerateDraft: false,
+      }),
+    ).resolves.toMatchObject({ remainingAiQuota: 25 });
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it('인터뷰 오프닝은 날짜가 바뀌면 쿼터를 초기화한 값으로 반환한다', async () => {
+    const generate = vi.fn();
+    const service = createService({
+      ai: { generate },
+      users: {
+        findActiveById: (async () => ({
+          id: 'user-1',
+          githubUsername: 'google-user',
+          aiConsentAt: new Date(),
+          aiConsentVersion: AI_CONSENT_VERSION,
+          dailyAiQuotaLimit: 30,
+          dailyAiQuotaUsed: 30,
+          quotaResetDate: '2020-01-01',
+        })) as unknown as UserRepository['findActiveById'],
+      },
+    });
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages: [],
+        forceGenerateDraft: false,
+      }),
+    ).resolves.toMatchObject({ remainingAiQuota: 30 });
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it('미동의면 인터뷰 오프닝도 막는다', async () => {
+    const generate = vi.fn();
+    const service = createService({
+      ai: { generate },
+      users: {
+        findActiveById: (async () => ({
+          id: 'user-1',
+          githubUsername: 'google-user',
+          aiConsentAt: null,
+          aiConsentVersion: null,
+        })) as unknown as UserRepository['findActiveById'],
+      },
+    });
+    await expect(
+      service.chatStarInterview('user-1', {
+        messages: [],
+        forceGenerateDraft: false,
+      }),
+    ).rejects.toMatchObject({
+      extensions: { code: 'AI_CONSENT_REQUIRED' },
     });
     expect(generate).not.toHaveBeenCalled();
   });

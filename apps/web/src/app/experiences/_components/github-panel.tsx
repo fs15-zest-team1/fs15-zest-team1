@@ -17,6 +17,7 @@ import {
 import { useMe } from '@/features/account/use-me';
 import { TagFieldsFragment } from '@/features/experience/fragments';
 import { errorCode, failureMessage, fieldErrors } from '@/lib/graphql-error';
+import { quotaExceededMessage } from '../_lib/quota';
 import { ExtractGithubExperienceMutation } from '@/features/experience/mutations';
 import { TagsQuery } from '@/features/experience/queries';
 import { useFragment as readFragment } from '@/gql/fragment-masking';
@@ -287,10 +288,7 @@ function GithubPanelContent({
       setExtractErrorCode(code);
       setExtractError(
         code === 'AI_QUOTA_EXCEEDED'
-          ? failureMessage(
-              error,
-              '오늘 사용할 수 있는 AI 횟수를 모두 썼어요. 입력값은 유지했어요.',
-            )
+          ? quotaExceededMessage(error)
           : failureMessage(
               error,
               '저장소에서 경험을 추출하지 못했어요. 입력값은 유지했어요.',
@@ -404,7 +402,7 @@ function GithubPanelContent({
                 title={extractErrorTitle(extractErrorCode)}
                 description={
                   quotaExceeded
-                    ? '내일 00:00 (KST)에 초기화돼요. URL과 GitHub ID는 유지했어요. AI 없이 직접 작성으로 이어서 등록할 수 있어요.'
+                    ? `${extractError} URL과 GitHub ID는 유지했어요.`
                     : `${extractError} URL과 GitHub ID는 유지했어요. AI STAR 인터뷰나 직접 작성으로 이어서 등록할 수 있어요.`
                 }
               />

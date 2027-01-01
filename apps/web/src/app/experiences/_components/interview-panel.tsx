@@ -15,6 +15,7 @@ import {
 import { useMe } from '@/features/account/use-me';
 import { ChatStarInterviewMutation } from '@/features/experience/mutations';
 import { errorCode } from '@/lib/graphql-error';
+import { quotaExceededMessage } from '../_lib/quota';
 import { useFragment as readFragment } from '@/gql/fragment-masking';
 import { TagFieldsFragment } from '@/features/experience/fragments';
 import type {
@@ -113,6 +114,7 @@ function InterviewPanelContent({
   const hiddenRef = useRef(false);
   const statusRef = useRef(status);
   const pendingRef = useRef(false);
+  const [quotaNotice, setQuotaNotice] = useState<string | null>(null);
 
   const chatMutation = useMutation({
     mutationFn: (input: StarInterviewChatInput) =>
@@ -243,9 +245,12 @@ function InterviewPanelContent({
         if (error.wantsManual) goManual();
         return;
       }
-      onStatusChange(
-        errorCode(error) === 'AI_QUOTA_EXCEEDED' ? 'quota' : 'error',
-      );
+      if (errorCode(error) === 'AI_QUOTA_EXCEEDED') {
+        setQuotaNotice(quotaExceededMessage(error));
+        onStatusChange('quota');
+        return;
+      }
+      onStatusChange('error');
     }
   }
 
@@ -405,7 +410,10 @@ function InterviewPanelContent({
           <InlineFeedback
             variant="warning"
             title="오늘의 AI 이용 한도를 모두 사용했어요"
-            description="내일 00:00 (KST)에 초기화돼요. 기존 답변은 유지돼요."
+            description={`${
+              quotaNotice ??
+              '다음 초기화(한국 시간 00:00) 이후 다시 이용하거나 지금 직접 작성해 주세요.'
+            } 기존 대화와 답변은 유지했어요.`}
             actions={
               <button
                 type="button"
