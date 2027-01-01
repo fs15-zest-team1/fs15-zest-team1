@@ -387,26 +387,38 @@ test('다른 기기에서 바뀐 공고도 분석 실패 후에는 안내를 유
   expect(state.runs).toBe(1);
 });
 
-test('공고 검증 실패 직후 재조회에 실패하면 캐시 버전만으로 보완 안내를 숨기지 않는다', async ({
-  page,
-}) => {
-  const state = await setup(page);
-  await page.goto(path);
-  const start = page.getByRole('button', { name: '역량 분석 시작' });
-  await expect(start).toBeVisible();
-  state.runError = 'VALIDATION_ERROR';
-  state.readError = 'INTERNAL_SERVER_ERROR';
-  await start.click();
-  const edit = page.getByRole('button', { name: '공고 수정' });
-  await expect(edit).toBeVisible();
-  state.jobUpdatedAt = '2026-12-29T08:00:00Z';
-  state.readError = '';
-  const retry = page.getByRole('button', { name: '다시 불러오기' });
-  await retry.click();
-  await expect(retry).toHaveCount(0);
-  await expect(edit).toBeVisible();
-  expect(state.runs).toBe(1);
-});
+for (const recovery of ['다시 불러오기', '화면 재진입']) {
+  test(`공고 검증 직후 조회가 실패하면 ${recovery} 후 공고를 수정했을 때만 안내가 사라진다`, async ({
+    page,
+  }) => {
+    await page.clock.install({ time: new Date('2026-12-29T08:00:00Z') });
+    const state = await setup(page);
+    await page.goto(path);
+    const start = page.getByRole('button', { name: '역량 분석 시작' });
+    await expect(start).toBeVisible();
+    state.runError = 'VALIDATION_ERROR';
+    state.readError = 'INTERNAL_SERVER_ERROR';
+    await start.click();
+    const edit = page.getByRole('button', { name: '공고 수정' });
+    await expect(edit).toBeVisible();
+    const retry = page.getByRole('button', { name: '다시 불러오기' });
+    await expect(retry).toBeVisible();
+    state.jobUpdatedAt = '2026-12-29T08:00:00Z';
+    state.readError = '';
+    if (recovery === '다시 불러오기') await retry.click();
+    else await remountGap(page, state);
+    await expect(retry).toHaveCount(0);
+    await expect(edit).toBeVisible();
+    await remountGap(page, state);
+    await expect(edit).toBeVisible();
+    state.jobUpdatedAt = '2026-12-30T09:00:00Z';
+    state.skills = ['SQL', 'GraphQL'];
+    await remountGap(page, state);
+    await expect(start).toBeEnabled();
+    await expect(edit).toHaveCount(0);
+    expect(state.runs).toBe(1);
+  });
+}
 
 test('분석 직후 재조회가 실패해도 결과를 유지하고 조회만 재시도한다', async ({
   page,

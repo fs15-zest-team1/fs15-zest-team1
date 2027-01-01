@@ -28,6 +28,19 @@ import { GapFields, GetJobGap, RunJobGap } from './gap-operations';
 import { GapResult } from './gap-result';
 import { coverLetterSelection } from './cover-letter-selection';
 
+// The error response does not include the version analyzed by the server.
+// Keep the first successful post-error read with its attempt across remounts.
+class GapAttempt {
+  needsJobVersion = false;
+  confirmedJobVersion?: number;
+
+  confirmVersion(value: unknown) {
+    if (typeof value !== 'string') return;
+    const version = Date.parse(value);
+    if (Number.isFinite(version)) this.confirmedJobVersion ??= version;
+  }
+}
+
 function nextKstMidnight(startedAt: number) {
   const day = 86_400_000;
   return startedAt + day - ((startedAt + 9 * 3_600_000) % day);
@@ -84,12 +97,25 @@ export function GapScreen({
   const mutation = { mutationKey: key, exact: true };
   const query = useQuery({
     queryKey: key,
-    queryFn: ({ signal }) =>
-      graphqlClient.request({
+    queryFn: async ({ signal, queryKey }) => {
+      // A read already in flight when validation fails is not a recovery read.
+      const attempt = cache
+        .getMutationCache()
+        .findAll({ mutationKey: queryKey, exact: true })
+        .at(-1)?.state.context;
+      const recovery =
+        attempt instanceof GapAttempt && attempt.needsJobVersion
+          ? attempt
+          : undefined;
+      const data = await graphqlClient.request({
         document: GetJobGap,
         variables: { appId },
         signal,
-      }),
+      });
+      if (!signal.aborted)
+        recovery?.confirmVersion(data.application.jobPosting.updatedAt);
+      return data;
+    },
     retry: false,
     staleTime: 0,
   });
@@ -102,7 +128,7 @@ export function GapScreen({
     // A returning screen reads the cache without attaching an observer to
     // the original mutation. Retain it for one quota day, even after unmount.
     gcTime: 24 * 60 * 60 * 1000,
-    onMutate: (): { confirmedJobVersion?: string } => ({}),
+    onMutate: () => new GapAttempt(),
     retry: false,
     mutationFn: () =>
       withAiConsent(async () => {
@@ -132,20 +158,8 @@ export function GapScreen({
         code === 'APPLICATION_CLOSED' ||
         code === 'VALIDATION_ERROR'
       ) {
-        const before = cache.getQueryState(key)?.dataUpdateCount ?? 0;
+        if (attempt && fieldErrors?.jobPosting) attempt.needsJobVersion = true;
         await refreshApplication();
-        // The error contract has no input version. The pre-run cache can be
-        // stale, so only a successful post-error read establishes a baseline.
-        if (!fieldErrors?.jobPosting || !attempt) return;
-        const fresh = cache.getQueryState<GetJobGapQuery>(key);
-        const version = fresh?.data?.application.jobPosting.updatedAt;
-        if (
-          fresh?.status === 'success' &&
-          fresh.dataUpdateCount > before &&
-          typeof version === 'string'
-        ) {
-          attempt.confirmedJobVersion = version;
-        }
       }
     },
   });
@@ -215,9 +229,9 @@ export function GapScreen({
   const confirmedVersion = latest?.context?.confirmedJobVersion;
   const unresolvedJobError =
     !!failure.fieldErrors?.jobPosting &&
-    (!confirmedVersion ||
+    (confirmedVersion === undefined ||
       typeof job.updatedAt !== 'string' ||
-      !(Date.parse(job.updatedAt) > Date.parse(confirmedVersion)));
+      !(Date.parse(job.updatedAt) > confirmedVersion));
   // The server rejects experiences only when none remain. A successful
   // refresh with at least one experience supersedes that specific error.
   const experienceAdded =
